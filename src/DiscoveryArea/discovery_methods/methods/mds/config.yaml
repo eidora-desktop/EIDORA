@@ -46,7 +46,7 @@ parameters:
     default: euclidean
     label: Distance
     advanced: false
-    info: Distance between input vectors.
+    info: "Distance between input vectors"
     choices:
     - euclidean
     - cosine
@@ -80,7 +80,7 @@ parameters:
     default: 300
     label: Iterations
     advanced: true
-    info: Maximum SMACOF optimization iterations per start.
+    info: "Maximum SMACOF optimization iterations per start"
     min: 1
   eps:
     ui: double_spin_box
@@ -88,7 +88,7 @@ parameters:
     default: 1.0e-06
     label: Convergence tolerance
     advanced: true
-    info: Stop when the normalized change in stress falls below this tolerance.
+    info: "Stop when the normalized change in stress falls below this tolerance"
     min: 0.0
     decimals: 10
   normalized_stress:
@@ -109,7 +109,7 @@ parameters:
     default: null
     label: Distance parameters
     advanced: true
-    info: Optional distance settings as a JSON object, or None.
+    info: "Optional distance settings as a JSON object, or None"
     nullable: true
     json_kind: object
   random_state:
@@ -118,7 +118,7 @@ parameters:
     default: null
     label: Random seed
     advanced: true
-    info: None uses unseeded library randomness. Set an integer for repeatable results.
+    info: "Set an integer seed for repeatability in the same environment. None leaves randomness unseeded."
     nullable: true
     min: 0
     max: 2147483647

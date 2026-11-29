@@ -400,7 +400,7 @@
                </size>
               </property>
               <property name="toolTip">
-               <string>Column separator; Auto detects</string>
+               <string>Auto detects the column separator</string>
               </property>
               <property name="placeholderText">
                <string>Auto</string>

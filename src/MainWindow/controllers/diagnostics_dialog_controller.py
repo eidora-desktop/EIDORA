@@ -64,13 +64,15 @@ class DiagnosticsDialogController(QtCore.QObject):
         try:
             self.repository.save_report(Path(destination), self.report.toPlainText())
         except OSError as error:
-            self.status.setText("Report could not be saved. " + (failure_guidance(error) or str(error)) +
-                                " You can copy the report and paste it into an email instead.")
+            self.status.setText("Could not save the report. Copy it into an email instead.")
+            self.status.setToolTip(failure_guidance(error) or str(error))
             return
+        self.status.setToolTip("")
         self.status.setText("Report saved.")
 
     def copy(self) -> None:
         QtWidgets.QApplication.clipboard().setText(self.report.toPlainText())
+        self.status.setToolTip("")
         self.status.setText("Report copied.")
         self.status.show()
 

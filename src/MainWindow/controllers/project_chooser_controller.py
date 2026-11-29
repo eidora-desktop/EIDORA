@@ -1,4 +1,5 @@
 from __future__ import annotations
+from shared.qt import message_dialogs
 
 from collections.abc import Iterator
 import errno
@@ -7,6 +8,8 @@ import sqlite3
 from typing import TYPE_CHECKING, Callable
 
 from PySide6 import QtCore, QtGui, QtWidgets
+
+from shared.qt import name_dialog
 from shiboken6 import isValid
 
 from MainWindow.controllers.loading_panel_controller import LoadingPanelController
@@ -208,7 +211,8 @@ class ProjectChooserController:
         self._list_projects = self._find_required(QtWidgets.QListWidget, "list_projects")
         self._project_item_delegate = _ProjectItemDelegate(self._list_projects)
         self._list_projects.setItemDelegate(self._project_item_delegate)
-        self._label_no_projects = self._find_required(QtWidgets.QLabel, "label_no_projects")
+        self._panel_no_projects = self._find_required(QtWidgets.QWidget, "panel_no_projects")
+        self._button_download_example = self._find_required(QtWidgets.QPushButton, "button_download_example")
         self._button_open_project = self._find_required(
             QtWidgets.QPushButton, "button_open_project"
         )
@@ -225,7 +229,7 @@ class ProjectChooserController:
         button_more_options = self._find_required(QtWidgets.QPushButton, "button_more_options")
         self._more_options_menu = QtWidgets.QMenu(button_more_options)
         self._action_starter = self._more_options_menu.addAction("Create MET Example…")
-        starter_separator = self._more_options_menu.addSeparator()
+        self._more_options_menu.addSeparator()
         self._action_settings = self._more_options_menu.addAction("Settings…")
         self._action_report = self._more_options_menu.addAction("Diagnostics…")
         button_more_options.setMenu(self._more_options_menu)
@@ -235,16 +239,6 @@ class ProjectChooserController:
         ]
         self._diagnostics_notice = self._find_required(QtWidgets.QLabel, "label_diagnostics_notice")
         self._diagnostics_notice.setVisible(report_repository().has_unreviewed_problem())
-        from project.starter_collection import bundled_resources, read_manifest
-
-        manifest_path = bundled_resources()
-        try:
-            manifest = read_manifest(manifest_path)
-            starter_available = (manifest_path.parent / manifest["archive"]).is_file()
-        except (OSError, ValueError):
-            starter_available = False
-        self._action_starter.setVisible(starter_available)
-        starter_separator.setVisible(starter_available)
         self._refresh_branding()
         self._palette_filter = _ChooserPaletteFilter(self.dialog, self._refresh_branding)
 
@@ -311,7 +305,7 @@ class ProjectChooserController:
 
         has_projects = bool(projects)
         self._list_projects.setVisible(has_projects)
-        self._label_no_projects.setVisible(not has_projects)
+        self._panel_no_projects.setVisible(not has_projects)
         self._button_new_project.setDefault(not has_projects)
         self._button_open_project.setDefault(has_projects)
         if has_projects:
@@ -363,6 +357,7 @@ class ProjectChooserController:
             (self._action_settings.triggered, self._open_settings),
             (self._action_report.triggered, self._show_report),
             (self._action_starter.triggered, self._create_starter),
+            (self._button_download_example.clicked, self._download_starter),
             (self._action_import_bundle.triggered, self._import_project_bundle),
         ]
         for signal, slot in self._connections:
@@ -397,22 +392,18 @@ class ProjectChooserController:
         self.refresh()
 
     def _create_starter(self) -> None:
-        from MainWindow.controllers.starter_collection_controller import prepare_bundled_starter
-        from project.starter_collection import bundled_resources, read_manifest
-        from MainWindow.controllers.storage_dialog_controller import format_bytes
+        from MainWindow.controllers.starter_collection_controller import confirm_starter_creation
 
-        manifest = read_manifest(bundled_resources())
-        answer = QtWidgets.QMessageBox.question(
-            self.dialog, "Create MET Example Project",
-            f"Create a new MET example project ({format_bytes(manifest['extracted_bytes'])}) inside:\n"
-            f"{self._project_service.workspace_root}\n\n"
-            "Existing projects are preserved. This project remains after uninstalling EIDORA.",
-            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
-            QtWidgets.QMessageBox.StandardButton.Yes,
-        )
-        if answer == QtWidgets.QMessageBox.StandardButton.Yes:
-            prepare_bundled_starter(self._project_service, recreate=True)
-            self.refresh()
+        if confirm_starter_creation(self._project_service, self.dialog):
+            self._download_starter()
+
+    def _download_starter(self) -> None:
+        from MainWindow.controllers.starter_collection_controller import prepare_starter
+
+        project = prepare_starter(self._project_service, recreate=True)
+        self.refresh()
+        if project is not None:
+            self._select_project_path(project.root)
 
     def _import_existing_project(self) -> None:
         from shared.qt import file_dialogs
@@ -523,11 +514,12 @@ class ProjectChooserController:
         if project is None:
             self.refresh()
             return
-        project_name, accepted = QtWidgets.QInputDialog.getText(
-            self.dialog,
+        project_name, accepted = name_dialog.prompt_name(
             "Rename Project",
-            "Project name:",
             text=project.name,
+            accept_text='Rename',
+            existing_names=[item.name for item in self._projects_by_path.values() if item.root != project.root],
+            normalize=lambda name: self._project_service.normalize_name(name).casefold(),
         )
         if not accepted:
             return
@@ -561,7 +553,7 @@ class ProjectChooserController:
             f"{project.root}\n\n"
             "This cannot be undone."
         )
-        answer = QtWidgets.QMessageBox.warning(
+        answer = message_dialogs.confirm_warning(
             self.dialog,
             "Remove Project",
             message,

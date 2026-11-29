@@ -293,9 +293,11 @@ enabled state; Qt still dims disabled icons. Contrast tests cover theme-owned
 text on surfaces (4.5:1) and active-control outlines (3:1).
 
 Designer surfaces declare a dynamic string property (`stdset="0"`):
-`surfaceRole` is `window`, `area`, `panel`, `group`, or `view`. The main shell
+`surfaceRole` is `window`, `area`, `panel`, `group`, `overlay`, or `view`. The main shell
 uses `window`, area pages use `area`, visible panels/dialogs/cards use `panel`,
-and control groups use `group`. The derived `view` role uses the native
+and control groups use `group`. The shared naming box uses `overlay`: a lighter
+surface in dark mode, matching the existing panel color in light mode.
+The derived `view` role uses the native
 `QPalette.Base` color so a surface can match list, tree, and table backgrounds.
 On Linux, the controller supplies a complete fallback palette only when the
 desktop palette disagrees with the requested appearance. It retains the native
@@ -361,7 +363,10 @@ metadata rows. Saved input provenance is independent of later media relocation.
 Settings preset management uses `application_settings/presets_service.py` and its
 repository for read-only project inspection and checked removal of reusable
 preset JSON files. `MainWindow/controllers/presets_panel_controller.py` owns the
-project selector and grouped tree, and uses `BackgroundTasks` for filesystem
-work. Browsing does not open/migrate projects or change recent history. Snapshot
+sidebar type navigation and grouped trees, and uses `BackgroundTasks` for filesystem
+work and gradient-preview sampling. The Settings and preset deletion layouts are
+Designer-owned; `settings_dialog_controller.py` coordinates the stacked pages and
+locks navigation during storage changes or preset deletion/reloading.
+Browsing does not open/migrate projects or change recent history. Snapshot
 and projection ownership remains in Discovery; live legacy and animation
 references are checked before deleting reusable presets.

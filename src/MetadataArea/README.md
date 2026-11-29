@@ -156,9 +156,103 @@ renaming in Items changes a unique display label, not the source schema. Source-
 header edits remain deliberate schema edits. Changes invalidate the cached catalog.
 
 Deletion previews dependencies and can cancel or remove them. Its recovery service
-backs up databases and stages owned files for rollback. External originals remain
-untouched. Saved projections and annotations protect their referenced records;
+temporarily copies databases and stages owned files for rollback. Copies are removed
+after success or rollback; project opening recovers interrupted operations and removes
+unfinished preparation copies. A project-local lock protects active operations, and
+failed recovery retains its copies for retry. Metadata table creation uses a database
+transaction and an atomic manifest update without retaining a migration backup;
+recognized copies from older versions are removed after a successful project open.
+External originals remain untouched. Saved projections and annotations protect their referenced records;
 Discovery's automatic Random cache does not block replacement.
 
 See [importing](importing/README.md) for staging and publication details and
 [architecture](../../docs/architecture.md) for the remaining data-model boundaries.
+
+## Groups panel
+
+The **Clusters** tab lists published clustering results and their subgroups.
+The **Manual** tab lists only projection-owned lasso groups, with the current
+projection label as the parent and its saved lasso groups as children. Manual
+parent labels follow projection renames in Discovery; individual lasso subgroup
+names remain editable in the Groups panel.
+
+The **Nearest Neighbors** tab shows saved NN snapshots as a flat list of labels
+and item counts. Saving a group in the Selection dialog immediately refreshes
+this list, and existing snapshots appear when a project is opened. Each row can
+be renamed or removed; memberships remain a snapshot of the saved search.
+Other custom groups remain stored and exportable without appearing in these tabs.
+
+
+## Groups export
+
+The Groups panel's **…** menu opens two separate dialogs: **Export Groups…**
+for files and **Add to Metadata…** for new metadata columns. Both use the wide
+layout: group selection and inline options at the top, with an always-visible,
+full-width preview below. Expanding rows, switching tabs, and changing options
+keep the dialog size and preview position stable. Users can resize the dialog;
+the tables scroll within their own regions. Preview uses the Import dialog’s
+shown/total count and display-only continuation marker, showing the first six
+rows. Exports and metadata additions always include the full selection.
+
+Selection uses **Clusters**, **Manual**, and **Nearest Neighbors** tabs, matching
+the Groups panel. Manual parents use current projection labels; NN rows are flat.
+Older custom groups remain available in an **Other Groups** tab only when needed.
+Parent checkboxes support partial selection, and alternating rows use the standard
+panel row height. Each table starts with an **All** tri-state checkbox that
+selects or deselects only that tab’s groups; checked groups in other tabs remain
+selected and included in the preview/export. Group parents start collapsed.
+Opening either dialog preselects the current group or parent's children; without
+a selected row it selects all groups. Shared item-view styling keeps checkboxes
+visible and their click targets aligned on macOS as well as other platforms.
+
+Export Groups starts with **Organize by: Items / Groups**. Format changes
+encoding only; CSV, TSV, JSON, and XML support both organizations.
+
+**Items** keeps one row/record per metadata item and offers **Memberships**:
+
+- **Lists:** one column per source, containing integer cluster numbers or text
+  group labels. Nonmembers get `[]`. This is the default for Manual, NN, and
+  mixed selections, and it means the same thing in files and Metadata.
+- **True/false columns:** one column per group. Clusters use
+  `<result>_cluster_<number>`, Manual groups use `<projection>_<group>`, and
+  Nearest Neighbors use `NN_<saved label>`. Whitespace becomes underscores.
+- **Cluster numbers:** one integer column per clustering result. Available only
+  for Clusters-only selections and selected by default when opening with that
+  selection. Unassigned items are blank (null in JSON/XML); Noise is -1.
+
+**Groups** keeps one record per group with its source, label/cluster number,
+and member identifiers. It has no secondary Memberships choice. Switching back
+to Items retains the previous representation. The repeated-row membership layout
+has been removed.
+
+CSV/TSV encode list cells as JSON arrays with normal delimiter quoting. JSON
+retains arrays, booleans, and integers. XML uses typed membership values and
+escapes labels as data rather than element names. Groups are nested under sources
+in JSON/XML. Changing format does not switch organization or representation.
+Cluster numbers retain their published identity after selection or rename.
+Overlaps are preserved, and item-based output includes items with no memberships.
+
+Add to Metadata needs only the Memberships choice; organization is always Items.
+It uses internal IDs, stores real list cells, and gives new columns unique names
+without replacing existing data. Selecting non-clustering groups while Cluster
+numbers is active switches to Lists without changing the group selection.
+
+The always-visible, non-selectable table preview shows the first six items/groups;
+Groups previews show at most six member identifiers per group. JSON/XML previews
+show the corresponding serialized sample. Exported files contain all selected data.
+ZIP, custom prefixes, and overlap-resolution options are not offered.
+
+### Editing the dialogs in Qt Designer
+
+- [metadata_groups_export_dialog.ui](ui/metadata_groups_export_dialog.ui) owns the file dialog.
+- [metadata_groups_add_to_metadata_dialog.ui](ui/metadata_groups_add_to_metadata_dialog.ui) owns the Metadata dialog.
+- [metadata_groups_panel.ui](ui/metadata_groups_panel.ui) owns the **…** button and its two actions.
+
+Each dialog is a standalone Designer form containing its own tabs, tables, option
+rows, preview stack, and footer. Edit either form independently. The controller
+does not rebuild these layouts or reset the dialog geometry. The root layout's
+stretch factors control the selection/preview height split, and
+`layout_export_top` controls the selection/options width split. Keep controller-bound
+object names and combo option order intact when changing layout or labels.
+Conditional enablement and the optional Other Groups tab are initialized by the
+controller so the complete form remains editable in Designer.

@@ -181,10 +181,10 @@ class MetadataTableModel(QtCore.QAbstractTableModel):
                 names = {table.id: table.name for table in list_tables(self._service._repository.database_path)}
                 details = '\n'.join(f'{names.get(record.source_table, "Items")}: {display_value(record.value)}' for record in cell.records)
                 if len(cell.values) > 1:
-                    details += '\nMultiple values: scalar visual mappings are unmapped.'
-                action = ('Double-click to open a source record.'
+                    details += "\nMultiple values: this field cannot supply a single value for visual mapping"
+                action = ("Double-click to open a source record"
                           if any(record.source_table != 'metadata' for record in cell.records)
-                          else 'Double-click to edit the list as JSON.')
+                          else "Double-click to edit the list as JSON")
                 return self._wrapped_tooltip(details + '\n' + action)
             return self._wrapped_tooltip(str(value))
         if role not in (

@@ -11,7 +11,8 @@
     <item><widget class="QLabel" name="label_projects_size"><property name="text"><string>Measuring…</string></property></widget></item>
     <item><layout class="QHBoxLayout" name="layout_project_actions">
      <item><widget class="QPushButton" name="button_show_projects"><property name="text"><string>Open Folder</string></property></widget></item>
-     <item><widget class="QPushButton" name="button_relocate_projects"><property name="text"><string>Relocate Projects…</string></property></widget></item>
+     <item><widget class="QPushButton" name="button_relocate_projects">
+      <property name="toolTip"><string>Copy projects to a new location and verify them. The original folder is retained.</string></property><property name="text"><string>Relocate Projects…</string></property></widget></item>
     </layout></item>
    </layout></widget></item>
    <item><widget class="QGroupBox" name="group_models"><property name="title"><string>Installed models</string></property><layout class="QVBoxLayout" name="layout_models">
@@ -19,7 +20,8 @@
     <item><widget class="QLabel" name="label_models_size"><property name="text"><string>Measuring…</string></property></widget></item>
     <item><layout class="QHBoxLayout" name="layout_model_actions">
      <item><widget class="QPushButton" name="button_show_models"><property name="text"><string>Open Folder</string></property></widget></item>
-     <item><widget class="QPushButton" name="button_relocate_models"><property name="text"><string>Relocate Models…</string></property></widget></item>
+     <item><widget class="QPushButton" name="button_relocate_models">
+      <property name="toolTip"><string>Copy models to a new location and verify them. The original folder is retained.</string></property><property name="text"><string>Relocate Models…</string></property></widget></item>
     </layout></item>
     <item><widget class="QCheckBox" name="check_models"><property name="text"><string>Remove EIDORA-downloaded models and unfinished downloads</string></property></widget></item>
    </layout></widget></item>

@@ -99,7 +99,7 @@ def _resize_image(image: Any, prep: dict[str, Any], image_module: Any) -> Any:
         if size[0] < width or size[1] < height:
             raise RuntimeError("Resize does not cover the requested crop.")
         if size[0] * size[1] * 12 > 256 * 1024**2:
-            raise RuntimeError("Intermediate resized image exceeds the 256 MiB preparation budget.")
+            raise RuntimeError(f"Intermediate resized image exceeds the {256 * 1024**2 / 1000**2:.1f} MB preparation budget.")
         resized = image.resize(size, resampling)
         from EmbeddingsArea.preparation_contract import CROP_POSITIONS
         row, column = divmod(CROP_POSITIONS.index(prep.get("crop_position", "center")), 3)

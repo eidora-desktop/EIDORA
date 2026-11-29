@@ -86,18 +86,21 @@ class ClusterService:
         return self._available_name(f"{algorithm}_{embedding}", exclude_result_id=exclude_result_id)
 
     def cluster_name_error(self, label, *, exclude_result_id=""):
+        from shared.naming import name_error
+
         name = str(label or "").strip()
-        if not name:
-            return "Enter a clustering name."
+        records = self.repository.list()
+        own_group_set = next((record.get("group_set_id") for record in records
+                              if record["id"] == exclude_result_id), None)
         used = {
-            str(record.get("label") or "").strip().casefold()
-            for record in self.repository.list()
+            str(record.get("label") or "")
+            for record in records
             if record["id"] != exclude_result_id
         }
-        used.update(group_set.name.strip().casefold() for group_set in self.groups.list_group_sets())
-        if name.casefold() in used:
-            return "Clustering name already exists."
-        return ""
+        used.update(group_set.name for group_set in self.groups.list_group_sets()
+                    if group_set.group_set_id != own_group_set)
+        return name_error(name, used, empty_message="Enter a clustering name.",
+                          duplicate_message="Clustering name already exists.")
 
     def _embedding_name(self, run_id):
         run = self._runs.get_run(run_id)

@@ -5,6 +5,20 @@ from shared.methods_report import (
     CitationRecord, MethodsReport, _citation_records, _mapping, _value,
     deduplicate_citations, eidora_citation_payload, setting_rows, citation_payloads, PCA_CITATION,
 )
+from EmbeddingsArea.reporting import method_name
+
+
+REDUCTION_CITATIONS = {
+    "pca": PCA_CITATION,
+    "umap": {"id": "mcinnes2018umap", "role": "intermediate_method",
+        "title": "UMAP: Uniform Manifold Approximation and Projection for Dimension Reduction",
+        "authors": ["McInnes, Leland", "Healy, John", "Melville, James"],
+        "year": 2018, "doi": "10.48550/arXiv.1802.03426"},
+    "mds": {"id": "deLeeuw1977smacof", "role": "intermediate_method",
+        "title": "Applications of convex analysis to multidimensional scaling",
+        "authors": ["de Leeuw, Jan"], "year": 1977,
+        "url": "https://escholarship.org/uc/item/4ps3b5mj"},
+}
 
 
 def embedding_citation_payloads(summary: dict) -> list[dict[str, object]]:
@@ -43,8 +57,9 @@ def embedding_report(label: str, summary: dict) -> MethodsReport:
         text += f" The resulting vectors had {summary['dimensions']} dimensions."
     if summary.get("l2_normalized") is True and "L2-normalized" not in postprocessing:
         text += " Output vectors were L2-normalized."
-    if any(isinstance(step, dict) and step.get("id") == "pca" for step in summary.get("postprocess") or []):
-        citations.append(CitationRecord.from_payload(PCA_CITATION))
+    for step in summary.get("postprocess") or []:
+        if isinstance(step, dict) and step.get("id") in REDUCTION_CITATIONS:
+            citations.append(CitationRecord.from_payload(REDUCTION_CITATIONS[step["id"]]))
     rows = [("Embedding model", str(model or "not recorded"))]
     for key, name in (("preprocess", "Preprocessing"), ("postprocess", "Postprocessing"),
                       ("parameter_values", "Saved run settings"), ("dimensions", "Dimensions")):
@@ -93,8 +108,8 @@ def postprocessing_summary(value: object) -> str:
     steps = value if isinstance(value, list) else []
     sentences = []
     for step in steps:
-        if isinstance(step, dict) and step.get("id") == "pca":
-            name = "Incremental PCA" if step.get("method") == "incremental_pca" else "PCA"
+        if isinstance(step, dict) and step.get("id") in REDUCTION_CITATIONS:
+            name = method_name({"method": step.get("method", step["id"])})
             dimensions = step.get("dimensions")
             sentence = f"{name} reduced the vectors to {dimensions} dimensions" if dimensions else f"{name} was applied to the vectors"
             if step.get("variance_retained") is not None:
@@ -110,6 +125,8 @@ def postprocessing_summary(value: object) -> str:
 CLUSTER_DOCUMENTATION = {
     "kmeans": ("K-means", "clustering.html#k-means"),
     "minibatch_kmeans": ("Mini Batch K-Means", "clustering.html#mini-batch-k-means"),
+    "bisecting_kmeans": ("Bisecting K-Means", "clustering.html#bisecting-k-means"),
+    "spectral": ("Spectral Clustering", "clustering.html#spectral-clustering"),
     "hdbscan": ("HDBSCAN", "clustering.html#hdbscan"),
     "agglomerative": ("Agglomerative clustering", "clustering.html#hierarchical-clustering"),
     "dbscan": ("DBSCAN", "clustering.html#dbscan"),
@@ -158,6 +175,8 @@ def clustering_report(record: dict) -> MethodsReport:
                                + (" with whitening" if preprocessing.get("whiten") else ""))
         text += " Clustering used embedding vectors" + (" after " + " and ".join(preparation) if preparation else "") + "."
         keys = {"kmeans": ("n_clusters",), "minibatch_kmeans": ("n_clusters",),
+                "bisecting_kmeans": ("n_clusters", "bisecting_strategy"),
+                "spectral": ("n_clusters", "affinity", "assign_labels"),
                 "hdbscan": ("metric", "min_cluster_size", "min_samples", "cluster_selection_method"),
                 "dbscan": ("metric", "eps", "min_samples"),
                 "agglomerative": ("metric", "linkage", "n_clusters", "distance_threshold"),

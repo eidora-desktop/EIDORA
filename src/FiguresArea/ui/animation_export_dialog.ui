@@ -98,9 +98,6 @@
             </item>
             <item>
              <widget class="QPushButton" name="button_browse_animation_export_destination">
-              <property name="toolTip">
-               <string>Choose where to save the animated GIF.</string>
-              </property>
               <property name="text">
                <string>browse…</string>
               </property>
@@ -155,7 +152,7 @@
                <item>
                 <widget class="QSpinBox" name="spin_animation_export_width">
                  <property name="toolTip">
-                  <string>Animated GIF width in pixels.</string>
+                  <string>Animated GIF width in pixels</string>
                  </property>
                  <property name="accessibleName">
                   <string>Animated GIF width</string>
@@ -190,7 +187,7 @@
                <item>
                 <widget class="QSpinBox" name="spin_animation_export_height">
                  <property name="toolTip">
-                  <string>Animated GIF height in pixels.</string>
+                  <string>Animated GIF height in pixels</string>
                  </property>
                  <property name="accessibleName">
                   <string>Animated GIF height</string>
@@ -224,7 +221,7 @@
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>import preset</string>
+                  <string>Keep width and height proportional when changing export size</string>
                  </property>
                  <property name="text">
                   <string/>
@@ -256,7 +253,7 @@
                </sizepolicy>
               </property>
               <property name="toolTip">
-               <string>Restore the animation's original dimensions.</string>
+               <string>Restore the animation's original dimensions</string>
               </property>
               <property name="text">
                <string>original</string>
@@ -294,7 +291,7 @@
             <item>
              <widget class="QComboBox" name="combo_animation_export_quality">
               <property name="toolTip">
-               <string>Lower quality uses fewer palette colors to reduce file size.</string>
+               <string>Lower quality uses fewer palette colors to reduce file size</string>
               </property>
               <property name="accessibleName">
                <string>Animated GIF quality</string>
@@ -327,7 +324,7 @@
             <item>
              <widget class="QCheckBox" name="checkbox_animation_export_gif_dithering">
               <property name="toolTip">
-               <string>Smooth gradients when colors are reduced.</string>
+               <string>Smooth gradients when colors are reduced</string>
               </property>
               <property name="text">
                <string>use dithering</string>

@@ -6,7 +6,7 @@ execution: in_process
 supports_transform: false
 output_dimensions:
   - 2
-description: Deterministic random coordinates for metadata rows.
+description: "Deterministic random coordinates for metadata rows"
 implementation:
   distribution: numpy
 parameters:
@@ -16,4 +16,4 @@ parameters:
     default: 42
     min: 0
     max: 2147483647
-    info: Random seed.
+    info: "Set a seed to repeat the random layout"

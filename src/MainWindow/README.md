@@ -97,9 +97,11 @@ with Canvas, then Projections, Transform, Filters, Slicer, Snapshots, and Appear
 During the tour, the shell temporarily permits navigation into empty workspaces.
 Closing it restores the normal availability checks and returns to Media if
 the displayed workspace is unavailable. Opening the MET example automatically
-starts the tour after the window and all controllers are ready. On first packaged
-startup, the cancellable starter setup creates and opens this example directly;
-subsequent launches keep the project chooser. `tour_repository.py`
+starts the tour after the window and all controllers are ready. First launch
+opens the Project Chooser. Its empty list offers a MET download with size and
+storage details, without a startup pop-up. The option returns whenever the list
+is empty. Downloads are temporary; only the extracted project is kept.
+`tour_repository.py`
 stores whether a tour has been shown in the user's application-data folder,
 independently of projects. The flag applies to the current app version and
 installed executable, so updates and replacing an installation re-enable the
@@ -115,42 +117,53 @@ See [storage behavior](../../docs/storage.md).
 
 About EIDORA is first in the EIDORA-icon Settings menu, followed by Settings.
 Settings is also available in the startup chooser.
-`settings_dialog_controller.py` binds the Designer General tab to application
+`settings_dialog_controller.py` binds the Designer sidebar and General page to application
 preferences and existing storage services. Appearance applies immediately;
 startup chooses the project chooser or attempts to reopen the last project.
 Missing/unreadable projects fall back to the chooser. Initial packaged example
 setup is preserved. Reset restores appearance/startup only.
 
-`settings_storage_panel_controller.py` binds the Storage tab to background size
-measurement, confirmed project/downloaded-model removal, and folder changes. Cache
-controls display its location and size only. Nonempty folders
+`settings_storage_panel_controller.py` binds the Storage page to background size
+measurement, confirmed project/downloaded-model removal, cache clearing, and folder changes.
+Clear cache removes recognized font, embedding-runtime, and Qt caches, preserving
+projects, downloaded models, and unmanaged files. Active embedding-cache locks block
+cleanup; cleared caches rebuild as needed. Sizes refresh after success or a partial
+cleanup failure. Nonempty folders
 can only be relocated or kept. Relocation closes the Main Window and detaches its
 project, waits for retired Figure writers, verifies the copied contents, saves
 the new location, then removes the originals. Settings stays open until the user
 closes it; the shell then opens the Project Chooser, or refreshes the chooser
 already open. Empty folders can change destination directly. The installed model
 list refreshes after cleanup or folder changes. Background processes must finish
-before storage changes. General reset is hidden on the Storage and Presets tabs.
+before storage changes. Folder paths are selectable read-only text; move actions
+show the source and destination before confirmation. Each storage section places
+its red cleanup action on the right, separated from move-folder actions on the left.
+The storage page scrolls when needed, retaining the dialog size.
 
-The Presets tab lists reusable settings grouped by type, with collapsible headers
-and group/individual checkboxes. It defaults to the open project; the selector
-also includes known workspace/recent projects and a folder browser. Browsing
-another project does not open it or change startup history. Project changes
-clear selection; collapsing a group retains its selection. Reset is hidden on
-this tab.
+The Presets sidebar exposes each reusable preset type, including shared custom
+gradients. Each page lists only projects containing that type, with
+collapsible project headers and group/individual checkboxes. The open project
+appears first, followed by known workspace/recent projects.
+Switching types clears selection; collapsing a project retains its selection.
+The current project has a subtitle; selection counts include the affected project
+count, and Clear selection preserves expanded/collapsed groups. Custom gradients
+have a shared-library heading and color previews sampled in the catalog worker.
 
 `presets_panel_controller.py` binds the Designer controls and runs filesystem
 work in background tasks. `application_settings/presets_service.py` owns project
 inspection and checked deletion, with persistence in `presets_repository.py`.
-Bulk deletion confirms the project, count, and names, reports partial failures,
+The Designer-owned deletion dialog shows the projects, count, and names before
+confirmation. Bulk deletion reports partial failures,
 and refreshes active preset menus without changing applied settings. Snapshot
 and projection records are excluded. Legacy snapshot and saved/open animation
-dependencies block deletion of required presets. Settings cannot close during
-deletion; late browsing results are ignored after project changes or disposal.
+dependencies are checked across all selected projects before any deletion.
+Settings cannot close during deletion and reloading; stale catalog results are
+ignored after newer requests or disposal.
 
-Settings has separate General, Storage, and Presets tabs in a resizable Designer
-form. The shared footer shows Restore Defaults on General, with Close on the right.
-Preset selection counts and deletion actions live below the tree inside the
-Presets tab. Routine preference saves show no
+Settings uses a sidebar and stacked General, Storage, and Presets pages in a
+resizable Designer form. General has illustrated theme choices, a startup selector,
+and Restore general defaults. The shared footer has a page-specific hint and Close
+on the right. Preset selection counts and deletion actions live below the tree.
+Routine preference saves show no
 status banner; storage progress, resets, deletion results, and errors remain
 visible on their relevant tab.

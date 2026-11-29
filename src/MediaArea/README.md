@@ -198,7 +198,7 @@ is owned by its preview controllers.
 
 Creation follows the projection dialog's parameter/value table layout. Basic
 parameters remain visible; **Advanced parameters** starts collapsed, and
-**Reset defaults** resets both sections without changing the output name.
+**Restore defaults** resets both sections without changing the output name.
 Collapsing preserves edits. Changing processing type loads its defaults;
 **Run Again** restores the saved basic and advanced settings. The summary shows
 effective settings even while Advanced is collapsed.

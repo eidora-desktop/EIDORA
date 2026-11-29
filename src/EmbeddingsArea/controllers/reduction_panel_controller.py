@@ -1,9 +1,12 @@
-"""Binder for one Vector Data card's Designer-owned PCA tab."""
+"""Binder for one Vector Data card's Designer-owned Reduction tab."""
 from pathlib import Path
 from PySide6 import QtCore, QtWidgets
 from shared.qt.widgets import require_child
+from shared.qt.item_views import configure_parameter_checkbox, fit_parameter_table_rows
 from EmbeddingsArea.reduction.domain import ReductionRequest
-from EmbeddingsArea.reduction.parameters import storage_estimate
+from EmbeddingsArea.reduction.parameters import (
+    METRICS, maximum_dimensions, storage_estimate, validate_request,
+)
 
 
 def _size(value):
@@ -21,31 +24,86 @@ class ReductionPanelController(QtCore.QObject):
         self._summary_key = None
         self._source_itemsize = 4
         self._inspection_error = ""
-        self.incremental = require_child(widget, QtWidgets.QCheckBox, "check_reduction_incremental")
-        self.target = require_child(widget, QtWidgets.QSpinBox, "spin_reduction_dimensions")
-        self.output = require_child(widget, QtWidgets.QComboBox, "combo_reduction_output")
-        self.name = require_child(widget, QtWidgets.QLineEdit, "edit_reduction_name")
-        self.source = require_child(widget, QtWidgets.QLabel, "label_reduction_source")
-        self.estimate = require_child(widget, QtWidgets.QLabel, "label_reduction_storage")
-        self.result = require_child(widget, QtWidgets.QLabel, "label_reduction_result")
-        self.start = require_child(widget, QtWidgets.QPushButton, "button_reduce_dimensions")
-        self.incremental.toggled.connect(self._settings_changed)
-        self.target.valueChanged.connect(self._settings_changed)
-        self.output.currentIndexChanged.connect(self._settings_changed)
-        self.name.textEdited.connect(self._name_edited)
-        self.start.clicked.connect(self._start)
         self._automatic_name = True
+        self.method = self.find(QtWidgets.QComboBox, "combo_reduction_method")
+        for index, value in enumerate(("pca", "umap", "mds")):
+            self.method.setItemData(index, value)
+        self.incremental = self.find(QtWidgets.QCheckBox, "check_reduction_incremental")
+        self.target = self.find(QtWidgets.QSpinBox, "spin_reduction_dimensions")
+        self.name = self.find(QtWidgets.QLineEdit, "edit_reduction_name")
+        self.estimate = self.find(QtWidgets.QLabel, "label_reduction_storage")
+        self.result = self.find(QtWidgets.QLabel, "label_reduction_result")
+        self.start = self.find(QtWidgets.QPushButton, "button_reduce_dimensions")
+        self.metric = self.find(QtWidgets.QComboBox, "combo_reduction_metric")
+        for index, value in enumerate(METRICS):
+            self.metric.setItemData(index, value)
+        self.neighbors = self.find(QtWidgets.QSpinBox, "spin_reduction_neighbors")
+        self.min_dist = self.find(QtWidgets.QDoubleSpinBox, "spin_reduction_min_dist")
+        self.parameters = self.find(QtWidgets.QTableWidget, "table_reduction_parameters")
+        self.defaults = self.find(QtWidgets.QPushButton, "button_reduction_defaults")
+        self._install_parameter_editors()
+        self.result.hide()
+        self.defaults.clicked.connect(self._reset_defaults)
+        self.method.currentIndexChanged.connect(self._method_changed)
+        self.metric.currentIndexChanged.connect(self._settings_changed)
+        self.incremental.toggled.connect(self._settings_changed)
+        self.name.textEdited.connect(self._name_edited)
+        for control in (self.target, self.neighbors, self.min_dist):
+            control.valueChanged.connect(self._settings_changed)
+        self.start.clicked.connect(self._start)
+        self._method_visibility()
         widget.installEventFilter(self)
 
+    def find(self, kind, name):
+        return require_child(self.widget, kind, name)
+
+    def _install_parameter_editors(self):
+        configure_parameter_checkbox(self.incremental)
+        table = self.parameters
+        table.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
+        table.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        table.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        for row, editor in enumerate((self.target, self.incremental, self.metric, self.neighbors, self.min_dist)):
+            table.setCellWidget(row, 1, editor)
+            table.item(row, 0).setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
+            table.item(row, 0).setToolTip(editor.toolTip())
+        self.find(QtWidgets.QWidget, "panel_reduction_editors").hide()
+
+    def _method_visibility(self):
+        method = self.method.currentData()
+        self.incremental.setVisible(method == "pca")
+        self.parameters.setRowHidden(1, method != "pca")
+        self.parameters.setRowHidden(2, method == "pca")
+        self.parameters.setRowHidden(3, method != "umap")
+        self.parameters.setRowHidden(4, method != "umap")
+        fit_parameter_table_rows(self.parameters)
+
+    def _method_changed(self, *_):
+        self._method_visibility()
+        self.target.setValue(min(15 if self.method.currentData() == "umap" else 48, self.target.maximum()))
+        self._settings_changed()
+
+    def _reset_defaults(self):
+        self.incremental.setChecked(False)
+        self.metric.setCurrentIndex(0)
+        self.neighbors.setValue(min(30, self.neighbors.maximum()))
+        self.min_dist.setValue(0)
+        self._method_changed()
+
     def update(self, run, dataset, model_label=""):
+        self.run_id = run.id
         self._model_name = (model_label or run.selected_model_id) if run.selected_model_id else run.label
         first = self.dataset is None
         self.run_record, self.dataset = run, dataset
-        maximum = max(1, min(dataset.dimensions - 1, dataset.item_count - 1)) if dataset else 1
-        self.target.setMaximum(maximum)
-        if first:
-            self.target.setValue(min(48, maximum))
-        self.source.setText(f"{dataset.item_count:,} vectors, {dataset.dimensions:,} dimensions" if dataset else "Reduction is available after vector data is published.")
+        maximum = max(1, maximum_dimensions(dataset.item_count, dataset.dimensions)) if dataset else 1
+        with QtCore.QSignalBlocker(self.target):
+            self.target.setMaximum(maximum)
+            if first:
+                self.target.setValue(min(15 if self.method.currentData() == "umap" else 48, maximum))
+        with QtCore.QSignalBlocker(self.neighbors):
+            self.neighbors.setMaximum(max(2, dataset.item_count - 1) if dataset else 30)
+            if first:
+                self.neighbors.setValue(min(30, self.neighbors.maximum()))
         if self.widget.isVisible():
             self._inspect()
         self._settings_changed()
@@ -64,7 +122,7 @@ class ReductionPanelController(QtCore.QObject):
             return
         try:
             from EmbeddingsArea.reduction.repository import inspect_source
-            summary, _, dtype = inspect_source(Path(self.dataset.artifact_path))
+            _, _, dtype = inspect_source(Path(self.dataset.artifact_path))
             self._source_itemsize = dtype.itemsize
             self._summary_key = key
             self._inspection_error = ""
@@ -73,46 +131,61 @@ class ReductionPanelController(QtCore.QObject):
 
     def _name_edited(self, _text):
         self._automatic_name = False
+        self._settings_changed()
+
+    def _request(self):
+        method = self.method.currentData()
+        if method == "pca" and self.incremental.isChecked():
+            method = "incremental_pca"
+        return ReductionRequest(method=method, dimensions=self.target.value(),
+            label=self.name.text().strip(),
+            metric=self.metric.currentData(), n_neighbors=self.neighbors.value(), min_dist=self.min_dist.value())
 
     def _settings_changed(self, *_args):
-        replacing = self.output.currentIndex() == 1
+        request = self._request()
         active = self.coordinator.state("reduction", self.run_id)
         busy = active is not None and active.state in {"queued", "running", "cancelling"}
         if self._automatic_name and self.run_record:
-            method = "PCAin" if self.incremental.isChecked() else "PCA"
-            base_name = self.run_record.label if replacing else self._model_name
-            self.name.setText(f"{base_name} ({method}_{self.target.value()})")
-        for control in (self.incremental, self.target, self.output):
+            suffix = {"pca": "PCA", "incremental_pca": "PCAin", "umap": "UMAP", "mds": "MDS"}[request.method]
+            self.name.setText(f"{self._model_name} ({suffix}_{request.dimensions})")
+        for control in (self.method, self.incremental, self.target, self.metric, self.neighbors,
+                        self.min_dist, self.name, self.defaults):
             control.setEnabled(self.dataset is not None and not busy)
-        self.name.setEnabled(self.dataset is not None and not busy)
-        valid = self.dataset is not None and self.dataset.dimensions > 1 and self.dataset.item_count > 1
         blocked = self.coordinator.reduction_source_busy(self.run_id) if hasattr(self.coordinator, "reduction_source_busy") else False
-        self.start.setEnabled(valid and not busy and not blocked and not self._inspection_error)
+        settings_error = ""
+        if self.dataset:
+            try:
+                validate_request(request, self.dataset.item_count, self.dataset.dimensions)
+            except ValueError as exc:
+                settings_error = str(exc)
+        self.start.setEnabled(self.dataset is not None and not busy and not blocked
+                              and not settings_error and not self._inspection_error)
+        self.method.setToolTip({
+            "pca": "Retains major variation. Retained variance does not measure cluster quality.",
+            "incremental_pca": "Fits PCA in batches to limit memory use. Results are approximate.",
+            "umap": "Emphasizes neighborhoods and changes density and separation. Compare clusters with the original vectors.",
+            "mds": "Approximates the selected distances. Lower stress indicates a closer fit, not better clusters.",
+        }[request.method])
         if self.dataset:
             original, reduced = storage_estimate(self.dataset.item_count, self.dataset.dimensions,
-                                                 self.target.value(), self._source_itemsize)
-            saving = original - reduced
-            ratio = saving / original * 100 if original else 0
-            outcome = f"Frees approximately {_size(saving)}" if replacing and saving >= 0 else f"Adds approximately {_size(reduced if not replacing else -saving)}"
-            self.estimate.setText(f"Vector values: {_size(original)} → {_size(reduced)} ({ratio:.1f}% smaller).\n{outcome}; excludes metadata and the PCA transform. Temporary disk space is required.")
+                                                 request.dimensions, self._source_itemsize)
+            self.estimate.setText(f"Vector size: {_size(original)} → {_size(reduced)}")
+            self.estimate.setToolTip("Estimated vector values only; excludes metadata and saved transforms. Temporary disk space is required.")
         else:
-            self.estimate.setText("")
-        self.result.setText(self._inspection_error or "Progress and cancellation are available in the output card’s Progress tab.")
+            self.estimate.clear()
+        self.estimate.setVisible(bool(self.estimate.text()))
+        self.result.setText(self._inspection_error or settings_error)
+        self.result.setVisible(bool(self.result.text()))
 
     def _start(self):
-        request = ReductionRequest(method="incremental_pca" if self.incremental.isChecked() else "pca",
-                                   dimensions=self.target.value(), replace_original=self.output.currentIndex() == 1,
-                                   label=self.name.text().strip())
-        if request.replace_original:
-            answer = QtWidgets.QMessageBox.question(self.widget, "Replace original vector data",
-                f"Replace '{self.run_record.label}' with {request.dimensions}-dimensional vectors?\n\n"
-                "The original vectors will be permanently removed after reduction succeeds. "
-                "Existing projections, clusters and figures keep their saved results from the original vectors.",
-                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
-                QtWidgets.QMessageBox.StandardButton.No)
-            if answer != QtWidgets.QMessageBox.StandardButton.Yes:
-                return
+        self._settings_changed()
+        if not self.start.isEnabled():
+            return
+        request = self._request()
         try:
             self.coordinator.submit_reduction(self.run_id, request)
+        except MemoryError as exc:
+            QtWidgets.QMessageBox.warning(self.widget, "Not enough RAM", str(exc))
         except Exception as exc:
             self.result.setText(str(exc))
+            self.result.show()

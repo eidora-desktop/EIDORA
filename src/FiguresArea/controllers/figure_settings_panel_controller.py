@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from shared.qt.message_dialogs import show_error
 from collections.abc import Callable
 from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import Protocol
 
 from PySide6 import QtCore, QtWidgets
+
+from shared.qt import name_dialog
+from DiscoveryArea.presets_repository import PresetRepository
 
 from shared.qt import file_dialogs
 
@@ -93,7 +97,7 @@ class FigureSettingsPanelController(UiPanelController):
         self._update_dynamic_setting_states()
 
     def _configure_options_menu(self) -> None:
-        button = self._widget.findChild(QtWidgets.QToolButton, "button_figure_settings_options")
+        button = self._widget.findChild(QtWidgets.QPushButton, "button_figure_settings_options")
         if button is None:
             return
         button.setProperty("hasRealAction", True)
@@ -102,8 +106,6 @@ class FigureSettingsPanelController(UiPanelController):
         menu.addMenu(self._menu_load_recent)
         menu.addAction("Save as Preset…").triggered.connect(self._save_current_preset)
         button.setMenu(menu)
-        button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        button.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
         self._options_menu = menu
         self.set_recent_preset_labels([])
 
@@ -159,6 +161,7 @@ class FigureSettingsPanelController(UiPanelController):
         self._load_preset_callback = callback
 
     def set_recent_preset_labels(self, labels: list[str]) -> None:
+        self._preset_labels = list(labels)
         if self._menu_load_recent is None:
             return
         self._menu_load_recent.clear()
@@ -219,11 +222,11 @@ class FigureSettingsPanelController(UiPanelController):
         self._add_double_spin(tree, figure_item, "height_mm", "final height", suffix=" px", minimum=1.0, maximum=24000.0)
         for key in ("width_mm", "height_mm"):
             self._figure_setting_widgets[key].setToolTip(
-                "Exact exported figure size, including margins, titles, captions and legends."
+                "Exact exported figure size, including margins, titles, captions and legends"
             )
         self._add_check_box(tree, figure_item, "aspect_ratio", "stretch fit")
         self._figure_setting_widgets["aspect_ratio"].setToolTip(
-            "Resizes plots to fill its available space. Uncheck to preserve original proportions."
+            "Turn off to preserve plot proportions"
         )
         self._add_double_spin(tree, figure_item, "margin_mm", "margin", suffix=" px", minimum=0.0, maximum=1000.0, step=0.1)
 
@@ -231,7 +234,7 @@ class FigureSettingsPanelController(UiPanelController):
         self._add_spin(tree, subplot_item, "rows", "rows", minimum=1, maximum=24)
         self._add_spin(tree, subplot_item, "columns", "columns", minimum=1, maximum=24)
         for key in ("rows", "columns"):
-            self._figure_setting_widgets[key].setToolTip("Reserve all grid cells, including empty ones, inside the final figure.")
+            self._figure_setting_widgets[key].setToolTip("Reserve all grid cells, including empty ones, inside the final figure")
         self._add_double_spin(tree, subplot_item, "subplot_margin_mm", "spacing", suffix=" px", minimum=0.0, maximum=1000.0, step=0.1)
 
         plot_item = self._add_group_item(tree, "Axes")
@@ -456,7 +459,7 @@ class FigureSettingsPanelController(UiPanelController):
             suffix = ' px'
         spin.setSuffix(suffix)
         if key in LOCAL_SIZES:
-            spin.setToolTip('Actual exported size. Layout changes update this value; editing sets the size in the current layout.')
+            spin.setToolTip("Set the exported size for this layout. Layout changes update this value.")
         tree.setItemWidget(item, 1, spin)
         self._figure_setting_widgets[key] = spin
 
@@ -851,7 +854,12 @@ class FigureSettingsPanelController(UiPanelController):
     def _save_current_preset(self) -> None:
         if self._save_preset_callback is None or self._active_plot_tab is None:
             return
-        label, ok = QtWidgets.QInputDialog.getText(self._widget, "Save Figure Settings Preset", "Preset name:")
+        label, ok = name_dialog.prompt_name(
+            "Save Figure Settings Preset",
+            accept_text='Save',
+            existing_names=lambda: self._preset_labels,
+            normalize=PresetRepository.label_key,
+        )
         if not ok:
             return
         name = str(label).strip()
@@ -891,7 +899,7 @@ class FigureSettingsPanelController(UiPanelController):
             try:
                 interactive_export()
             except Exception as exc:  # noqa: BLE001 - keep export failures in the UI
-                QtWidgets.QMessageBox.warning(
+                show_error(
                     self._widget,
                     "Export failed",
                     f"Could not open animation export:\n{exc}",
@@ -957,7 +965,7 @@ class FigureSettingsPanelController(UiPanelController):
         except Exception as exc:
             if activity is not None:
                 activity.retain_failed(f"Figure export failed: {exc}")
-            QtWidgets.QMessageBox.warning(
+            show_error(
                 self._widget,
                 "Export failed",
                 f"Could not export figure:\n{exc}",
@@ -1048,7 +1056,7 @@ class FigureSettingsPanelController(UiPanelController):
             else self._matplotlib_export_options()
         )
         if not options:
-            QtWidgets.QMessageBox.warning(
+            show_error(
                 self._widget,
                 "Export unavailable",
                 "Matplotlib did not report any export formats.",

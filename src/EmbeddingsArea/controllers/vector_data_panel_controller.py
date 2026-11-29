@@ -1,10 +1,13 @@
 """Vector Data cards combining embedding work, outputs, and clustering."""
 from __future__ import annotations
+from shared.qt import message_dialogs
 
 import logging
 from functools import partial
 from pathlib import Path
 from PySide6 import QtCore, QtWidgets
+
+from shared.qt import name_dialog
 
 from shared.qt import file_dialogs
 
@@ -55,9 +58,14 @@ class VectorDataPanelController(UiPanelController):
         self._coordinator.progress.connect(self._progress)
         self._coordinator.output_ready.connect(self._output_ready)
         self._coordinator.reduction_started.connect(self._reduction_started)
+        self._coordinator.reduction_memory_warning.connect(self._show_reduction_memory_warning,
+                                                          QtCore.Qt.ConnectionType.QueuedConnection)
         self._coordinator.groups_changed.connect(self._notify_groups_changed)
         self._import.setEnabled(False)
         self._render_empty("Open or create a project to view vector data.")
+
+    def _show_reduction_memory_warning(self, message):
+        QtWidgets.QMessageBox.warning(self._widget, "Not enough RAM", message)
 
     def set_session(self, session): self._session = session
     def set_run_again_callback(self, callback): self._run_again_callback = callback
@@ -89,6 +97,7 @@ class VectorDataPanelController(UiPanelController):
                 if run.state != EmbeddingRunState.DRAFT or self._coordinator.state("embedding", run.id)
             ]
             saved_ids = {run.id for run in runs}
+            saved_runs = {run.id: run for run in runs}
             runs.extend(run for run in self._coordinator.reduction_card_runs() if run.id not in saved_ids)
             runs.sort(key=lambda run: self._sort_key(run, datasets.get(run.id)))
             details = {}
@@ -117,7 +126,15 @@ class VectorDataPanelController(UiPanelController):
             self._items[run.id].setData(0, QtCore.Qt.ItemDataRole.AccessibleTextRole, run.label)
             dataset = datasets.get(run.id)
             records, model_label = details[run.id]
-            card.update(run, dataset, records, model_label, self._info_loader(run, dataset, model_label))
+            reduction_source = None
+            state = self._coordinator.reduction_state(run.id)
+            if dataset is None and state is not None and state.state in {"failed", "cancelled"}:
+                source_run = saved_runs.get(state.source_run_id)
+                source_dataset = datasets.get(state.source_run_id)
+                if source_run is not None and source_dataset is not None:
+                    reduction_source = (source_run, source_dataset)
+            card.update(run, dataset, records, model_label, self._info_loader(run, dataset, model_label),
+                        reduction_source=reduction_source)
             live = self._coordinator.state("embedding", run.id)
             if live is not None and live.state == "running":
                 running_ids.add(run.id)
@@ -243,7 +260,7 @@ class VectorDataPanelController(UiPanelController):
         if again is not None:
             again.setEnabled(model_run and run.state == EmbeddingRunState.COMPLETED and not active)
             if not again.isEnabled():
-                again.setToolTip("Run Again is available only for successful model runs.")
+                again.setToolTip("Complete a model run successfully before using Run Again")
         if any(action is not None for action in (resume, retry, again)):
             menu.addSeparator()
         rename = menu.addAction("Rename…"); export = menu.addAction("Export Data…") if dataset else None
@@ -259,7 +276,7 @@ class VectorDataPanelController(UiPanelController):
         rename.setEnabled(not active)
         remove.setEnabled(not active and not clustering_active)
         if clustering_active:
-            remove.setToolTip("This vector data is used by an active clustering run.")
+            remove.setToolTip("Wait for clustering to finish before removing this vector data")
         selected = menu.exec(anchor.mapToGlobal(QtCore.QPoint(0, anchor.height())))
         if selected is None or not selected.isEnabled():
             return
@@ -333,7 +350,11 @@ class VectorDataPanelController(UiPanelController):
 
     def _rename_dataset(self, run_id):
         run = self._session.runs.require_run(run_id)
-        value, accepted = QtWidgets.QInputDialog.getText(self._widget, "Rename Vector Data", "Name", text=run.label)
+        value, accepted = name_dialog.prompt_name(
+            "Rename Vector Data",
+            text=run.label, accept_text='Rename',
+            existing_names=[item.label for item in self._session.runs.list_runs() if item.id != run_id],
+        )
         if accepted and value.strip():
             try: self._session.datasets.rename_dataset(run_id, value.strip())
             except Exception as exc: self._show_status(str(exc))
@@ -352,7 +373,7 @@ class VectorDataPanelController(UiPanelController):
         if self._run_has_active_clustering(run_id):
             self._show_status("Cancel clustering before removing its vector data.")
             return
-        if published and QtWidgets.QMessageBox.question(self._widget, "Remove Vector Data", f"Remove '{run.label}' and its vector artifact?", QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No) != QtWidgets.QMessageBox.StandardButton.Yes: return
+        if published and message_dialogs.confirm_action(self._widget, "Remove Vector Data", f"Remove '{run.label}' and its vector artifact?", QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No, QtWidgets.QMessageBox.StandardButton.No) != QtWidgets.QMessageBox.StandardButton.Yes: return
         try: self._session.datasets.delete_dataset(run_id)
         except Exception as exc: self._show_status(str(exc)); return
         self.refresh()
@@ -367,7 +388,15 @@ class VectorDataPanelController(UiPanelController):
         return False
 
     def _rename_cluster(self, record):
-        value, accepted = QtWidgets.QInputDialog.getText(self._widget, "Rename Clustering", "Name", text=str(record["label"]))
+        value, accepted = name_dialog.prompt_name(
+            "Rename Clustering",
+            text=str(record["label"]), accept_text='Rename',
+            existing_names=(
+                [item["label"] for item in self._session.clusters.repository.list() if item["id"] != record["id"]]
+                + [group.name for group in self._session.clusters.repository.groups.list_group_sets()
+                   if group.group_set_id != record.get("group_set_id")]
+            ),
+        )
         if not accepted or not value.strip():
             return
         try:

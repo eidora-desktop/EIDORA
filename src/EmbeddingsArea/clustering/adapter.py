@@ -89,8 +89,8 @@ class SklearnClusteringMethod:
         estimator = self.create_estimator(p)
         # Neighbor workers and K-Means must not each start a BLAS pool.
         # DBSCAN's native radius search uses OpenMP instead of joblib workers.
-        neighbors = self.id in {"dbscan", "hdbscan"}
-        kmeans = self.id in {"kmeans", "minibatch_kmeans"}
+        neighbors = self.id in {"dbscan", "hdbscan", "spectral"}
+        kmeans = self.id in {"kmeans", "minibatch_kmeans", "bisecting_kmeans", "spectral"}
         limits = {"openmp": cpu_budget if kmeans or self.id == "dbscan" else 1,
                   "blas": cpu_budget if not (neighbors or kmeans) else 1}
         with parallel_config(backend="threading"), threadpool_limits(limits=limits):

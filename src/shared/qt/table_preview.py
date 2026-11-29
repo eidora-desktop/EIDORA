@@ -19,5 +19,4 @@ def set_preview_continuation(
         item = item_type("..." if column == identifier_column else "")
         item.setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
         table.setItem(shown, column, item)
-    if isinstance(table, QtWidgets.QTableWidget):
-        table.setVerticalHeaderItem(shown, QtWidgets.QTableWidgetItem(""))
+    table.setVerticalHeaderItem(shown, item_type(""))

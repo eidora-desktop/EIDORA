@@ -229,13 +229,13 @@
          <item>
           <widget class="QPushButton" name="button_defaults">
            <property name="text">
-            <string>Reset defaults</string>
+            <string>default</string>
            </property>
            <property name="autoDefault">
             <bool>false</bool>
            </property>
            <property name="toolTip">
-            <string>Restore method and preprocessing defaults.</string>
+            <string>Restore method and preprocessing defaults</string>
            </property>
           </widget>
          </item>

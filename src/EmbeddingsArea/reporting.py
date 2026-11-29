@@ -1,5 +1,6 @@
 """Readable vector-data summaries, independent of Qt and computation libraries."""
 from datetime import datetime
+from EmbeddingsArea.reduction.parameters import METHOD_NAMES
 
 
 def human_size(value):
@@ -13,7 +14,21 @@ def human_size(value):
 
 
 def method_name(recipe):
-    return "Incremental PCA" if recipe.get("method") == "incremental_pca" else "PCA"
+    return METHOD_NAMES.get(recipe.get("method", "pca"), str(recipe.get("method")))
+
+
+def reduction_lineage(recipe):
+    return (f"{recipe.get('source_label') or 'Vector data'} → {method_name(recipe)} · "
+            f"{recipe.get('source_dimensions', '?')} → {recipe.get('dimensions', '?')} dimensions")
+
+
+def reduction_diagnostics(recipe):
+    if recipe.get("method", "pca") in {"pca", "incremental_pca"}:
+        return {"Variance retained:": variance_text(recipe)}
+    if recipe.get("stress") is not None:
+        return {"Stress (normalized):": f"{recipe['stress']:.6g}",
+                "Iterations:": recipe.get("iterations_completed", "Not recorded")}
+    return {}
 
 
 def variance_text(recipe):
@@ -29,7 +44,7 @@ def reduction_report(recipe, state="completed"):
     if recipe.get("output_mode") == "copy":
         action = "Imported" if state == "completed" else "Importing"
         lines.append(f"{action} embeddings from: {source}")
-    lines.extend(["Operation: PCA reduction", f"Method: {method_name(recipe)}"])
+    lines.extend(["Operation: Dimensionality reduction", f"Method: {method_name(recipe)}"])
     if recipe.get("output_mode") != "copy":
         lines.append(f"Source: {source}")
     if recipe.get("item_count") is not None:
@@ -43,9 +58,18 @@ def reduction_report(recipe, state="completed"):
         lines.append("Output: " + ("Replace original" if recipe["output_mode"] == "replace" else "Create new vector data"))
     if recipe.get("output_label"):
         lines.append(f"Name: {recipe['output_label']}")
+    if "preprocessing_steps" in recipe:
+        lines.append("Preprocessing: " + (" → ".join(recipe["preprocessing_steps"]) or "None"))
+        lines.append("Output normalization: None; whitening: Off")
+    for key, value in recipe.get("parameters", {}).items():
+        lines.append(f"{key.replace('_', ' ').capitalize()}: {value}")
+    for key, label in (("sklearn_version", "scikit-learn"), ("umap_version", "UMAP")):
+        if recipe.get(key):
+            lines.append(f"{label} version: {recipe[key]}")
     lines.append(f"Status: {state.replace('_', ' ').capitalize()}")
     if state == "completed":
-        lines.append(f"Variance retained: {variance_text(recipe)}")
+        lines.extend(f"{key} {value}" for key, value in reduction_diagnostics(recipe).items())
+        lines.extend(f"Warning: {message}" for message in recipe.get("warnings", []))
         if recipe.get("duration_seconds") is not None:
             lines.append(f"Duration: {recipe['duration_seconds']:.1f} seconds")
     return "\n".join(lines)
@@ -63,7 +87,7 @@ def readable_date(value):
 def vector_info_rows(run, dataset, summary, source_labels, model_label, parameters):
     provenance = summary.get("provenance") or {}
     recipe = provenance.get("reduction") or {}
-    origin = "PCA-reduced" if recipe else "Generated" if run.selected_model_id else "Imported"
+    origin = f"{method_name(recipe)}-reduced" if recipe else "Generated" if run.selected_model_id else "Imported"
     model = summary.get("model_name") or model_label or summary.get("model_id")
     if model in {"Imported", "Imported embeddings"}:
         model = None
@@ -79,7 +103,7 @@ def vector_info_rows(run, dataset, summary, source_labels, model_label, paramete
     if recipe:
         rows.append(("Reduction", {"Method:": method_name(recipe),
             "Dimensions:": f"{recipe.get('source_dimensions', '?')} → {recipe.get('dimensions', '?')}",
-            "Variance retained:": variance_text(recipe)}))
+            **reduction_diagnostics(recipe)}))
     if run.failed_items:
         rows.append(("Warning:", f"{run.failed_items:,} items failed during generation. See Progress for details."))
     elif run.error_message:

@@ -3,6 +3,17 @@
 `logging.configure_multimedia_logging` suppresses routine multimedia debug/info
 output during desktop startup while retaining playback warnings and errors.
 
+`tooltip_style.py` sets interface tooltip delays to 1,000 ms, including when
+moving between controls. It wraps the application style and view-local Fusion
+styles without changing their drawing or sizing. Discovery item previews use
+their existing custom hover handling and are unaffected.
+
+`tooltips.install_tooltip_visibility` checks repeated label, progress and item-view
+text at hover time. Fully visible values do not open tooltips; clipped values
+retain their full text. Item geometry includes decorations, checkboxes, wrapping
+and the visible viewport. Additional explanations and warnings remain available.
+The check does not alter model data, accessible names or Discovery previews.
+
 `ui_loader.py` loads Designer forms, semantic icons and surface roles.
 `theme.py` follows light/dark palettes; `icons.py` refreshes tinted pixmaps on
 palette changes. Row hover/selection and enabled button hover/pressed/checked
@@ -133,3 +144,62 @@ own NoSelection, NoFocus and NoEditTriggers with standard alternating rows;
 the shared theme applies hover highlighting only to selectable views.
 `fit_parameter_table_rows` uses the standard Qt row height, growing only to
 fit cell editors without extra padding. Embedded editors retain keyboard focus.
+
+## Naming and renaming
+
+`name_dialog.py` owns the shared `ui/name_dialog.ui` popover. Use `prompt_name`
+for naming and renaming; it returns a trimmed name and an acceptance flag.
+Its `overlay` surface uses `#4B4A4C` in dark mode and preserves the light-mode
+panel color (`#ECEDEE`).
+The compact box has no title bar and centers on the click when opened. Keep its
+top-left position when feedback or controls change; move only as needed to keep
+growing contents within the borders. Clamp it to the
+invoking window’s visible client area and the screen’s available area, including
+when a warning changes its size. If the window is too small, use screen bounds
+so the controls remain accessible. The opaque Designer frame keeps its square
+border inside a translucent 22 px outer margin. A Qt drop shadow uses 18 px blur,
+2 px downward offset, and black at alpha 130 in dark mode or 75 in light mode;
+native shadows remain disabled to avoid a double outline. Positioning includes
+the shadow margin, and clicks in that margin dismiss the popup. Escape and
+outside clicks cancel. Pass a global `QPoint` as `anchor` for an explicit anchor
+(such as a control position when activated from the keyboard).
+
+The shared input paints an explicit themed background and border so its frame
+does not depend on native macOS painting inside the frameless popup.
+
+The field is always labeled `name:` and its row stays top-aligned. Reserve the
+second row for warnings or feature options, leaving it empty when unused. Lasso
+group options keep the point count on the left and Include filtered on the right.
+Pass `existing_names` from the relevant
+scope, excluding the item being renamed. A sequence captures the available
+names at opening; a callable can return current names from in-memory state.
+Duplicate checks ignore case and repeated/outer whitespace by default. Blank
+or duplicate names disable Save/Rename; duplicates display inline red text.
+Use `normalize` when storage has its own name rules, for example
+`PresetRepository.label_key` for presets and snapshots. Validation runs again
+on acceptance. Additional feature validation can return an error via `validate`;
+services remain responsible for final persistence checks.
+
+```python
+name, accepted = name_dialog.prompt_name(
+    "Rename Group", text=current.name, accept_text="Rename",
+    existing_names=[group.name for group in siblings if group.group_id != current.group_id],
+)
+```
+
+Use `NameDialogController` for save callbacks that must keep the box open on
+errors, or for a reusable nonblocking prompt. Call `dispose` at nonblocking
+shutdown; `exec` disconnects its handlers automatically. Feature-specific controls
+can be supplied as a Designer-owned options widget, as in Save Group. Keep the
+shared name field, error label and buttons in this one form. General text editing
+and multi-field creation dialogs keep their existing forms. Setup forms use the
+same pure-Python `shared.naming.name_error` function (directly or through their
+service/repository validator) for blank and duplicate names, and show errors
+inline. Include queued output names in the scope and exclude the current item
+when renaming or replacing it. Nearest-neighbor group saving uses the shared
+box and leaves save errors visible until corrected or cancelled.
+
+`message_dialogs.show_error` keeps recovery guidance visible and technical errors in
+expandable details. Short validation messages remain visible. `confirm_action`
+names the action, defaults to Cancel, and preserves existing confirmation return
+codes. Error and confirmation dialogs are unparented and application-modal.

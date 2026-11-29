@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from shared.qt.message_dialogs import show_error
+
 from collections.abc import Callable
 
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -49,8 +51,8 @@ class WorkspaceTourController(QtCore.QObject):
         ready = workspaces_loaded and len(self._navigation) == len(WORKSPACE_NAMES)
         self._action.setEnabled(ready)
         self._action.setToolTip(
-            "Explore the five workspaces and their panels." if ready else
-            "The tour will be available when all workspaces have finished loading."
+            "Explore the five workspaces and their panels" if ready else
+            "Wait for all workspaces to load before starting the tour"
         )
         if not ready and self._dialog is not None:
             self._stop("The workspaces are no longer available.")
@@ -67,7 +69,7 @@ class WorkspaceTourController(QtCore.QObject):
         try:
             self._steps = load_tour_steps()
         except (OSError, ValueError) as error:
-            self._show_status(f"Cannot open tour: check tour_text.toml. {error}")
+            show_error(None, "Could not open the tour", str(error))
             return
         self._step = 0
         self._application_active = True

@@ -180,7 +180,7 @@ class ArtifactStore:
         cache.mkdir(exist_ok=True)
         required = row_count * (dimensions * dtype.itemsize + 8 + name_bytes) * 2
         if shutil.disk_usage(cache).free < required:
-            raise RuntimeError(f"Not enough free disk space to finalize embeddings (about {required / 1024**3:.2f} GiB required).")
+            raise RuntimeError(f"Not enough free disk space to finalize embeddings (about {required / 1000**3:.2f} GB required).")
         # Close every mapped cache file before cleanup, including on failure.
         with ExitStack() as mappings:
             embeddings = np.lib.format.open_memmap(cache / "embeddings.npy", mode="w+", dtype=dtype, shape=(row_count, dimensions))

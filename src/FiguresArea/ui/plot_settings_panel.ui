@@ -63,10 +63,10 @@
        <number>0</number>
       </property>
       <property name="leftMargin">
-       <number>6</number>
+       <number>4</number>
       </property>
       <property name="topMargin">
-       <number>6</number>
+       <number>4</number>
       </property>
       <property name="rightMargin">
        <number>0</number>
@@ -101,10 +101,10 @@
             <number>6</number>
            </property>
            <property name="rightMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <property name="bottomMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <item>
             <widget class="QLabel" name="label_single_figure_settings_icon">
@@ -145,20 +145,23 @@
             </widget>
            </item>
            <item>
-            <widget class="QToolButton" name="button_figure_settings_options">
+            <widget class="QPushButton" name="button_figure_settings_options">
+             <property name="styleSheet">
+              <string>QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }</string>
+             </property>
              <property name="toolTip">
-              <string>Figure settings options</string>
+              <string>Open figure settings options</string>
              </property>
              <property name="minimumSize">
               <size>
                <width>22</width>
-               <height>22</height>
+               <height>0</height>
               </size>
              </property>
              <property name="maximumSize">
               <size>
                <width>22</width>
-               <height>22</height>
+               <height>16777215</height>
               </size>
              </property>
              <property name="text">
@@ -197,7 +200,7 @@
              <number>0</number>
             </property>
             <property name="rightMargin">
-             <number>6</number>
+             <number>4</number>
             </property>
             <property name="bottomMargin">
              <number>0</number>
@@ -313,10 +316,10 @@
           <number>0</number>
          </property>
          <property name="topMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="rightMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="bottomMargin">
           <number>0</number>
@@ -348,6 +351,9 @@
              </property>
              <item>
               <widget class="QTreeWidget" name="tree_legend_parameters">
+               <property name="selectionMode">
+                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+               </property>
                <property name="sizeAdjustPolicy">
                 <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustToContents</enum>
                </property>
@@ -399,6 +405,9 @@
              </property>
              <item>
               <widget class="QTreeWidget" name="tree_figure_parameters">
+               <property name="selectionMode">
+                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+               </property>
                <property name="sizeAdjustPolicy">
                 <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustToContents</enum>
                </property>
@@ -450,6 +459,9 @@
              </property>
              <item>
               <widget class="QTreeWidget" name="tree_title_parameters">
+               <property name="selectionMode">
+                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+               </property>
                <property name="sizeAdjustPolicy">
                 <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustToContents</enum>
                </property>
@@ -501,6 +513,9 @@
              </property>
              <item>
               <widget class="QTreeWidget" name="tree_plot_parameters">
+               <property name="selectionMode">
+                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+               </property>
                <property name="sizeAdjustPolicy">
                 <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustToContents</enum>
                </property>
@@ -552,6 +567,9 @@
              </property>
              <item>
               <widget class="QTreeWidget" name="tree_caption_parameters">
+               <property name="selectionMode">
+                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+               </property>
                <property name="sizeAdjustPolicy">
                 <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustToContents</enum>
                </property>

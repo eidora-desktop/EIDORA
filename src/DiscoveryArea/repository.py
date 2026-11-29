@@ -551,41 +551,6 @@ class PolygonAreaRepository:
                 )
             connection.commit()
 
-    @staticmethod
-    def export_member_rows(
-        *,
-        destination: Path,
-        export_format: str,
-        rows: list[dict[str, object]],
-        fieldnames: list[str],
-    ) -> Path:
-        normalized_format = str(export_format or "").strip().lower()
-        if normalized_format not in {"csv", "tsv", "json"}:
-            raise ValueError(f"Unsupported area export format: {export_format}")
-        target = Path(destination)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp_name = tempfile.mkstemp(
-            prefix=f".{target.stem}.",
-            suffix=".tmp",
-            dir=str(target.parent),
-        )
-        os.close(fd)
-        tmp_path = Path(tmp_name)
-        try:
-            if normalized_format in {"csv", "tsv"}:
-                delimiter = "," if normalized_format == "csv" else "\t"
-                with tmp_path.open("w", encoding="utf-8", newline="") as handle:
-                    writer = csv.DictWriter(handle, fieldnames=fieldnames, delimiter=delimiter)
-                    writer.writeheader()
-                    writer.writerows(rows)
-            else:
-                tmp_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
-            tmp_path.replace(target)
-        finally:
-            if tmp_path.exists():
-                tmp_path.unlink()
-        return target
-
     def remove_area(self, *, area_id: str) -> None:
         area_key = str(area_id or "").strip()
         if not area_key:

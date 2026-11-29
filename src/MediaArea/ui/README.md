@@ -6,7 +6,7 @@ uses a source heading, secondary summary, aligned Asset Type and Output name
 form rows with labels beside their controls, and right-aligned footer actions.
 Source-row creation fixes the input; the generic entry point retains a selector.
 The basic and advanced parameter tables follow New Projection. Advanced starts
-collapsed, with a disclosure button and Reset defaults beside it. Table rows are
+collapsed, with a disclosure button and Restore defaults beside it. Table rows are
 populated for the selected processing option; conditional rows remain hidden
 until relevant. Still frames show frame selection, clips show excerpt settings,
 and video has an unchecked Mute option. GIF loop remains basic; compression,

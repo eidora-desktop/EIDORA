@@ -171,7 +171,7 @@ class MediaLinkDialogController:
             self.options_button.setChecked(True)
             return
         self._show_relationship()
-        self.summary.setText("Checking matches in the background…")
+        self.summary.setText('Checking matches…')
         self._debounce.start()
 
     def _selected_columns(self):
@@ -220,9 +220,9 @@ class MediaLinkDialogController:
                 return
             if plan is None:
                 self._set_columns(())
-                self.coverage.setText("No suggested match")
-                self.relationship.setText("Choose a source field and item columns in Link options.")
-                self.summary.setText("No unambiguous matching values found. Items need matching metadata first.")
+                self.coverage.clear()
+                self.relationship.clear()
+                self.summary.setText('No unique matches found. Check the selected fields and their values.')
                 self.preview_count.clear()
                 self.options_button.setChecked(True)
                 return

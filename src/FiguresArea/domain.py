@@ -193,7 +193,7 @@ class SlicerAnimationFrame:
 
     frame_id: str
     label: str
-    slicer_preset_path: str
+    slicer_preset_path: str  # Import provenance; rendering uses the captured selection below.
     column: str
     active_values: tuple[str, ...]
     range_start: str

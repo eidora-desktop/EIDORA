@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>315</width>
-    <height>533</height>
+    <height>503</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -35,17 +35,17 @@
    <string>panel</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="spacing">
+    <number>12</number>
+   </property>
    <property name="sizeConstraint">
     <enum>QLayout::SizeConstraint::SetFixedSize</enum>
-   </property>
-   <property name="spacing">
-    <number>18</number>
    </property>
    <property name="leftMargin">
     <number>12</number>
    </property>
    <property name="topMargin">
-    <number>18</number>
+    <number>12</number>
    </property>
    <property name="rightMargin">
     <number>12</number>
@@ -55,72 +55,78 @@
    </property>
    <item>
     <widget class="QGroupBox" name="group_info_field">
-     <property name="checkable">
-      <bool>false</bool>
-     </property>
-     <property name="title">
-      <string/>
-     </property>
      <property name="minimumSize">
       <size>
        <width>0</width>
        <height>0</height>
       </size>
      </property>
+     <property name="maximumSize">
+      <size>
+       <width>16777215</width>
+       <height>300</height>
+      </size>
+     </property>
      <property name="toolTip">
       <string>Show metadata text</string>
+     </property>
+     <property name="title">
+      <string/>
+     </property>
+     <property name="checkable">
+      <bool>false</bool>
      </property>
      <layout class="QVBoxLayout" name="layout_pin_metadata_section">
       <property name="spacing">
        <number>12</number>
       </property>
-      <property name="bottomMargin">
-       <number>6</number>
-      </property>
-      <property name="rightMargin">
+      <property name="leftMargin">
        <number>6</number>
       </property>
       <property name="topMargin">
        <number>6</number>
       </property>
-      <property name="leftMargin">
+      <property name="rightMargin">
+       <number>6</number>
+      </property>
+      <property name="bottomMargin">
        <number>6</number>
       </property>
       <item>
        <widget class="QCheckBox" name="check_pin_metadata">
-        <property name="styleSheet">
-         <string>QCheckBox::indicator:unchecked { border: 1px solid palette(text); border-radius: 2px; background: palette(base); }</string>
-        </property>
-        <property name="checked">
-         <bool>true</bool>
-        </property>
-        <property name="text">
-         <string>Metadata</string>
-        </property>
         <property name="font">
          <font>
           <bold>true</bold>
          </font>
+        </property>
+        <property name="styleSheet">
+         <string>QCheckBox::indicator:unchecked { border: 1px solid palette(text); border-radius: 2px; background: palette(base); }</string>
+        </property>
+        <property name="text">
+         <string>Info Fields</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
         </property>
        </widget>
       </item>
       <item>
        <widget class="QWidget" name="panel_pin_metadata_controls" native="true">
         <layout class="QVBoxLayout" name="verticalLayout_4">
-         <property name="bottomMargin">
-          <number>0</number>
+         <property name="spacing">
+          <number>6</number>
          </property>
-         <property name="rightMargin">
+         <property name="leftMargin">
           <number>0</number>
          </property>
          <property name="topMargin">
           <number>0</number>
          </property>
-         <property name="leftMargin">
+         <property name="rightMargin">
           <number>0</number>
          </property>
-         <property name="spacing">
-          <number>6</number>
+         <property name="bottomMargin">
+          <number>0</number>
          </property>
          <item>
           <widget class="QWidget" name="panel_selected_fields" native="true">
@@ -147,13 +153,83 @@
              <number>0</number>
             </property>
             <item>
-             <widget class="QListWidget" name="list_pin_selected_metadata_fields">
-              <property name="toolTip">
-               <string>Choose and order pin fields</string>
+             <widget class="QTabWidget" name="tabs_pin_fields">
+              <property name="currentIndex">
+               <number>0</number>
               </property>
-              <property name="alternatingRowColors">
+              <property name="documentMode">
                <bool>true</bool>
               </property>
+              <widget class="QWidget" name="page_pin_metadata_fields">
+               <attribute name="title">
+                <string>Metadata</string>
+               </attribute>
+               <layout class="QVBoxLayout" name="layout_pin_metadata_fields">
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <item>
+                 <widget class="QListWidget" name="list_pin_selected_metadata_fields">
+                  <property name="maximumSize">
+                   <size>
+                    <width>16777215</width>
+                    <height>16777215</height>
+                   </size>
+                  </property>
+                  <property name="toolTip">
+                   <string>Choose and order pin fields</string>
+                  </property>
+                  <property name="alternatingRowColors">
+                   <bool>true</bool>
+                  </property>
+                  <property name="fieldCategory" stdset="0">
+                   <string>metadata</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </widget>
+              <widget class="QWidget" name="page_pin_groups_fields">
+               <attribute name="title">
+                <string>Groups</string>
+               </attribute>
+               <layout class="QVBoxLayout" name="layout_pin_groups_fields">
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <item>
+                 <widget class="QListWidget" name="list_pin_selected_group_fields">
+                  <property name="toolTip">
+                   <string>Choose and order pin group fields</string>
+                  </property>
+                  <property name="alternatingRowColors">
+                   <bool>true</bool>
+                  </property>
+                  <property name="fieldCategory" stdset="0">
+                   <string>groups</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </widget>
              </widget>
             </item>
             <item>
@@ -213,6 +289,19 @@
                   <property name="bottomMargin">
                    <number>0</number>
                   </property>
+                  <item>
+                   <spacer name="verticalSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Vertical</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>20</width>
+                      <height>40</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
                   <item>
                    <widget class="QToolButton" name="button_pin_move_up">
                     <property name="sizePolicy">
@@ -290,6 +379,19 @@
                 </widget>
                </item>
                <item>
+                <spacer name="verticalSpacer_2">
+                 <property name="orientation">
+                  <enum>Qt::Orientation::Vertical</enum>
+                 </property>
+                 <property name="sizeHint" stdset="0">
+                  <size>
+                   <width>20</width>
+                   <height>40</height>
+                  </size>
+                 </property>
+                </spacer>
+               </item>
+               <item>
                 <widget class="QToolButton" name="button_pin_sync_metadata_fields">
                  <property name="minimumSize">
                   <size>
@@ -304,7 +406,7 @@
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>take fields from Tooltip</string>
+                  <string>Replace selected fields with the selection from Tooltip</string>
                  </property>
                  <property name="text">
                   <string/>
@@ -442,6 +544,12 @@
                  <property name="toolTip">
                   <string>Pin font</string>
                  </property>
+                 <property name="sizeAdjustPolicy">
+                  <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                 </property>
+                 <property name="minimumContentsLength">
+                  <number>8</number>
+                 </property>
                  <property name="currentFont">
                   <font>
                    <family>Arial</family>
@@ -464,7 +572,7 @@
                   <number>4</number>
                  </property>
                  <property name="maximum">
-                  <number>250</number>
+                  <number>36</number>
                  </property>
                  <property name="value">
                   <number>12</number>
@@ -481,14 +589,14 @@
                  </property>
                  <property name="minimumSize">
                   <size>
-                   <width>25</width>
-                   <height>25</height>
+                   <width>22</width>
+                   <height>22</height>
                   </size>
                  </property>
                  <property name="maximumSize">
                   <size>
-                   <width>25</width>
-                   <height>25</height>
+                   <width>22</width>
+                   <height>22</height>
                   </size>
                  </property>
                 </widget>
@@ -921,12 +1029,6 @@
    </item>
    <item>
     <widget class="QGroupBox" name="group_thumbnail">
-     <property name="checkable">
-      <bool>false</bool>
-     </property>
-     <property name="title">
-      <string/>
-     </property>
      <property name="sizePolicy">
       <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
        <horstretch>0</horstretch>
@@ -939,56 +1041,62 @@
        <height>0</height>
       </size>
      </property>
+     <property name="title">
+      <string/>
+     </property>
+     <property name="checkable">
+      <bool>false</bool>
+     </property>
      <layout class="QVBoxLayout" name="layout_pin_assets_section">
       <property name="spacing">
        <number>12</number>
       </property>
-      <property name="bottomMargin">
-       <number>0</number>
-      </property>
-      <property name="rightMargin">
+      <property name="leftMargin">
        <number>6</number>
       </property>
       <property name="topMargin">
        <number>6</number>
       </property>
-      <property name="leftMargin">
+      <property name="rightMargin">
        <number>6</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
       </property>
       <item>
        <widget class="QCheckBox" name="check_pin_assets">
-        <property name="styleSheet">
-         <string>QCheckBox::indicator:unchecked { border: 1px solid palette(text); border-radius: 2px; background: palette(base); }</string>
-        </property>
-        <property name="checked">
-         <bool>true</bool>
-        </property>
-        <property name="text">
-         <string>Preview Assets</string>
-        </property>
         <property name="font">
          <font>
           <bold>true</bold>
          </font>
+        </property>
+        <property name="styleSheet">
+         <string>QCheckBox::indicator:unchecked { border: 1px solid palette(text); border-radius: 2px; background: palette(base); }</string>
+        </property>
+        <property name="text">
+         <string>Preview Assets</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
         </property>
        </widget>
       </item>
       <item>
        <widget class="QWidget" name="panel_pin_assets_controls" native="true">
         <layout class="QVBoxLayout" name="verticalLayout_6">
-         <property name="bottomMargin">
-          <number>0</number>
-         </property>
-         <property name="rightMargin">
-          <number>0</number>
-         </property>
-         <property name="topMargin">
+         <property name="spacing">
           <number>0</number>
          </property>
          <property name="leftMargin">
           <number>0</number>
          </property>
-         <property name="spacing">
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
           <number>0</number>
          </property>
          <item>
@@ -1101,24 +1209,71 @@
             </item>
             <item>
              <widget class="QToolButton" name="button_pin_loop">
-              <property name="text"><string>Loop</string></property>
-              <property name="toolTip"><string>Repeat audio and video pin previews</string></property>
-              <property name="checkable"><bool>true</bool></property>
-              <property name="toolButtonStyle"><enum>Qt::ToolButtonTextBesideIcon</enum></property>
-              <property name="iconName" stdset="0"><string>repeat</string></property>
+              <property name="minimumSize">
+               <size>
+                <width>22</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>22</width>
+                <height>22</height>
+               </size>
+              </property>
+              <property name="toolTip">
+               <string>Repeat audio and video pin previews</string>
+              </property>
+              <property name="text">
+               <string/>
+              </property>
+              <property name="icon">
+               <iconset>
+                <normaloff>../../shared/icons/material/repeat.svg</normaloff>../../shared/icons/material/repeat.svg</iconset>
+              </property>
+              <property name="checkable">
+               <bool>true</bool>
+              </property>
+              <property name="checked">
+               <bool>false</bool>
+              </property>
+              <property name="iconName" stdset="0">
+               <string>repeat</string>
+              </property>
              </widget>
             </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QWidget" name="panel_pin_position_choice" native="true">
+           <layout class="QHBoxLayout" name="layout_pin_position">
+            <property name="spacing">
+             <number>6</number>
+            </property>
+            <property name="leftMargin">
+             <number>0</number>
+            </property>
+            <property name="topMargin">
+             <number>0</number>
+            </property>
+            <property name="rightMargin">
+             <number>0</number>
+            </property>
+            <property name="bottomMargin">
+             <number>0</number>
+            </property>
             <item>
-             <widget class="QWidget" name="alignment_options" native="true">
+             <widget class="QWidget" name="panel_pin_position_icon" native="true">
               <property name="sizePolicy">
-               <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+               <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
                 <horstretch>0</horstretch>
                 <verstretch>0</verstretch>
                </sizepolicy>
               </property>
-              <layout class="QHBoxLayout" name="layout_horizontal_layout_34">
+              <layout class="QHBoxLayout" name="layout_pin_position_icon">
                <property name="spacing">
-                <number>6</number>
+                <number>0</number>
                </property>
                <property name="leftMargin">
                 <number>0</number>
@@ -1133,143 +1288,68 @@
                 <number>0</number>
                </property>
                <item>
-                <widget class="QToolButton" name="button_align_left">
+                <widget class="QLabel" name="label_pin_layout_icon">
                  <property name="sizePolicy">
-                  <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+                  <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
                    <horstretch>0</horstretch>
                    <verstretch>0</verstretch>
                   </sizepolicy>
                  </property>
-                 <property name="minimumSize">
-                  <size>
-                   <width>22</width>
-                   <height>22</height>
-                  </size>
-                 </property>
-                 <property name="maximumSize">
-                  <size>
-                   <width>22</width>
-                   <height>22</height>
-                  </size>
-                 </property>
                  <property name="toolTip">
-                  <string>Align Preview Assets left</string>
+                  <string>Preview position</string>
                  </property>
-                 <property name="text">
-                  <string/>
-                 </property>
-                 <property name="icon">
-                  <iconset>
-                   <normaloff>../../shared/icons/material/thumb_left.svg</normaloff>../../shared/icons/material/thumb_left.svg</iconset>
-                 </property>
-                 <property name="checkable">
-                  <bool>true</bool>
+                 <property name="pixmap">
+                  <pixmap>../../shared/icons/material/layout.svg</pixmap>
                  </property>
                  <property name="iconName" stdset="0">
-                  <string>thumb_left</string>
+                  <string>layout</string>
+                 </property>
+                 <property name="iconSize" stdset="0">
+                  <number>20</number>
                  </property>
                 </widget>
                </item>
                <item>
-                <widget class="QToolButton" name="button_align_right">
-                 <property name="minimumSize">
-                  <size>
-                   <width>22</width>
-                   <height>22</height>
-                  </size>
-                 </property>
-                 <property name="maximumSize">
-                  <size>
-                   <width>22</width>
-                   <height>22</height>
-                  </size>
-                 </property>
-                 <property name="toolTip">
-                  <string>Align Preview Assets right</string>
+                <widget class="QLabel" name="label_pin_autoplay">
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
                  </property>
                  <property name="text">
-                  <string/>
-                 </property>
-                 <property name="icon">
-                  <iconset>
-                   <normaloff>../../shared/icons/material/thumb_right.svg</normaloff>../../shared/icons/material/thumb_right.svg</iconset>
-                 </property>
-                 <property name="checkable">
-                  <bool>true</bool>
-                 </property>
-                 <property name="checked">
-                  <bool>false</bool>
-                 </property>
-                 <property name="iconName" stdset="0">
-                  <string>thumb_right</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QToolButton" name="button_align_top">
-                 <property name="minimumSize">
-                  <size>
-                   <width>22</width>
-                   <height>22</height>
-                  </size>
-                 </property>
-                 <property name="maximumSize">
-                  <size>
-                   <width>22</width>
-                   <height>22</height>
-                  </size>
-                 </property>
-                 <property name="toolTip">
-                  <string>Align Preview Assets top</string>
-                 </property>
-                 <property name="text">
-                  <string/>
-                 </property>
-                 <property name="icon">
-                  <iconset>
-                   <normaloff>../../shared/icons/material/thumb_top.svg</normaloff>../../shared/icons/material/thumb_top.svg</iconset>
-                 </property>
-                 <property name="checkable">
-                  <bool>true</bool>
-                 </property>
-                 <property name="iconName" stdset="0">
-                  <string>thumb_top</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QToolButton" name="button_align_bottom">
-                 <property name="minimumSize">
-                  <size>
-                   <width>22</width>
-                   <height>22</height>
-                  </size>
-                 </property>
-                 <property name="maximumSize">
-                  <size>
-                   <width>22</width>
-                   <height>22</height>
-                  </size>
-                 </property>
-                 <property name="toolTip">
-                  <string>Align Preview Assets bottom</string>
-                 </property>
-                 <property name="text">
-                  <string/>
-                 </property>
-                 <property name="icon">
-                  <iconset>
-                   <normaloff>../../shared/icons/material/thumb_bottom.svg</normaloff>../../shared/icons/material/thumb_bottom.svg</iconset>
-                 </property>
-                 <property name="checkable">
-                  <bool>true</bool>
-                 </property>
-                 <property name="iconName" stdset="0">
-                  <string>thumb_bottom</string>
+                  <string>:</string>
                  </property>
                 </widget>
                </item>
               </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QComboBox" name="combo_pin_preview_position">
+              <property name="toolTip">
+               <string>Pin Preview Assets position</string>
+              </property>
+              <item>
+               <property name="text">
+                <string>top</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>bottom</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>left</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>right</string>
+               </property>
+              </item>
              </widget>
             </item>
            </layout>
@@ -1346,7 +1426,7 @@
                     <string>Preview text size</string>
                    </property>
                    <property name="text">
-                    <string />
+                    <string/>
                    </property>
                    <property name="pixmap">
                     <pixmap>../../shared/icons/material/text_size.svg</pixmap>
@@ -1377,12 +1457,6 @@
               </item>
               <item>
                <widget class="QComboBox" name="combo_pin_preview_font">
-                <property name="sizeAdjustPolicy">
-                 <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
-                </property>
-                <property name="minimumContentsLength">
-                 <number>8</number>
-                </property>
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                   <horstretch>0</horstretch>
@@ -1398,7 +1472,13 @@
                 <property name="toolTip">
                  <string>Preview font</string>
                 </property>
-                <property name="currentFont">
+                <property name="sizeAdjustPolicy">
+                 <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                </property>
+                <property name="minimumContentsLength">
+                 <number>8</number>
+                </property>
+                <property name="currentFont" stdset="0">
                  <font>
                   <family>Sans Serif</family>
                  </font>
@@ -1424,9 +1504,6 @@
                 </property>
                 <property name="value">
                  <number>12</number>
-                </property>
-                <property name="suffix">
-                 <string> pt</string>
                 </property>
                </widget>
               </item>
@@ -1589,7 +1666,7 @@
     <widget class="QWidget" name="panel_pin_box_connector_sections" native="true">
      <layout class="QHBoxLayout" name="horizontalLayout_18">
       <property name="spacing">
-       <number>6</number>
+       <number>12</number>
       </property>
       <property name="leftMargin">
        <number>0</number>
@@ -1605,12 +1682,6 @@
       </property>
       <item>
        <widget class="QGroupBox" name="group_box">
-        <property name="checkable">
-         <bool>false</bool>
-        </property>
-        <property name="title">
-         <string/>
-        </property>
         <property name="sizePolicy">
          <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
           <horstretch>0</horstretch>
@@ -1629,59 +1700,65 @@
           <height>16777215</height>
          </size>
         </property>
+        <property name="title">
+         <string/>
+        </property>
         <property name="flat">
+         <bool>false</bool>
+        </property>
+        <property name="checkable">
          <bool>false</bool>
         </property>
         <layout class="QVBoxLayout" name="layout_pin_box_section">
          <property name="spacing">
           <number>12</number>
          </property>
-         <property name="bottomMargin">
-          <number>0</number>
-         </property>
-         <property name="rightMargin">
+         <property name="leftMargin">
           <number>6</number>
          </property>
          <property name="topMargin">
           <number>6</number>
          </property>
-         <property name="leftMargin">
+         <property name="rightMargin">
           <number>6</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
          </property>
          <item>
           <widget class="QCheckBox" name="check_pin_box">
-           <property name="styleSheet">
-            <string>QCheckBox::indicator:unchecked { border: 1px solid palette(text); border-radius: 2px; background: palette(base); }</string>
-           </property>
-           <property name="checked">
-            <bool>true</bool>
-           </property>
-           <property name="text">
-            <string>Box</string>
-           </property>
            <property name="font">
             <font>
              <bold>true</bold>
             </font>
+           </property>
+           <property name="styleSheet">
+            <string>QCheckBox::indicator:unchecked { border: 1px solid palette(text); border-radius: 2px; background: palette(base); }</string>
+           </property>
+           <property name="text">
+            <string>Box</string>
+           </property>
+           <property name="checked">
+            <bool>true</bool>
            </property>
           </widget>
          </item>
          <item>
           <widget class="QWidget" name="panel_pin_box_controls" native="true">
            <layout class="QVBoxLayout" name="verticalLayout_3">
-            <property name="bottomMargin">
-             <number>0</number>
-            </property>
-            <property name="rightMargin">
-             <number>0</number>
-            </property>
-            <property name="topMargin">
+            <property name="spacing">
              <number>0</number>
             </property>
             <property name="leftMargin">
              <number>0</number>
             </property>
-            <property name="spacing">
+            <property name="topMargin">
+             <number>0</number>
+            </property>
+            <property name="rightMargin">
+             <number>0</number>
+            </property>
+            <property name="bottomMargin">
              <number>0</number>
             </property>
             <item>
@@ -1777,14 +1854,14 @@
                        </property>
                        <property name="minimumSize">
                         <size>
-                         <width>25</width>
-                         <height>25</height>
+                         <width>22</width>
+                         <height>22</height>
                         </size>
                        </property>
                        <property name="maximumSize">
                         <size>
-                         <width>25</width>
-                         <height>25</height>
+                         <width>22</width>
+                         <height>22</height>
                         </size>
                        </property>
                       </widget>
@@ -1864,14 +1941,14 @@
                        </property>
                        <property name="minimumSize">
                         <size>
-                         <width>25</width>
-                         <height>25</height>
+                         <width>22</width>
+                         <height>22</height>
                         </size>
                        </property>
                        <property name="maximumSize">
                         <size>
-                         <width>25</width>
-                         <height>25</height>
+                         <width>22</width>
+                         <height>22</height>
                         </size>
                        </property>
                       </widget>
@@ -2105,7 +2182,7 @@
         </property>
         <property name="sizeHint" stdset="0">
          <size>
-          <width>40</width>
+          <width>0</width>
           <height>20</height>
          </size>
         </property>
@@ -2113,12 +2190,6 @@
       </item>
       <item>
        <widget class="QGroupBox" name="group_connector">
-        <property name="checkable">
-         <bool>false</bool>
-        </property>
-        <property name="title">
-         <string/>
-        </property>
         <property name="sizePolicy">
          <sizepolicy hsizetype="Fixed" vsizetype="Expanding">
           <horstretch>0</horstretch>
@@ -2134,59 +2205,65 @@
         <property name="toolTip">
          <string>Connect pins to their points</string>
         </property>
+        <property name="title">
+         <string/>
+        </property>
         <property name="flat">
+         <bool>false</bool>
+        </property>
+        <property name="checkable">
          <bool>false</bool>
         </property>
         <layout class="QVBoxLayout" name="layout_pin_connector_section">
          <property name="spacing">
           <number>12</number>
          </property>
-         <property name="bottomMargin">
-          <number>0</number>
-         </property>
-         <property name="rightMargin">
+         <property name="leftMargin">
           <number>6</number>
          </property>
          <property name="topMargin">
           <number>6</number>
          </property>
-         <property name="leftMargin">
+         <property name="rightMargin">
           <number>6</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
          </property>
          <item>
           <widget class="QCheckBox" name="check_pin_connector">
-           <property name="styleSheet">
-            <string>QCheckBox::indicator:unchecked { border: 1px solid palette(text); border-radius: 2px; background: palette(base); }</string>
-           </property>
-           <property name="checked">
-            <bool>true</bool>
-           </property>
-           <property name="text">
-            <string>Connector</string>
-           </property>
            <property name="font">
             <font>
              <bold>true</bold>
             </font>
+           </property>
+           <property name="styleSheet">
+            <string>QCheckBox::indicator:unchecked { border: 1px solid palette(text); border-radius: 2px; background: palette(base); }</string>
+           </property>
+           <property name="text">
+            <string>Connector</string>
+           </property>
+           <property name="checked">
+            <bool>true</bool>
            </property>
           </widget>
          </item>
          <item>
           <widget class="QWidget" name="panel_pin_connector_controls" native="true">
            <layout class="QVBoxLayout" name="verticalLayout_7">
-            <property name="bottomMargin">
-             <number>0</number>
-            </property>
-            <property name="rightMargin">
-             <number>0</number>
-            </property>
-            <property name="topMargin">
+            <property name="spacing">
              <number>0</number>
             </property>
             <property name="leftMargin">
              <number>0</number>
             </property>
-            <property name="spacing">
+            <property name="topMargin">
+             <number>0</number>
+            </property>
+            <property name="rightMargin">
+             <number>0</number>
+            </property>
+            <property name="bottomMargin">
              <number>0</number>
             </property>
             <item>
@@ -2246,7 +2323,7 @@
                      </size>
                     </property>
                     <property name="toolTip">
-                     <string>thumbnails</string>
+                     <string>Preview Assets</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -2311,7 +2388,7 @@
                      </size>
                     </property>
                     <property name="toolTip">
-                     <string>to center</string>
+                     <string>Connect to the center of the pin</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -2355,7 +2432,7 @@
                      </size>
                     </property>
                     <property name="toolTip">
-                     <string>to nearest center edge</string>
+                     <string>Connect to the midpoint of the nearest pin edge</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -2399,7 +2476,7 @@
                      </size>
                     </property>
                     <property name="toolTip">
-                     <string>to nearest corner</string>
+                     <string>Connect to the nearest pin corner</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -2428,7 +2505,7 @@
               </layout>
              </widget>
             </item>
-            <item>
+            <item alignment="Qt::AlignmentFlag::AlignLeft">
              <widget class="QWidget" name="connector_container" native="true">
               <layout class="QHBoxLayout" name="horizontalLayout_8">
                <property name="spacing">
@@ -2512,56 +2589,77 @@
                 </widget>
                </item>
                <item>
-                <widget class="QDoubleSpinBox" name="spin_connector_width">
-                 <property name="sizePolicy">
-                  <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                   <horstretch>0</horstretch>
-                   <verstretch>0</verstretch>
-                  </sizepolicy>
-                 </property>
-                 <property name="maximumSize">
-                  <size>
-                   <width>40</width>
-                   <height>16777215</height>
-                  </size>
-                 </property>
-                 <property name="toolTip">
-                  <string>Pin connector width</string>
-                 </property>
-                 <property name="decimals">
-                  <number>1</number>
-                 </property>
-                 <property name="maximum">
-                  <double>50.000000000000000</double>
-                 </property>
-                 <property name="singleStep">
-                  <double>0.500000000000000</double>
-                 </property>
-                 <property name="value">
-                  <double>1.000000000000000</double>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QWidget" name="swatch_pin_connector_color" native="true">
-                 <property name="sizePolicy">
-                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                   <horstretch>0</horstretch>
-                   <verstretch>0</verstretch>
-                  </sizepolicy>
-                 </property>
-                 <property name="minimumSize">
-                  <size>
-                   <width>25</width>
-                   <height>25</height>
-                  </size>
-                 </property>
-                 <property name="maximumSize">
-                  <size>
-                   <width>25</width>
-                   <height>25</height>
-                  </size>
-                 </property>
+                <widget class="QWidget" name="widget" native="true">
+                 <layout class="QHBoxLayout" name="horizontalLayout_12">
+                  <property name="spacing">
+                   <number>6</number>
+                  </property>
+                  <property name="leftMargin">
+                   <number>0</number>
+                  </property>
+                  <property name="topMargin">
+                   <number>0</number>
+                  </property>
+                  <property name="rightMargin">
+                   <number>0</number>
+                  </property>
+                  <property name="bottomMargin">
+                   <number>0</number>
+                  </property>
+                  <item>
+                   <widget class="QDoubleSpinBox" name="spin_connector_width">
+                    <property name="sizePolicy">
+                     <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                      <horstretch>0</horstretch>
+                      <verstretch>0</verstretch>
+                     </sizepolicy>
+                    </property>
+                    <property name="maximumSize">
+                     <size>
+                      <width>40</width>
+                      <height>16777215</height>
+                     </size>
+                    </property>
+                    <property name="toolTip">
+                     <string>Pin connector width</string>
+                    </property>
+                    <property name="decimals">
+                     <number>1</number>
+                    </property>
+                    <property name="maximum">
+                     <double>50.000000000000000</double>
+                    </property>
+                    <property name="singleStep">
+                     <double>0.500000000000000</double>
+                    </property>
+                    <property name="value">
+                     <double>1.000000000000000</double>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QWidget" name="swatch_pin_connector_color" native="true">
+                    <property name="sizePolicy">
+                     <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                      <horstretch>0</horstretch>
+                      <verstretch>0</verstretch>
+                     </sizepolicy>
+                    </property>
+                    <property name="minimumSize">
+                     <size>
+                      <width>22</width>
+                      <height>22</height>
+                     </size>
+                    </property>
+                    <property name="maximumSize">
+                     <size>
+                      <width>22</width>
+                      <height>22</height>
+                     </size>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
                 </widget>
                </item>
               </layout>

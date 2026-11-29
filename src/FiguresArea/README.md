@@ -40,6 +40,12 @@ capture independent sources. Figure settings presets remain separate from plot
 appearance/filter/slicer presets. All preset catalogs belong to the current
 project. Menus expose **Apply Preset** and **Save as Preset…**, with **Manage Presets…**
 at the bottom of each **Apply Preset** submenu opening Settings on the Presets tab.
+
+Imported slicer animation frames own their metadata column and selected values.
+Their source preset path records provenance only: deleting or editing that preset
+does not change playback, thumbnails, exports, or restored frames. Incomplete
+legacy records without a captured selection still protect their source preset.
+
 Static exports
 are staged beside the destination and replace it only after a successful write.
 Right-click a figure tab and choose **Rename…**, or double-click its label, to

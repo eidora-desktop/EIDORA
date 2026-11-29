@@ -1,4 +1,4 @@
-"""Fetch the exact starter asset for a release build; never used by the app."""
+"""Fetch the exact starter asset for standalone dataset audits; never used by the app."""
 import argparse
 import json
 import os

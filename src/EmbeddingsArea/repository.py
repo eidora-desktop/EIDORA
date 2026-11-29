@@ -61,14 +61,19 @@ class EmbeddingRunRepository:
 
     @staticmethod
     def _validate_run_label(connection, label: str, exclude_run_id: str = "") -> str:
+        from shared.naming import name_error
+
         normalized = label.strip()
-        if not normalized:
-            raise ValueError("Enter a name for the embedding.")
         labels = connection.execute(
             "SELECT label FROM embedding_runs WHERE id != ?", (exclude_run_id,)
         )
-        if any(row[0].strip().casefold() == normalized.casefold() for row in labels):
-            raise ValueError("An embedding output with this name already exists.")
+        error = name_error(
+            normalized, (row[0] for row in labels),
+            empty_message="Enter a name for the embedding.",
+            duplicate_message="An embedding output with this name already exists.",
+        )
+        if error:
+            raise ValueError(error)
         return normalized
 
     def list_runs(self) -> list[EmbeddingRun]:
@@ -127,22 +132,23 @@ class EmbeddingRunRepository:
             row = connection.execute("SELECT * FROM embedding_runs WHERE id = ?", (source.id,)).fetchone()
             if row is None or self._run_from_row(row) != source:
                 raise ValueError("Source vector data changed during reduction. Try again.")
+            if connection.execute("SELECT 1 FROM embedding_runs WHERE id = ?", (output.id,)).fetchone():
+                raise ValueError("The reduction destination already exists.")
             self._upsert_run(connection, output)
-            if output.id != source.id:
-                for table in ("embedding_run_inputs", "embedding_run_input_bindings", "embedding_run_parameters", "embedding_run_text_records"):
-                    columns = [row[1] for row in connection.execute(f"PRAGMA table_info({table})") if row[1] != "run_id"]
-                    names = ", ".join(columns)
-                    connection.execute(f"INSERT INTO {table} (run_id, {names}) SELECT ?, {names} FROM {table} WHERE run_id = ?",
-                                       (output.id, source.id))
-                components = connection.execute(
-                    "SELECT ordinal, payload FROM embedding_run_input_components WHERE run_id = ?", (source.id,)
-                )
-                connection.executemany(
-                    "INSERT INTO embedding_run_input_components VALUES (?, ?, ?)",
-                    ((output.id, row["ordinal"], json.dumps([
-                        {**part, "run_id": output.id} for part in json.loads(row["payload"])
-                    ])) for row in components),
-                )
+            for table in ("embedding_run_inputs", "embedding_run_input_bindings", "embedding_run_parameters", "embedding_run_text_records"):
+                columns = [row[1] for row in connection.execute(f"PRAGMA table_info({table})") if row[1] != "run_id"]
+                names = ", ".join(columns)
+                connection.execute(f"INSERT INTO {table} (run_id, {names}) SELECT ?, {names} FROM {table} WHERE run_id = ?",
+                                   (output.id, source.id))
+            components = connection.execute(
+                "SELECT ordinal, payload FROM embedding_run_input_components WHERE run_id = ?", (source.id,)
+            )
+            connection.executemany(
+                "INSERT INTO embedding_run_input_components VALUES (?, ?, ?)",
+                ((output.id, row["ordinal"], json.dumps([
+                    {**part, "run_id": output.id} for part in json.loads(row["payload"])
+                ])) for row in components),
+            )
 
     def save_prepared_run(self, run: EmbeddingRun, inputs: list[EmbeddingRunInput]) -> None:
         with closing(self._connect()) as connection, connection:

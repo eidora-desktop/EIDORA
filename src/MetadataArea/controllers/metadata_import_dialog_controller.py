@@ -508,10 +508,10 @@ class MetadataImportDialogController(QtCore.QObject):
         combo.setEnabled(value_type in {"datetime", "list"})
         if value_type == "datetime":
             combo.setToolTip(
-                "Choose the source format. Custom tokens: YYYY, YY, MM, DD, HH, mm, ss."
+                "Choose the date and time format. Custom tokens: YYYY, YY, MM, DD, HH, mm, ss."
             )
         elif value_type == "list":
-            combo.setToolTip("Choose how items are separated in the source values.")
+            combo.setToolTip("Choose the separator between items in each source value")
         else:
             combo.setToolTip("")
         combo.blockSignals(False)
@@ -746,7 +746,7 @@ class MetadataImportDialogController(QtCore.QObject):
                 continue
             is_key = source.data(QtCore.Qt.ItemDataRole.UserRole) == key
             combo.setEnabled(not is_key)
-            combo.setToolTip("Matching keys use text to preserve leading zeros." if is_key else "")
+            combo.setToolTip("Matching keys use text to preserve leading zeros" if is_key else "")
             if is_key:
                 combo.blockSignals(True)
                 combo.setCurrentIndex(combo.findData("text"))
@@ -801,8 +801,8 @@ class MetadataImportDialogController(QtCore.QObject):
     @staticmethod
     def _format_bytes(value: int) -> str:
         amount = float(value)
-        for unit in ("B", "KiB", "MiB", "GiB"):
-            if amount < 1024 or unit == "GiB":
+        for unit in ("B", "KB", "MB", "GB"):
+            if amount < 1000 or unit == "GB":
                 return f"{amount:.0f} {unit}" if unit == "B" else f"{amount:.1f} {unit}"
-            amount /= 1024
+            amount /= 1000
         return f"{value} B"

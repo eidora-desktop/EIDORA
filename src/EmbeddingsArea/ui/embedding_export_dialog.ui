@@ -197,7 +197,7 @@
          <item row="0" column="1">
           <widget class="QComboBox" name="combo_export_dtype">
            <property name="toolTip">
-            <string>Float16: smaller, less precise</string>
+            <string>Float16 produces smaller files with less precision</string>
            </property>
            <property name="sizePolicy">
             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">

@@ -545,10 +545,6 @@ class AnimationTabController(QtCore.QObject):
     def refresh_preset_menus(self) -> None:
         self._refresh_slicer_presets()
 
-    def required_preset_paths(self):
-        return tuple(frame.slicer_preset_path for frame in self._state.frames
-                     if isinstance(frame, SlicerAnimationFrame))
-
     def _refresh_slicer_presets(self) -> None:
         selected_path = str(self._slicer_presets.currentData() or "")
         self._slicer_presets.blockSignals(True)
@@ -815,7 +811,7 @@ class AnimationTabController(QtCore.QObject):
         self._start_slicer_thumbnail_generation()
         self._update_control_states()
         if skipped_frames:
-            self._show_status(f"Skipped {skipped_frames} animation frame(s) with missing references.")
+            self._show_status(f"Skipped {skipped_frames} {'frame' if skipped_frames == 1 else 'frames'} with missing references.")
         elif missing_base_snapshot:
             self._show_status(
                 "The animation base snapshot is missing; drop a replacement snapshot "
@@ -1415,7 +1411,7 @@ class AnimationTabController(QtCore.QObject):
         candidates = (
             (Path(frame.snapshot_path),)
             if isinstance(frame, SnapshotAnimationFrame)
-            else (self._base_snapshot_path(), Path(frame.slicer_preset_path))
+            else (self._base_snapshot_path(),)
         )
         reference_paths = [
             candidate
@@ -1496,6 +1492,9 @@ class AnimationTabController(QtCore.QObject):
             self._pause()
 
     def _update_play_icon(self) -> None:
+        self._play.setToolTip(
+            "Pause the animation preview" if self._play.isChecked() else "Play the animation preview"
+        )
         self._play.setText("")
         self._play.setProperty(
             "iconName", "animation_pause" if self._play.isChecked() else "animation_play"
@@ -1588,7 +1587,7 @@ class AnimationTabController(QtCore.QObject):
         self._update_control_states()
         self._notify_state_changed()
         self._show_status(
-            f"Applied current frame changes to {len(updated_frames) - 1} other frame(s)."
+            f"Applied changes to {len(updated_frames) - 1} other {'frame' if len(updated_frames) == 2 else 'frames'}."
         )
         self._refresh_timeline_thumbnails()
 
@@ -1670,7 +1669,7 @@ class AnimationTabController(QtCore.QObject):
         )
         column = str(value.get("column") or "").strip()
         active_values = value.get("active_values", value.get("values"))
-        if preset_path is None or not column or not isinstance(active_values, list):
+        if preset_path is None or not AnimationSequenceService.has_captured_slicer_selection(value):
             return None
         range_start = str(value.get("range_start") or "")
         range_end = str(value.get("range_end") or range_start)
@@ -1733,7 +1732,8 @@ class AnimationTabController(QtCore.QObject):
     def _frame_references_exist(frame: AnimationFrame) -> bool:
         if isinstance(frame, SnapshotAnimationFrame):
             return Path(frame.snapshot_path).exists()
-        return Path(frame.slicer_preset_path).exists()
+        # Slicer frames own column/value membership; their preset is only provenance.
+        return True
 
     def _stored_path(self, value: str) -> str:
         path = Path(value)

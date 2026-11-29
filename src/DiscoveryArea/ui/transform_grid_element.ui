@@ -2,15 +2,12 @@
 <ui version="4.0">
  <class>Form</class>
  <widget class="QWidget" name="Form">
-  <property name="styleSheet">
-   <string notr="true">QPushButton#button_apply_grid { text-align: center; }</string>
-  </property>
   <property name="geometry">
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>357</width>
-    <height>57</height>
+    <width>344</width>
+    <height>78</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -22,21 +19,24 @@
   <property name="windowTitle">
    <string>Form</string>
   </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
+  <property name="styleSheet">
+   <string notr="true">QPushButton#button_apply_grid { text-align: center; }</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout" stretch="0">
    <property name="spacing">
-    <number>0</number>
+    <number>3</number>
    </property>
    <property name="leftMargin">
-    <number>0</number>
+    <number>3</number>
    </property>
    <property name="topMargin">
-    <number>0</number>
+    <number>3</number>
    </property>
    <property name="rightMargin">
-    <number>0</number>
+    <number>3</number>
    </property>
    <property name="bottomMargin">
-    <number>0</number>
+    <number>3</number>
    </property>
    <item>
     <widget class="QFrame" name="group_container">
@@ -54,28 +54,38 @@
      </property>
      <layout class="QGridLayout" name="gridLayout">
       <property name="leftMargin">
-       <number>3</number>
+       <number>0</number>
       </property>
       <property name="topMargin">
-       <number>3</number>
+       <number>0</number>
       </property>
       <property name="rightMargin">
-       <number>3</number>
+       <number>0</number>
       </property>
       <property name="bottomMargin">
        <number>0</number>
       </property>
       <property name="horizontalSpacing">
-       <number>3</number>
+       <number>6</number>
       </property>
       <property name="verticalSpacing">
-       <number>3</number>
+       <number>0</number>
       </property>
-      <item row="0" column="0" rowspan="2" alignment="Qt::AlignmentFlag::AlignTop">
-       <widget class="QPushButton" name="button_apply_grid">
-        <property name="toolTip">
-         <string>Enable or disable grid arrangement</string>
+      <item row="1" column="2">
+       <widget class="QComboBox" name="combo_grid_format">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
         </property>
+        <property name="toolTip">
+         <string>Free follows the original projection bounds</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="0" rowspan="2" alignment="Qt::AlignmentFlag::AlignVCenter">
+       <widget class="QPushButton" name="button_apply_grid">
         <property name="sizePolicy">
          <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
           <horstretch>0</horstretch>
@@ -85,13 +95,13 @@
         <property name="minimumSize">
          <size>
           <width>28</width>
-          <height>53</height>
+          <height>48</height>
          </size>
         </property>
         <property name="maximumSize">
          <size>
           <width>28</width>
-          <height>53</height>
+          <height>16777215</height>
          </size>
         </property>
         <property name="baseSize">
@@ -99,6 +109,9 @@
           <width>0</width>
           <height>0</height>
          </size>
+        </property>
+        <property name="toolTip">
+         <string>Enable grid arrangement</string>
         </property>
         <property name="autoFillBackground">
          <bool>false</bool>
@@ -131,29 +144,16 @@
         </property>
        </widget>
       </item>
-      <item row="0" column="1" colspan="2">
-       <widget class="QLabel" name="label">
-        <property name="sizePolicy">
-         <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
-          <horstretch>0</horstretch>
-          <verstretch>0</verstretch>
-         </sizepolicy>
-        </property>
-        <property name="text">
-         <string>Snap To Grid</string>
-        </property>
-       </widget>
-      </item>
       <item row="1" column="1">
        <widget class="QSpinBox" name="spin_grid_percentage">
-        <property name="toolTip">
-         <string>Blend original and grid positions</string>
-        </property>
         <property name="sizePolicy">
          <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
           <horstretch>0</horstretch>
           <verstretch>0</verstretch>
          </sizepolicy>
+        </property>
+        <property name="toolTip">
+         <string>Blend original and grid positions</string>
         </property>
         <property name="suffix">
          <string>%</string>
@@ -169,16 +169,22 @@
         </property>
        </widget>
       </item>
-      <item row="1" column="2">
-       <widget class="QComboBox" name="combo_grid_format">
+      <item row="0" column="1" colspan="2">
+       <widget class="QLabel" name="label">
         <property name="sizePolicy">
-         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+         <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
           <horstretch>0</horstretch>
           <verstretch>0</verstretch>
          </sizepolicy>
         </property>
-        <property name="toolTip">
-         <string>Uses the canvas crop formats. Free follows the original projection bounds.</string>
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>18</height>
+         </size>
+        </property>
+        <property name="text">
+         <string>Snap To Grid</string>
         </property>
        </widget>
       </item>

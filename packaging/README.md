@@ -152,7 +152,7 @@ GPU check so users can update their driver and retry without downloading it agai
 `automation/onnx_bundle.py` removes NVIDIA libraries and ONNX GPU providers collected
 by hooks and rejects remaining copies, a missing CPU extension/download manifest,
 or a build environment containing the GPU distribution. Application size
-guards are 800 MiB on Windows and 1,100 MiB on Linux, excluding the starter archive;
+guards are 800 MiB on Windows and 1,100 MiB on Linux, for the complete application;
 macOS guards remain unchanged. Changing the runtime manifest requires a new runtime
 ID and native validation of both platform downloads. Retain the matching ONNX pin.
 
@@ -197,7 +197,7 @@ software centers; it does not grant a verified-publisher badge. See the
 Bundle size limits are project-defined guards on uncompressed application files,
 not platform or GitHub limits. Both macOS targets allow 700 MiB to accommodate the
 pinned runtime dependencies (the Apple Silicon CI build measured 667.3 MiB).
-The verified starter archive is accounted for separately, as described below.
+The MET archive is downloaded on demand and is not part of the application bundle.
 
 Use a clean native build directory and a Qt SDK matching the installed PySide
 runtime. Preserve platform-specific dependency pins when updating build settings.
@@ -317,13 +317,11 @@ For each release:
 
 ## MET starter collection
 
-Every release includes the checksum-pinned `MET_Example-v2.zip` described by
-`src/project/resources/starter-collection.json`. Build-time download uses the
-`starter-met-v2` release in this repository, never a mutable latest release.
-The build uses `GH_TOKEN`/`GITHUB_TOKEN` when provided for private repositories;
-the installed application neither downloads the starter nor receives that token.
-The archive's exact size is accounted for separately from the existing application
-size limits. Corruption or a missing asset stops the build.
+Every release includes only `src/project/resources/starter-collection.json`.
+After user confirmation, the app downloads the checksum-pinned ZIP from EIDORA's
+public GitHub release (`starter-met-v2` for the current collection), never a
+mutable latest release. No GitHub token is used by the app. Builds neither fetch
+nor bundle the archive; bundle size checks cover the whole application.
 
 Prepare a new release copy from a closed, saved working project:
 
@@ -360,26 +358,26 @@ the equivalent command is:
 gh release create starter-met-v2 build/starter-v2/MET_Example-v2.zip build/starter-v2/starter-collection.json --repo eidora-desktop/EIDORA --title 'MET starter collection v2' --notes-file packaging/starter-release-notes.txt --latest=false
 ```
 
-This upload is required before a clean release build can fetch the pinned asset.
+This upload is required before the app or packaged self-test can download the pinned asset.
 Do not replace an existing version with different bytes: prepare a new version,
 release tag, and manifest instead. `automation/fetch_starter_collection.py` checks
-and stages the exact archive locally; `build_bundle.py` invokes it automatically.
-CI also verifies it before installing the Qt SDK and compiling the renderer.
+and stages the exact archive locally for standalone dataset audits.
+It is not invoked by application builds.
 Checksum errors report both the expected and received sizes and SHA-256 hashes.
 If a published asset differs, validate its contents and associated manifest before
 changing the source pin; never disable verification. Remove an obsolete archive
 from `build/starter` before fetching a corrected pin locally.
 
-Packaged startup installs the starter once per workspace, including custom
-`EIDORA_WORKSPACE_ROOT` locations, and opens the newly created example directly.
-The welcome tour starts once the window and workspaces are ready. Later launches,
-or cancelled/failed setup, show the chooser. Updating or replacing the app resets
-the tour's saved state, so it starts again when the MET example is next opened.
-Setup is cancellable and
-keeps partial extraction hidden. A workspace receipt prevents upgrades or removal
-of the user's copy from automatically installing another. Existing project names
-are preserved; a collision receives the usual numeric suffix. Source-checkout
-startup does not seed the development workspace. Windows, both macOS architectures,
-and Linux builds run the same setup, welcome-tour, chooser, and snapshot self-test
-offline. The self-test uses temporary tour preferences so validation cannot mark
-the user's real onboarding as completed.
+Source and packaged first launches show the Project Chooser. Its empty list
+contains the MET download option and disk space needed; no startup pop-up
+or offer marker is used. The option returns whenever the project list is empty.
+
+Downloads and extraction are cancellable and run off the GUI thread. Size and
+SHA-256 checks precede safe extraction. The ZIP lives in a temporary workspace
+folder and is deleted after extraction or on failure/cancellation. Additional
+copies download again and receive a separate numbered project folder.
+
+Packaged release self-tests explicitly exercise the download, welcome tour,
+chooser, and snapshot restore, so they require access to the public GitHub asset.
+They use temporary workspaces and tour preferences. Standalone collection audits
+can still use a verified local archive beside its manifest.

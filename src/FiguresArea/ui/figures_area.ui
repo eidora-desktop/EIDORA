@@ -94,7 +94,7 @@
            <enum>Qt::Orientation::Horizontal</enum>
           </property>
           <property name="handleWidth">
-           <number>12</number>
+           <number>9</number>
           </property>
           <widget class="QFrame" name="panel_canvas_center">
            <property name="sizePolicy">
@@ -503,7 +503,7 @@
                <enum>Qt::Orientation::Vertical</enum>
               </property>
               <property name="handleWidth">
-               <number>12</number>
+               <number>9</number>
               </property>
               <widget class="QFrame" name="panel_snapshots_host">
                <property name="sizePolicy">

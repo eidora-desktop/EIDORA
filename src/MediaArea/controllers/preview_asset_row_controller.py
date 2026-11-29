@@ -62,6 +62,11 @@ class PreviewAssetRowController(QtCore.QObject):
         self.pause = require_child(self.widget, QtWidgets.QPushButton, "button_pause_run")
         self.options = require_child(self.widget, QtWidgets.QPushButton, "button_run_options")
         self.details = require_child(self.widget, QtWidgets.QTableWidget, "table_details")
+        # Keep single-line details as tall as Metadata's Group Panel rows,
+        # while resizeRowsToContents can still grow wrapped values.
+        self.details.verticalHeader().setMinimumSectionSize(
+            self.details.verticalHeader().defaultSectionSize()
+        )
         self.details.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         self.details.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.details.setRowCount(len(_DETAIL_LABELS))
@@ -178,13 +183,13 @@ class PreviewAssetRowController(QtCore.QObject):
                 duration=f"{parameters.get('duration', 5):g} s", position=POSITIONS.get(parameters.get("position", "middle"), ""),
                 loop=LOOP_MODES.get(parameters.get("loop"), "") if parameters["preview_kind"] == "animated_gif" else "",
                 compression=compression_description(parameters),
-                storage=f"{parameters['total_bytes'] / 1024:.1f} KiB" if "total_bytes" in parameters else "")
+                storage=f"{parameters['total_bytes'] / 1000:.1f} KB" if "total_bytes" in parameters else "")
         if parameters.get("preview_kind", "image") == "image":
             details["compression"] = f"WebP · Quality {parameters.get('image_quality', 85)}"
         if parameters.get("preview_kind") == "text_excerpt":
             details.update(resize="", sizes="", text_selection=text_description(parameters),
                            position=POSITIONS.get(parameters.get("position", "first"), ""),
-                           storage=f"{parameters['total_bytes'] / 1024:.1f} KiB of text" if "total_bytes" in parameters else "")
+                           storage=f"{parameters['total_bytes'] / 1000:.1f} KB of text" if "total_bytes" in parameters else "")
         if parameters.get("position") == "random" or parameters.get("video_frame_mode") == "random":
             details["seed"] = str(parameters.get("random_seed", 0))
         if record.state.terminal:

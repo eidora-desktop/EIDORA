@@ -1,19 +1,43 @@
-"""Responsive first-launch or explicitly requested bundled example creation."""
+"""Consent and responsive progress for MET example downloads and creation."""
+from shared.qt import message_dialogs
 from concurrent.futures import ThreadPoolExecutor
 from queue import Empty, SimpleQueue
-import sys
 from threading import Event
 
 from PySide6 import QtCore, QtWidgets
 
-from project.starter_collection import bundled_resources, install_starter
+from project.starter_collection import bundled_resources, install_starter, read_manifest
 from shared.qt.background_processes import BackgroundProcessManager
 from shared.qt.message_dialogs import show_error
 from shared.qt.ui_loader import load_ui
 
 
-def prepare_bundled_starter(service, *, recreate=False, raise_on_error=False):
-    if not recreate and (not getattr(sys, 'frozen', False) or (service.workspace_root / '.starter-collection.json').exists()):
+def starter_space_text():
+    from MainWindow.controllers.storage_dialog_controller import format_bytes
+
+    manifest = read_manifest(bundled_resources())
+    return (f"Space needed: {format_bytes(manifest['extracted_bytes'])} "
+            f"({format_bytes(manifest['archive_bytes'] + manifest['extracted_bytes'])} during setup)")
+
+
+def confirm_starter_creation(service, parent=None):
+    try:
+        answer = message_dialogs.confirm_action(
+            parent, 'Create MET Example',
+            'Download MET Example from EIDORA on GitHub?\n\n'
+            + starter_space_text() + f'\n\nFolder:\n{service.workspace_root}\n\n'
+            'Existing projects stay unchanged.',
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No,
+        )
+        return answer == QtWidgets.QMessageBox.StandardButton.Yes
+    except (OSError, ValueError) as exc:
+        show_error(parent, 'MET Example', str(exc))
+        return False
+
+
+def prepare_starter(service, *, recreate=False, raise_on_error=False):
+    if not recreate and (service.workspace_root / '.starter-collection.json').exists():
         return
     dialog = load_ui('MainWindow', 'ui/starter_collection.ui', None)
     label = dialog.findChild(QtWidgets.QLabel, 'label_status')
@@ -28,7 +52,7 @@ def prepare_bundled_starter(service, *, recreate=False, raise_on_error=False):
         result.append(executor.submit(install_starter, service, bundled_resources(),
                                      progress=lambda value,text: updates.put((value,text)),
                                      cancelled=cancel.is_set, **({"recreate": True} if recreate else {})))
-    admission = manager.submit(panel='Project', title='Prepare starter collection', start=start, cancel=cancel.set)
+    admission = manager.submit(panel='Project', title='Create MET Example', start=start, cancel=cancel.set)
     def request_cancel():
         cancel.set()
         button.setEnabled(False)
@@ -88,5 +112,5 @@ def prepare_bundled_starter(service, *, recreate=False, raise_on_error=False):
     if error:
         if raise_on_error:
             raise error[0]
-        show_error(None, 'Starter Collection', str(error[0]) + '\n\nUse Create MET Example to try again.')
+        show_error(None, 'MET Example', str(error[0]) + '\n\nUse Create MET Example to try again.')
     return installed_project

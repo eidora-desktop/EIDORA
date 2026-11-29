@@ -51,11 +51,15 @@ def apply_icon_color(
                     widget_color = candidate
         if isinstance(widget, QtWidgets.QLabel):
             size = widget.property("iconSize")
-            extent = int(size) if isinstance(size, int) else 20
+            if not isinstance(size, QtCore.QSize):
+                extent = int(size) if isinstance(size, int) else 20
+                size = QtCore.QSize(extent, extent)
+            if not size.isValid() or size.isEmpty():
+                size = QtCore.QSize(20, 20)
             widget.setPixmap(
                 tinted_icon_pixmap(
                     name,
-                    QtCore.QSize(extent, extent),
+                    size,
                     widget_color,
                 )
             )

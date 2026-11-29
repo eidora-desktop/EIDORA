@@ -7,6 +7,7 @@ import threading
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from DiscoveryArea.domain import DiscoveryPinDisplaySettings
+from DiscoveryArea.controllers.metadata_field_options import grouped_field_names, add_field_list_heading
 from DiscoveryArea.controllers.text_preview_settings_controller import TextPreviewSettingsController
 from DiscoveryArea.service import DiscoveryService
 from DiscoveryArea.thumbnails.repository import ThumbnailVariant
@@ -150,6 +151,7 @@ class LayersSettingPanelController(UiPanelController):
         self._tooltip_settings_panel.installEventFilter(self._tooltip_thumbnail_size_slider_filter)
         self._available_metadata_fields: list[str] = ["id", "label", "category"]
         self._metadata_field_labels: dict[str, str] = {}
+        self._metadata_field_sections: dict[str, str] = {}
         self._metadata_field_aliases: dict[str, str] = {}
         self._last_thumbnail_selection: dict[str, str] = {"pins": "none", "tooltip": "none"}
         self._active_thumbnail_variants: list[tuple[str, str]] = []
@@ -710,8 +712,7 @@ class LayersSettingPanelController(UiPanelController):
         )
         if add_thumbnails is not None:
             add_thumbnails.clicked.connect(self._request_create_thumbnails)
-        selected = self._field_list(fields, mode)
-        if selected is not None:
+        for selected in self._field_lists(fields, mode):
             configure_checkable_item_view(selected)
             selected.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
             checked = list(self._pin_settings.tooltip_fields if mode == "tooltip" else self._pin_settings.pin_fields)
@@ -751,6 +752,21 @@ class LayersSettingPanelController(UiPanelController):
             )
         )
         return self._find_child_any(root, QtWidgets.QListWidget, names)
+
+    def _field_lists(self, root: QtWidgets.QWidget | None, mode: str) -> list[QtWidgets.QListWidget]:
+        if root is None:
+            return []
+        metadata = self._field_list(root, mode)
+        prefix = "pin" if mode == "pins" else "tooltip"
+        groups = root.findChild(QtWidgets.QListWidget, f"list_{prefix}_selected_group_fields")
+        return [view for view in (metadata, groups) if view is not None]
+
+    def _active_field_list(self, root: QtWidgets.QWidget, mode: str) -> QtWidgets.QListWidget | None:
+        prefix = "pin" if mode == "pins" else "tooltip"
+        tabs = root.findChild(QtWidgets.QTabWidget, f"tabs_{prefix}_fields")
+        if tabs is not None:
+            return tabs.currentWidget().findChild(QtWidgets.QListWidget)
+        return self._field_list(root, mode)
 
     def _thumbnail_combo(self, root: QtWidgets.QWidget, mode: str) -> QtWidgets.QComboBox | None:
         names = (
@@ -799,25 +815,33 @@ class LayersSettingPanelController(UiPanelController):
         with QtCore.QSignalBlocker(list_widget):
             clear_list_items(list_widget)
             checked = {str(field).strip() for field in checked_fields if str(field).strip()}
-            for field in self._available_metadata_fields:
-                item = QtWidgets.QListWidgetItem(self._metadata_field_labels.get(field, field))
-                item.setData(QtCore.Qt.ItemDataRole.UserRole, field)
-                item.setFlags(
-                    item.flags()
-                    | QtCore.Qt.ItemFlag.ItemIsUserCheckable
-                    | QtCore.Qt.ItemFlag.ItemIsEnabled
-                    | QtCore.Qt.ItemFlag.ItemIsSelectable
-                )
-                item.setCheckState(
-                    QtCore.Qt.CheckState.Checked if field in checked else QtCore.Qt.CheckState.Unchecked
-                )
-                list_widget.addItem(item)
+            category = list_widget.property("fieldCategory")
+            sections = [(title, fields) for title, fields in grouped_field_names(
+                self._available_metadata_fields, self._metadata_field_sections,
+            ) if not category or (title == "Metadata") == (category == "metadata")]
+            for title, fields in sections:
+                if category != "metadata":
+                    add_field_list_heading(list_widget, title)
+                for field in fields:
+                    item = QtWidgets.QListWidgetItem(self._metadata_field_labels.get(field, field))
+                    item.setData(QtCore.Qt.ItemDataRole.UserRole, field)
+                    item.setFlags(
+                        item.flags()
+                        | QtCore.Qt.ItemFlag.ItemIsUserCheckable
+                        | QtCore.Qt.ItemFlag.ItemIsEnabled
+                        | QtCore.Qt.ItemFlag.ItemIsSelectable
+                    )
+                    item.setCheckState(
+                        QtCore.Qt.CheckState.Checked if field in checked else QtCore.Qt.CheckState.Unchecked
+                    )
+                    list_widget.addItem(item)
 
     def set_metadata_fields(
         self,
         fields: list[str],
         *,
         labels: dict[str, str] | None = None,
+        sections: dict[str, str] | None = None,
         aliases: dict[str, str] | None = None,
         tooltip_checked: list[str] | None = None,
         pin_checked: list[str] | None = None,
@@ -825,11 +849,11 @@ class LayersSettingPanelController(UiPanelController):
         cleaned = [str(field).strip() for field in fields if str(field).strip()]
         self._available_metadata_fields = cleaned or ["id", "label", "category"]
         self._metadata_field_labels = dict(labels or {})
+        self._metadata_field_sections = dict(sections or {})
         self._metadata_field_aliases = dict(aliases or {})
         self._suspend_pin_display_changed = True
         if self._pin_fields is not None:
-            pin_list = self._field_list(self._pin_fields, "pins")
-            if pin_list is not None:
+            for pin_list in self._field_lists(self._pin_fields, "pins"):
                 self._populate_field_list(
                     pin_list,
                     checked_fields=self._valid_fields_or_default(
@@ -843,8 +867,7 @@ class LayersSettingPanelController(UiPanelController):
             allow_empty=tooltip_checked is not None,
         )
         if self._tooltip_fields is not None:
-            tooltip_list = self._field_list(self._tooltip_fields, "tooltip")
-            if tooltip_list is not None:
+            for tooltip_list in self._field_lists(self._tooltip_fields, "tooltip"):
                 self._populate_field_list(tooltip_list, checked_fields=tooltip_fields)
             self._refresh_tooltip_thumbnail_combo(self._tooltip_thumbnail_field)
         self._pin_settings = DiscoveryPinDisplaySettings.from_payload(
@@ -856,71 +879,55 @@ class LayersSettingPanelController(UiPanelController):
         )
         self._suspend_pin_display_changed = False
 
+    def _selected_fields(self, root: QtWidgets.QWidget | None, mode: str) -> list[str]:
+        selected = []
+        for view in self._field_lists(root, mode):
+            for row in range(view.count()):
+                item = view.item(row)
+                field = item.data(QtCore.Qt.ItemDataRole.UserRole)
+                if field and item.checkState() == QtCore.Qt.CheckState.Checked:
+                    selected.append(str(field))
+        return selected
+
     def selected_pin_fields(self) -> list[str]:
-        if self._pin_fields is None:
-            return []
-        selected = self._field_list(self._pin_fields, "pins")
-        if selected is None:
-            return []
-        output: list[str] = []
-        for row in range(selected.count()):
-            item = selected.item(row)
-            if item.checkState() == QtCore.Qt.CheckState.Checked:
-                output.append(str(item.data(QtCore.Qt.ItemDataRole.UserRole) or item.text()))
-        return output
+        return self._selected_fields(self._pin_fields, "pins")
 
     def selected_tooltip_fields(self) -> list[str]:
         if self._tooltip_fields is None:
             return list(self._pin_settings.tooltip_fields)
-        selected = self._field_list(self._tooltip_fields, "tooltip")
-        if selected is None:
-            return []
-        output: list[str] = []
-        for row in range(selected.count()):
-            item = selected.item(row)
-            if item.checkState() == QtCore.Qt.CheckState.Checked:
-                output.append(str(item.data(QtCore.Qt.ItemDataRole.UserRole) or item.text()))
-        return output
+        return self._selected_fields(self._tooltip_fields, "tooltip")
 
     def _wire_field_move_button(self, root: QtWidgets.QWidget, mode: str, action: str, offset: int) -> None:
         button = self._field_button(root, mode, action)
-        selected = self._field_list(root, mode)
-        if button is None or selected is None:
+        if button is None:
             return
-        button.clicked.connect(lambda: self._move_selected_field(selected, offset))
+        button.clicked.connect(lambda: self._move_selected_field(self._active_field_list(root, mode), offset))
 
-    def _move_selected_field(self, list_widget: QtWidgets.QListWidget, offset: int) -> None:
+    def _move_selected_field(self, list_widget: QtWidgets.QListWidget | None, offset: int) -> None:
+        if list_widget is None:
+            return
         row = list_widget.currentRow()
         target = row + offset
         if row < 0 or target < 0 or target >= list_widget.count():
             return
+        # Keep field ordering within its section; headings are never movable.
+        if not list_widget.item(row).data(QtCore.Qt.ItemDataRole.UserRole) or not list_widget.item(target).data(QtCore.Qt.ItemDataRole.UserRole):
+            return
         item = list_widget.takeItem(row)
         list_widget.insertItem(target, item)
         list_widget.setCurrentRow(target)
-        mode = "pins" if self._pin_fields is not None and list_widget is self._field_list(self._pin_fields, "pins") else "tooltip"
+        mode = "pins" if self._pin_fields is not None and list_widget in self._field_lists(self._pin_fields, "pins") else "tooltip"
         self._handle_field_list_changed(mode)
 
     def _sync_fields_from_other_page(self, target_mode: str) -> None:
         source_root = self._pin_fields if target_mode == "tooltip" else self._tooltip_fields
         target_root = self._tooltip_fields if target_mode == "tooltip" else self._pin_fields
-        source = (
-            self._field_list(source_root, "pins" if target_mode == "tooltip" else "tooltip")
-            if source_root is not None
-            else None
-        )
-        target = (
-            self._field_list(target_root, target_mode)
-            if target_root is not None
-            else None
-        )
-        if source is None or target is None:
+        if source_root is None or target_root is None:
             return
-        checked = [
-            str(source.item(row).data(QtCore.Qt.ItemDataRole.UserRole) or source.item(row).text())
-            for row in range(source.count())
-            if source.item(row).checkState() == QtCore.Qt.CheckState.Checked
-        ]
-        self._populate_field_list(target, checked_fields=checked)
+        source_mode = "pins" if target_mode == "tooltip" else "tooltip"
+        checked = self._selected_fields(source_root, source_mode)
+        for target in self._field_lists(target_root, target_mode):
+            self._populate_field_list(target, checked_fields=checked)
         self._handle_field_list_changed(target_mode)
 
     def _handle_field_list_changed(self, mode: str) -> None:
@@ -970,31 +977,23 @@ class LayersSettingPanelController(UiPanelController):
             )
 
     def _wire_pin_alignment_options(self) -> None:
-        self._pin_alignment_button_group = QtWidgets.QButtonGroup(
-            self._pin_settings_panel
+        self._pin_position_combo = require_child(
+            self._pin_settings_panel, QtWidgets.QComboBox, "combo_pin_preview_position"
         )
-        self._pin_alignment_button_group.setExclusive(True)
-        for alignment in ("left", "right", "top", "bottom"):
-            button = require_child(
-                self._pin_settings_panel,
-                QtWidgets.QAbstractButton,
-                f"button_align_{alignment}",
+        for index in range(self._pin_position_combo.count()):
+            self._pin_position_combo.setItemData(
+                index, self._pin_position_combo.itemText(index).strip().lower()
             )
-            self._pin_alignment_button_group.addButton(button)
-            button.toggled.connect(
-                lambda checked, value=alignment: self._update_pin_style_setting(
-                    "thumbnail_position", value
-                )
-                if checked
-                else None
+        self._pin_position_combo.currentIndexChanged.connect(
+            lambda _index: self._set_thumbnail_alignment(
+                "pins", str(self._pin_position_combo.currentData())
             )
+        )
 
     def _sync_pin_alignment_options(self, alignment: str) -> None:
-        for value in ("left", "right", "top", "bottom"):
-            self._set_button_checked(
-                self._pin_settings_panel,
-                f"button_align_{value}",
-                value == alignment,
+        with QtCore.QSignalBlocker(self._pin_position_combo):
+            self._pin_position_combo.setCurrentIndex(
+                self._pin_position_combo.findData(alignment)
             )
 
     def _wire_thumbnail_alignment_button(
@@ -1436,14 +1435,12 @@ class LayersSettingPanelController(UiPanelController):
             self._sync_tooltip_alignment_options()
             with QtCore.QSignalBlocker(self._tooltip_thumbnail_size_slider):
                 self._tooltip_thumbnail_size_slider.setValue(int(settings.tooltip_thumbnail_size))
-            pin_list = self._field_list(self._pin_fields, "pins") if self._pin_fields is not None else None
-            if pin_list is not None:
+            for pin_list in self._field_lists(self._pin_fields, "pins"):
                 self._populate_field_list(pin_list, checked_fields=list(settings.pin_fields))
             pin_combo = self._thumbnail_combo(self._pin_fields, "pins") if self._pin_fields is not None else None
             if pin_combo is not None:
                 self._set_combo_data(pin_combo, pin_thumbnail)
-            tooltip_list = self._field_list(self._tooltip_fields, "tooltip") if self._tooltip_fields is not None else None
-            if tooltip_list is not None:
+            for tooltip_list in self._field_lists(self._tooltip_fields, "tooltip"):
                 self._populate_field_list(tooltip_list, checked_fields=list(settings.tooltip_fields))
             tooltip_combo = self._thumbnail_combo(self._tooltip_fields, "tooltip") if self._tooltip_fields is not None else None
             if tooltip_combo is not None:

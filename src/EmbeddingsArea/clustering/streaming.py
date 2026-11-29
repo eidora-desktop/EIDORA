@@ -11,7 +11,7 @@ from EmbeddingsArea.runtime.readers import iter_embedding_batches
 
 
 @contextmanager
-def prepared_minibatch_input(path, directory, mapping, preprocessing, *, cpu_budget=None):
+def prepared_minibatch_input(path, directory, mapping, preprocessing, *, cpu_budget=None, status=lambda value: None):
     p = normalize_parameters(PREPROCESSING, preprocessing)
     reasons = dict(non_finite=0, unmatched=0, zero_vectors=0)
     source_ids, matched_ids = set(), set()
@@ -52,7 +52,7 @@ def prepared_minibatch_input(path, directory, mapping, preprocessing, *, cpu_bud
         del source_ids, matched_ids, parts, matrix, values, ids
         values = np.memmap(staged, mode="r", dtype=np.float32, shape=(eligible_count, dimensions))
         try:
-            prepared, canonical = _apply_pca(values, canonical, reasons, p, "euclidean", cpu_budget)
+            prepared, canonical = _apply_pca(values, canonical, reasons, p, "euclidean", cpu_budget, status)
             yield prepared, canonical, reasons, p, item_count
         finally:
             values._mmap.close()

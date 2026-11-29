@@ -40,7 +40,7 @@ class HelpPanelController:
         self.tour_action = QtGui.QAction("Take a Tour", window)
         self.tour_action.setMenuRole(QtGui.QAction.MenuRole.NoRole)
         self.tour_action.setEnabled(False)
-        self.tour_action.setToolTip("The tour will be available when all workspaces have finished loading.")
+        self.tour_action.setToolTip("Wait for all workspaces to load before starting the tour")
         self._about = QtGui.QAction("About EIDORA…", window)
         self._about.setMenuRole(QtGui.QAction.MenuRole.AboutRole)
         self._about.triggered.connect(self.show_about)

@@ -20,6 +20,7 @@ from DiscoveryArea.filters import (
     required_filter_columns,
 )
 
+from shared.color_gradients import map_gradient
 from shared.plot_fonts import initialize_plot_fonts
 
 initialize_plot_fonts()
@@ -1222,6 +1223,8 @@ class FigureMatplotlibRenderer:
         else:
             edge_colors = [to_rgba(self._mapped_color(border, metadata_id, metadata, base_color), opacity)
                            for metadata_id in metadata_ids]
+        if str(border.get("mode") or "categorical").lower() == "continuous":
+            edge_colors = self._continuous_point_colors(border, metadata_ids, metadata, edge_colors, opacity)
         return self._apply_filtered_opacity(state, metadata_ids, metadata, edge_colors), width
 
     def _point_colors_from_state(
@@ -1290,45 +1293,24 @@ class FigureMatplotlibRenderer:
         column = str(point_colors.get("column") or "").strip()
         if not column:
             return fallback_colors
-        if isinstance(metadata, CompactMetadata):
-            def number(value):
-                try:
-                    result = float(value)
-                    return result if math.isfinite(result) else np.nan
-                except (TypeError, ValueError):
-                    return np.nan
-            values = metadata.map_values(column, metadata_ids, number)
-            valid = np.isfinite(values)
-            if not valid.any():
-                return fallback_colors
-            minimum, maximum = np.min(values[valid]), np.max(values[valid])
-            ratio = (values[valid] - minimum) / max(maximum - minimum, 1e-9)
-            start = np.asarray(to_rgba(str(point_colors.get('gradient_start') or '#3b82f6'), opacity))
-            end = np.asarray(to_rgba(str(point_colors.get('gradient_end') or '#ef4444'), opacity))
-            colors = np.asarray(fallback_colors).copy()
-            colors[valid] = start + ratio[:, None] * (end - start)
-            return colors
-        values: list[float | None] = []
-        for metadata_id in metadata_ids:
+        def number(value):
             try:
-                value = float(metadata.get(metadata_id, {}).get(column, ""))
-            except (TypeError, ValueError):
-                value = None
-            values.append(value if value is not None and math.isfinite(value) else None)
-        finite_values = [value for value in values if value is not None]
-        if not finite_values:
+                return float(value)
+            except (ValueError, TypeError):
+                return np.nan
+
+        if isinstance(metadata, CompactMetadata):
+            values = metadata.map_values(column, metadata_ids, number)
+        else:
+            values = np.asarray([number(metadata.get(item, {}).get(column)) for item in metadata_ids])
+        rgb = map_gradient(values, point_colors)
+        if rgb is None:
             return fallback_colors
-        minimum, maximum = min(finite_values), max(finite_values)
-        span = max(maximum - minimum, 1e-9)
-        start = to_rgba(str(point_colors.get("gradient_start") or "#3b82f6"), opacity)
-        end = to_rgba(str(point_colors.get("gradient_end") or "#ef4444"), opacity)
-        colors = list(fallback_colors)
-        for index, value in enumerate(values):
-            if value is None:
-                continue
-            ratio = (value - minimum) / span
-            colors[index] = tuple(start[channel] + (ratio * (end[channel] - start[channel])) for channel in range(4))
-        return colors
+        colors = np.asarray(fallback_colors).copy()
+        valid = np.isfinite(values)
+        colors[valid, :3] = rgb[valid]
+        colors[valid, 3] = opacity
+        return colors if isinstance(metadata, CompactMetadata) else [tuple(row) for row in colors]
 
     def _point_markers_from_state(
         self,

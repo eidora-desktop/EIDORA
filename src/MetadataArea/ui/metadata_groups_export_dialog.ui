@@ -2,325 +2,81 @@
 <ui version="4.0">
  <class>dialog_metadata_groups_export</class>
  <widget class="QDialog" name="dialog_metadata_groups_export">
-  <property name="windowModality">
-   <enum>Qt::WindowModality::ApplicationModal</enum>
-  </property>
-  <property name="geometry">
-   <rect>
-    <x>0</x>
-    <y>0</y>
-    <width>712</width>
-    <height>384</height>
-   </rect>
-  </property>
-  <property name="minimumSize">
-   <size>
-    <width>0</width>
-    <height>0</height>
-   </size>
-  </property>
-  <property name="windowTitle">
-   <string>Export Groups</string>
-  </property>
   <property name="surfaceRole" stdset="0">
    <string>panel</string>
   </property>
-  <layout class="QVBoxLayout" name="layout_metadata_groups_export">
+  <property name="sizeGripEnabled">
+   <bool>true</bool>
+  </property>
+  <layout class="QVBoxLayout" name="layout_metadata_groups_export" stretch="1,1,0,0">
+   <property name="leftMargin">
+    <number>12</number>
+   </property>
+   <property name="topMargin">
+    <number>12</number>
+   </property>
+   <property name="rightMargin">
+    <number>12</number>
+   </property>
+   <property name="bottomMargin">
+    <number>12</number>
+   </property>
+   <property name="spacing">
+    <number>6</number>
+   </property>
    <item>
-    <widget class="QSplitter" name="splitter_export_groups">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="orientation">
-      <enum>Qt::Orientation::Horizontal</enum>
-     </property>
-     <widget class="QWidget" name="panel_export_group_selection" native="true">
-      <property name="minimumSize">
-       <size>
-        <width>240</width>
-        <height>0</height>
-       </size>
+    <widget class="QWidget" name="panel_export_top">
+     <layout class="QHBoxLayout" name="layout_export_top" stretch="1,1">
+      <property name="leftMargin">
+       <number>0</number>
       </property>
-      <layout class="QVBoxLayout" name="layout_export_group_selection">
-       <property name="leftMargin">
-        <number>0</number>
-       </property>
-       <property name="topMargin">
-        <number>0</number>
-       </property>
-       <property name="rightMargin">
-        <number>6</number>
-       </property>
-       <property name="bottomMargin">
-        <number>0</number>
-       </property>
-       <item>
-        <widget class="QLabel" name="label_export_groups_title">
-         <property name="text">
-          <string>Groups to export</string>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <property name="spacing">
+       <number>6</number>
+      </property>
+      <item>
+       <widget class="QWidget" name="panel_export_group_selection">
+        <layout class="QVBoxLayout" name="layout_export_group_selection" stretch="1">
+         <property name="leftMargin">
+          <number>0</number>
          </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QTreeWidget" name="tree_export_groups">
-         <property name="alternatingRowColors">
-          <bool>true</bool>
+         <property name="topMargin">
+          <number>0</number>
          </property>
-         <column>
-          <property name="text">
-           <string>Group</string>
-          </property>
-         </column>
-         <column>
-          <property name="text">
-           <string>Items</string>
-          </property>
-         </column>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLabel" name="label_export_group_selection_count">
-         <property name="text">
-          <string>0 of 0 groups selected</string>
+         <property name="rightMargin">
+          <number>0</number>
          </property>
-        </widget>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="layout_export_group_selection_actions">
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <property name="spacing">
+          <number>6</number>
+         </property>
          <item>
-          <widget class="QPushButton" name="button_select_all_export_groups">
-           <property name="text">
-            <string>Select All</string>
+          <widget class="QTabWidget" name="tabs_export_groups">
+           <property name="documentMode">
+            <bool>true</bool>
            </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QPushButton" name="button_clear_export_groups">
-           <property name="text">
-            <string>Clear Selection</string>
+           <property name="usesScrollButtons">
+            <bool>true</bool>
            </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-      </layout>
-     </widget>
-     <widget class="QWidget" name="group_export_layout" native="true">
-      <layout class="QVBoxLayout" name="layout_export_representation">
-       <property name="spacing">
-        <number>6</number>
-       </property>
-       <property name="leftMargin">
-        <number>0</number>
-       </property>
-       <property name="topMargin">
-        <number>0</number>
-       </property>
-       <property name="rightMargin">
-        <number>0</number>
-       </property>
-       <property name="bottomMargin">
-        <number>0</number>
-       </property>
-       <item>
-        <widget class="QWidget" name="panel_export_structure" native="true">
-         <property name="surfaceRole" stdset="0">
-          <string>panel</string>
-         </property>
-         <layout class="QHBoxLayout" name="layout_export_structure">
-          <property name="spacing">
-           <number>6</number>
-          </property>
-          <property name="leftMargin">
-           <number>0</number>
-          </property>
-          <property name="topMargin">
-           <number>0</number>
-          </property>
-          <property name="rightMargin">
-           <number>0</number>
-          </property>
-          <property name="bottomMargin">
-           <number>0</number>
-          </property>
-          <item>
-           <widget class="QLabel" name="label_export_structure">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>Structure:</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QComboBox" name="combo_export_structure">
-            <property name="toolTip">
-             <string>How group memberships are arranged</string>
-            </property>
-            <item>
-             <property name="text">
-              <string>Table</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>Groups with member IDs</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>IDs with group memberships</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>Separate ID list per group</string>
-             </property>
-            </item>
-           </widget>
-          </item>
-         </layout>
-        </widget>
-       </item>
-       <item>
-        <widget class="QWidget" name="table_options_widget" native="true">
-         <layout class="QVBoxLayout" name="verticalLayout">
-          <property name="spacing">
-           <number>6</number>
-          </property>
-          <property name="leftMargin">
-           <number>0</number>
-          </property>
-          <property name="topMargin">
-           <number>6</number>
-          </property>
-          <property name="rightMargin">
-           <number>0</number>
-          </property>
-          <property name="bottomMargin">
-           <number>6</number>
-          </property>
-          <item>
-           <widget class="QRadioButton" name="radio_export_layout_group_columns">
-            <property name="toolTip">
-             <string>Creates a separate membership column for each selected group.</string>
-            </property>
-            <property name="text">
-             <string>One column per group (true/false)</string>
-            </property>
-            <property name="checked">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QRadioButton" name="radio_export_layout_category_column">
-            <property name="toolTip">
-             <string>Creates one column containing group labels. Overlapping memberships may require a resolution policy.</string>
-            </property>
-            <property name="text">
-             <string>One category column (comma separated groups)</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QRadioButton" name="radio_export_layout_membership_table">
-            <property name="toolTip">
-             <string>Creates one row for every item-to-group membership and preserves all overlaps.</string>
-            </property>
-            <property name="text">
-             <string>One row per membership (repeating IDs)</string>
-            </property>
-            <property name="checked">
-             <bool>false</bool>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </widget>
-       </item>
-       <item>
-        <widget class="QWidget" name="panel_export_category_column" native="true">
-         <property name="visible">
-          <bool>false</bool>
-         </property>
-         <property name="surfaceRole" stdset="0">
-          <string>panel</string>
-         </property>
-         <layout class="QHBoxLayout" name="layout_export_category_column">
-          <property name="leftMargin">
-           <number>24</number>
-          </property>
-          <property name="topMargin">
-           <number>0</number>
-          </property>
-          <property name="rightMargin">
-           <number>0</number>
-          </property>
-          <property name="bottomMargin">
-           <number>0</number>
-          </property>
-          <item>
-           <widget class="QLabel" name="label_export_category_column_name">
-            <property name="text">
-             <string>Column name:</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="edit_export_category_column_name">
-            <property name="text">
-             <string>group</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </widget>
-       </item>
-       <item>
-        <widget class="QWidget" name="panel_export_preview" native="true">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <property name="surfaceRole" stdset="0">
-          <string>panel</string>
-         </property>
-         <layout class="QVBoxLayout" name="layout_export_preview">
-          <property name="spacing">
-           <number>3</number>
-          </property>
-          <property name="leftMargin">
-           <number>0</number>
-          </property>
-          <property name="topMargin">
-           <number>0</number>
-          </property>
-          <property name="rightMargin">
-           <number>0</number>
-          </property>
-          <property name="bottomMargin">
-           <number>0</number>
-          </property>
-          <item>
-           <widget class="QWidget" name="group_export_file_options" native="true">
-            <layout class="QHBoxLayout" name="horizontalLayout">
-             <property name="spacing">
-              <number>12</number>
-             </property>
+           <property name="currentIndex">
+            <number>0</number>
+           </property>
+           <widget class="QWidget" name="page_export_clusters">
+            <attribute name="title">
+             <string>Clusters</string>
+            </attribute>
+            <layout class="QVBoxLayout" name="layout_export_clusters">
              <property name="leftMargin">
-              <number>0</number>
-             </property>
-             <property name="topMargin">
               <number>0</number>
              </property>
              <property name="rightMargin">
@@ -329,218 +85,599 @@
              <property name="bottomMargin">
               <number>0</number>
              </property>
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
              <item>
-              <widget class="QWidget" name="widget" native="true">
-               <layout class="QHBoxLayout" name="horizontalLayout_3">
-                <property name="spacing">
-                 <number>6</number>
+              <widget class="QTreeWidget" name="tree_export_clusters">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="selectionMode">
+                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+               </property>
+               <property name="expandsOnDoubleClick">
+                <bool>false</bool>
+               </property>
+               <column>
+                <property name="text">
+                 <string>Label / Clusters</string>
                 </property>
-                <property name="leftMargin">
-                 <number>0</number>
+               </column>
+               <column>
+                <property name="text">
+                 <string>Items</string>
                 </property>
-                <property name="topMargin">
-                 <number>0</number>
+               </column>
+               <item>
+                <property name="text">
+                 <string>All</string>
                 </property>
-                <property name="rightMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <item>
-                 <widget class="QLabel" name="label_export_identifier_column">
-                  <property name="sizePolicy">
-                   <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
-                    <horstretch>0</horstretch>
-                    <verstretch>0</verstretch>
-                   </sizepolicy>
-                  </property>
-                  <property name="text">
-                   <string>Identifier:</string>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <widget class="QComboBox" name="combo_export_group_identifier">
-                  <item>
-                   <property name="text">
-                    <string>Internal metadata ID</string>
-                   </property>
-                  </item>
-                 </widget>
-                </item>
-               </layout>
-              </widget>
-             </item>
-             <item>
-              <widget class="QWidget" name="new_column_container" native="true">
-               <layout class="QHBoxLayout" name="horizontalLayout_2">
-                <property name="spacing">
-                 <number>6</number>
-                </property>
-                <property name="leftMargin">
-                 <number>0</number>
-                </property>
-                <property name="topMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <item>
-                 <widget class="QLabel" name="label">
-                  <property name="sizePolicy">
-                   <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
-                    <horstretch>0</horstretch>
-                    <verstretch>0</verstretch>
-                   </sizepolicy>
-                  </property>
-                  <property name="text">
-                   <string>column name:</string>
-                  </property>
-                 </widget>
-                </item>
-                <item>
-                 <widget class="QLineEdit" name="line_new_column_name">
-                  <property name="text">
-                   <string>group</string>
-                  </property>
-                 </widget>
-                </item>
-               </layout>
+               </item>
               </widget>
              </item>
             </layout>
            </widget>
-          </item>
+           <widget class="QWidget" name="page_export_manual">
+            <attribute name="title">
+             <string>Manual</string>
+            </attribute>
+            <layout class="QVBoxLayout" name="layout_export_manual">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTreeWidget" name="tree_export_manual">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="selectionMode">
+                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+               </property>
+               <property name="expandsOnDoubleClick">
+                <bool>false</bool>
+               </property>
+               <column>
+                <property name="text">
+                 <string>Projection / Groups</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>Items</string>
+                </property>
+               </column>
+               <item>
+                <property name="text">
+                 <string>All</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+           <widget class="QWidget" name="page_export_neighbors">
+            <attribute name="title">
+             <string>Nearest Neighbors</string>
+            </attribute>
+            <layout class="QVBoxLayout" name="layout_export_neighbors">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTreeWidget" name="tree_export_neighbors">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="selectionMode">
+                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+               </property>
+               <property name="expandsOnDoubleClick">
+                <bool>false</bool>
+               </property>
+               <property name="rootIsDecorated">
+                <bool>false</bool>
+               </property>
+               <property name="itemsExpandable">
+                <bool>false</bool>
+               </property>
+               <column>
+                <property name="text">
+                 <string>Label</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>Items</string>
+                </property>
+               </column>
+               <item>
+                <property name="text">
+                 <string>All</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+           <widget class="QWidget" name="page_export_other">
+            <attribute name="title">
+             <string>Other Groups</string>
+            </attribute>
+            <layout class="QVBoxLayout" name="layout_export_other">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <property name="topMargin">
+              <number>4</number>
+             </property>
+             <item>
+              <widget class="QTreeWidget" name="tree_export_other">
+               <property name="alternatingRowColors">
+                <bool>true</bool>
+               </property>
+               <property name="selectionMode">
+                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+               </property>
+               <property name="expandsOnDoubleClick">
+                <bool>false</bool>
+               </property>
+               <column>
+                <property name="text">
+                 <string>Label / Groups</string>
+                </property>
+               </column>
+               <column>
+                <property name="text">
+                 <string>Items</string>
+                </property>
+               </column>
+               <item>
+                <property name="text">
+                 <string>All</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </widget>
+         </item>
+        </layout>
+        <property name="minimumSize">
+         <size>
+          <width>380</width>
+          <height>0</height>
+         </size>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QWidget" name="panel_export_options">
+        <layout class="QVBoxLayout" name="layout_export_options" stretch="0,1">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <property name="spacing">
+          <number>6</number>
+         </property>
+         <item>
+          <widget class="QWidget" name="panel_export_settings">
+           <layout class="QGridLayout" name="layout_export_settings" columnstretch="0,1">
+            <property name="leftMargin">
+             <number>0</number>
+            </property>
+            <property name="topMargin">
+             <number>0</number>
+            </property>
+            <property name="rightMargin">
+             <number>0</number>
+            </property>
+            <property name="bottomMargin">
+             <number>0</number>
+            </property>
+            <property name="spacing">
+             <number>6</number>
+            </property>
+            <item row="1" column="0">
+             <widget class="QLabel" name="label_export_memberships">
+              <property name="text">
+               <string>Memberships:</string>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="1">
+             <widget class="QComboBox" name="combo_export_memberships">
+              <property name="sizeAdjustPolicy">
+               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+              </property>
+              <property name="minimumContentsLength">
+               <number>12</number>
+              </property>
+              <item>
+               <property name="text">
+                <string>Lists</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>True/false columns</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>Cluster numbers</string>
+               </property>
+              </item>
+             </widget>
+            </item>
+            <item row="2" column="0">
+             <widget class="QLabel" name="label_export_format">
+              <property name="text">
+               <string>Format:</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="1">
+             <widget class="QComboBox" name="combo_export_format">
+              <property name="sizeAdjustPolicy">
+               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+              </property>
+              <property name="minimumContentsLength">
+               <number>12</number>
+              </property>
+              <item>
+               <property name="text">
+                <string>CSV</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>TSV</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>JSON</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>XML</string>
+               </property>
+              </item>
+             </widget>
+            </item>
+            <item row="3" column="0">
+             <widget class="QLabel" name="label_export_identifier_column">
+              <property name="text">
+               <string>Identifier:</string>
+              </property>
+             </widget>
+            </item>
+            <item row="3" column="1">
+             <widget class="QComboBox" name="combo_export_group_identifier">
+              <item>
+               <property name="text">
+                <string>Internal metadata ID</string>
+               </property>
+              </item>
+              <property name="sizeAdjustPolicy">
+               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+              </property>
+              <property name="minimumContentsLength">
+               <number>12</number>
+              </property>
+             </widget>
+            </item>
+            <item row="4" column="0" colspan="2">
+             <widget class="QLabel" name="label_export_layout_help">
+              <property name="text">
+               <string>Each group becomes a true/false column.</string>
+              </property>
+              <property name="wordWrap">
+               <bool>true</bool>
+              </property>
+              <property name="minimumSize">
+               <size>
+                <width>0</width>
+                <height>60</height>
+               </size>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>16777215</width>
+                <height>60</height>
+               </size>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="0">
+             <widget class="QLabel" name="label_export_organize">
+              <property name="text">
+               <string>Organize by:</string>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="1">
+             <widget class="QComboBox" name="combo_export_organize">
+              <property name="sizeAdjustPolicy">
+               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+              </property>
+              <item>
+               <property name="text">
+                <string>Items</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>Groups</string>
+               </property>
+              </item>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <spacer name="spacer_export_options_bottom">
+           <property name="orientation">
+            <enum>Qt::Orientation::Vertical</enum>
+           </property>
+           <property name="sizeHint">
+            <size>
+             <width>20</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="panel_export_preview">
+     <layout class="QVBoxLayout" name="layout_export_preview" stretch="0,1">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <property name="spacing">
+       <number>6</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="label_export_preview_title">
+        <property name="text">
+         <string>Preview</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QStackedWidget" name="stack_export_preview">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>130</height>
+         </size>
+        </property>
+        <widget class="QWidget" name="page_export_table">
+         <layout class="QVBoxLayout" name="layout_export_table">
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+          <property name="spacing">
+           <number>6</number>
+          </property>
           <item>
            <widget class="QTableView" name="table_export_group_preview">
-            <property name="minimumSize">
-             <size>
-              <width>0</width>
-              <height>0</height>
-             </size>
-            </property>
             <property name="editTriggers">
              <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
             </property>
             <property name="alternatingRowColors">
              <bool>true</bool>
             </property>
-            <property name="selectionBehavior">
-             <enum>QAbstractItemView::SelectionBehavior::SelectRows</enum>
+            <property name="selectionMode">
+             <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
             </property>
             <property name="gridRole" stdset="0">
              <string>subtle</string>
             </property>
            </widget>
           </item>
+         </layout>
+        </widget>
+        <widget class="QWidget" name="page_export_nested">
+         <layout class="QVBoxLayout" name="layout_export_nested">
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
           <item>
-           <widget class="QPlainTextEdit" name="text_export_group_json_preview">
-            <property name="visible">
-             <bool>false</bool>
-            </property>
-            <property name="lineWrapMode">
-             <enum>QPlainTextEdit::LineWrapMode::NoWrap</enum>
-            </property>
+           <widget class="QPlainTextEdit" name="text_export_nested_preview">
             <property name="readOnly">
              <bool>true</bool>
             </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLabel" name="label_export_group_preview_status">
-            <property name="text">
-             <string>Showing 0 of 0 rows</string>
-            </property>
-            <property name="wordWrap">
-             <bool>true</bool>
+            <property name="lineWrapMode">
+             <enum>QPlainTextEdit::LineWrapMode::NoWrap</enum>
             </property>
            </widget>
           </item>
          </layout>
         </widget>
-       </item>
-      </layout>
-     </widget>
+       </widget>
+      </item>
+     </layout>
     </widget>
    </item>
    <item>
-    <layout class="QHBoxLayout" name="layout_export_dialog_actions">
+    <widget class="QLabel" name="label_export_preview_count">
+     <property name="minimumSize">
+      <size>
+       <width>0</width>
+       <height>44</height>
+      </size>
+     </property>
+     <property name="maximumSize">
+      <size>
+       <width>16777215</width>
+       <height>44</height>
+      </size>
+     </property>
+     <property name="text">
+      <string>Preview: 0/0 rows</string>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::TextFormat::PlainText</enum>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="layout_export_dialog_actions" stretch="1,0,0">
+     <property name="leftMargin">
+      <number>0</number>
+     </property>
+     <property name="topMargin">
+      <number>0</number>
+     </property>
+     <property name="rightMargin">
+      <number>0</number>
+     </property>
+     <property name="bottomMargin">
+      <number>0</number>
+     </property>
+     <property name="spacing">
+      <number>6</number>
+     </property>
+     <item>
+      <widget class="QLabel" name="label_export_group_selection_count">
+       <property name="text">
+        <string>0 groups selected</string>
+       </property>
+      </widget>
+     </item>
      <item>
       <widget class="QPushButton" name="button_cancel_group_export">
-       <property name="sizePolicy">
-        <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-         <horstretch>0</horstretch>
-         <verstretch>0</verstretch>
-        </sizepolicy>
-       </property>
        <property name="text">
         <string>Cancel</string>
        </property>
-      </widget>
-     </item>
-     <item>
-      <spacer name="spacer_export_dialog_actions">
-       <property name="orientation">
-        <enum>Qt::Orientation::Horizontal</enum>
-       </property>
-       <property name="sizeHint" stdset="0">
-        <size>
-         <width>40</width>
-         <height>20</height>
-        </size>
-       </property>
-      </spacer>
-     </item>
-     <item>
-      <widget class="QPushButton" name="button_write_metadata">
-       <property name="enabled">
+       <property name="autoDefault">
         <bool>false</bool>
-       </property>
-       <property name="sizePolicy">
-        <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-         <horstretch>0</horstretch>
-         <verstretch>0</verstretch>
-        </sizepolicy>
-       </property>
-       <property name="text">
-        <string>Write to Metadata</string>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QPushButton" name="button_export_file">
-       <property name="enabled">
+      <widget class="QPushButton" name="button_export_groups">
+       <property name="autoDefault">
         <bool>false</bool>
-       </property>
-       <property name="sizePolicy">
-        <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-         <horstretch>0</horstretch>
-         <verstretch>0</verstretch>
-        </sizepolicy>
-       </property>
-       <property name="text">
-        <string>Export File</string>
        </property>
        <property name="default">
         <bool>true</bool>
+       </property>
+       <property name="text">
+        <string>Export…</string>
        </property>
       </widget>
      </item>
     </layout>
    </item>
   </layout>
+  <property name="windowTitle">
+   <string>Export Groups</string>
+  </property>
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>900</width>
+    <height>660</height>
+   </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>800</width>
+    <height>560</height>
+   </size>
+  </property>
  </widget>
- <tabstops>
-  <tabstop>tree_export_groups</tabstop>
-  <tabstop>button_select_all_export_groups</tabstop>
-  <tabstop>button_clear_export_groups</tabstop>
-  <tabstop>combo_export_structure</tabstop>
-  <tabstop>button_cancel_group_export</tabstop>
-  <tabstop>button_write_metadata</tabstop>
-  <tabstop>button_export_file</tabstop>
- </tabstops>
- <resources/>
- <connections/>
+ <resources />
+ <connections />
 </ui>

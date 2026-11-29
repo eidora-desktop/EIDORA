@@ -10,7 +10,7 @@ from EmbeddingsArea.session import EmbeddingsAreaSession
 from MediaArea.controllers.media_sources_panel_controller import MediaSourcesPanelController
 from MediaArea.controllers.thumbnails_panel_controller import ThumbnailsPanelController
 from shared.qt.ui_loader import load_ui
-from shared.qt.widgets import add_widget_to_container, require_child
+from shared.qt.widgets import add_widget_to_container, initialize_equal_splitter, require_child
 
 if TYPE_CHECKING:
     from project.domain import Project
@@ -75,11 +75,9 @@ class MediaAreaController:
             QtWidgets.QSplitter,
             "splitter_hz",
         )
-        horizontal_splitter.setStretchFactor(0, 1)
-        horizontal_splitter.setStretchFactor(1, 1)
         horizontal_splitter.setCollapsible(0, False)
         horizontal_splitter.setCollapsible(1, False)
-        horizontal_splitter.setSizes([500, 500])
+        initialize_equal_splitter(horizontal_splitter)
 
     @property
     def widget(self) -> QtWidgets.QWidget:

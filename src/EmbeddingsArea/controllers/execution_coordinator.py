@@ -73,11 +73,7 @@ class _ClusteringThread(QtCore.QThread):
 
     @staticmethod
     def _stage_progress(message: str) -> int:
-        if message == "Loading embeddings":
-            return 10
-        if message == "Preparing embeddings":
-            return 25
-        if message.startswith("Fitting"):
+        if message in {"Loading embeddings", "Preparing embeddings", "Reducing dimensions with PCA"} or message.startswith("Fitting"):
             return -1
         if message == "Finalizing results":
             return 88
@@ -114,6 +110,7 @@ class ExecutionCoordinator(QtCore.QObject):
     progress = QtCore.Signal(str, str, int, str)
     output_ready = QtCore.Signal(str, str)
     reduction_started = QtCore.Signal(str)
+    reduction_memory_warning = QtCore.Signal(str)
     groups_changed = QtCore.Signal()
     thumbnails_requested = QtCore.Signal(str)
 
@@ -258,21 +255,26 @@ class ExecutionCoordinator(QtCore.QObject):
         run = self._session.runs.require_run(run_id)
         if not run.artifact_path:
             raise ValueError("Select published vector data to reduce.")
-        self._session.run_repository.validate_run_label(
-            request.label, exclude_run_id=run_id if request.replace_original else "",
-        )
+        from shared.naming import available_name
+        names = [saved.label for saved in self._session.runs.list_runs()]
+        names.extend(pending.label for pending in self.reduction_card_runs())
+        request = replace(request, label=available_name(request.label.strip() or "Reduced embeddings", names))
         from EmbeddingsArea.runtime.readers import load_embedding_summary
         summary = load_embedding_summary(Path(run.artifact_path))
-        destination_id = run_id if request.replace_original else f"run_{uuid4().hex}"
+        from EmbeddingsArea.reduction.parameters import check_mds_memory, method_settings, validate_request
+        validate_request(request, summary["item_count"], summary["dimensions"])
+        if request.method == "mds":
+            check_mds_memory(summary["item_count"])
+        destination_id = f"run_{uuid4().hex}"
         now = datetime.now(timezone.utc).isoformat()
-        display_run = None if request.replace_original else EmbeddingRun(
+        display_run = EmbeddingRun(
             destination_id, request.label, EmbeddingRunState.QUEUED,
             selected_model_id=run.selected_model_id, created_at=now, updated_at=now)
         state = ExecutionState("reduction", destination_id, request.label, generation=self._generation,
             source_run_id=run_id, display_run=display_run,
-            operation=dict(method=request.method, source_label=run.label, source_dimensions=summary.get("dimensions"),
+            operation=dict(method=request.method, parameters=method_settings(request), source_label=run.label, source_dimensions=summary.get("dimensions"),
                            item_count=summary.get("item_count"), dimensions=request.dimensions,
-                           output_label=request.label, output_mode="replace" if request.replace_original else "copy"))
+                           output_label=request.label, output_mode="copy"))
         self._append_report(state, "Queued")
         self._jobs[("reduction", destination_id)] = state
         project = self._project
@@ -326,9 +328,13 @@ class ExecutionCoordinator(QtCore.QObject):
             self._finish("reduction", identity, "cancelled", None)
         elif isinstance(result, Exception):
             self._finish("reduction", identity, "failed", str(result))
+            if (isinstance(result, MemoryError) and state.operation.get("method") == "mds"
+                    and state.generation == self._generation and not self._shutting_down):
+                self.reduction_memory_warning.emit(str(result))
         else:
             state.output_id = result.run_id
             state.operation.update(result.recipe)
+            state.title = result.recipe.get("output_label", state.title)
             state.operation.update(dimensions=result.dimensions, variance_retained=result.variance_retained)
             state.result_detail = "Completed"
             if result.warning:
@@ -498,6 +504,7 @@ class ExecutionCoordinator(QtCore.QObject):
         state.thread = state.worker = thread
         self._thread_keys[thread] = ("clustering", state.id)
         state.state, state.detail = "running", "Preparing clustering…"
+        state.progress = -1
         self.active_id = state.id
         thread.progress.connect(self._clustering_progress)
         thread.result_ready.connect(self._finish_clustering)

@@ -27,6 +27,22 @@ OPTIONS = {
     "start_seconds": dict(modalities=["audio", "video"], kind="number", minimum=0, maximum=604800, default=0.0, enabled_when={"excerpt": ["custom"]}),
     "duration_seconds": dict(modalities=["video"], kind="number", minimum=0.001, maximum=86400),
 }
+PARAMETER_HELP = {
+    "resize": "Choose how images fit the model input: stretch, crop or pad",
+    "resize_rounding": "Choose how calculated resize dimensions become whole pixels",
+    "interpolation": "Choose how pixel colors are calculated when resizing images",
+    "crop_position": "Choose which part of the image remains after cropping",
+    "short_edge": "Set the shorter image edge in pixels before cropping",
+    "alpha_background": "Choose the RGB background used behind transparent pixels",
+    "truncation_side": "Choose which end of text to remove when it exceeds the model limit",
+    "prefix": "Add this text before each input text",
+    "suffix": "Add this text after each input text",
+    "channels": "Mix audio to mono or select a channel by its index",
+    "excerpt": "Choose where the audio or video excerpt starts",
+    "start_seconds": "Set the custom excerpt start time in seconds",
+    "duration_seconds": "Set the video excerpt duration in seconds",
+}
+
 OPERATIONS = {
     "image": ["first_page", "exif_orientation", "rgb_alpha_composite", "resize_crop_pad", "rescale_normalize", "layout", "batch"],
     "text": ["read_unicode_text", "prefix_suffix", "packaged_tokenizer", "truncate", "fixed_padding", "tensor_binding"],
@@ -156,7 +172,7 @@ def resolve_contract(contract, overrides=None):
         sizes = {"float32": 4, "int32": 4, "int64": 8}
         size = sum(math.prod(t["shape"][1:]) * sizes[t["dtype"]] for t in result["inputs"])
         if size > 256 * 1024**2:
-            raise ValueError("One prepared input exceeds the 256 MiB preparation budget.")
+            raise ValueError(f"One prepared input exceeds the {256 * 1024**2 / 1000**2:.1f} MB preparation budget.")
     result["preparation_version"] = PREPARATION_VERSION
     return result
 
@@ -175,6 +191,6 @@ def model_parameters(contract):
                 kind=option["kind"], default=encode(definition["default"]), visible=True,
                 choices=tuple(encode(x) for x in definition.get("choices", option.get("choices", []))),
                 minimum=definition.get("minimum", option.get("minimum")), maximum=definition.get("maximum", option.get("maximum")),
-                description="Recommended default: " + encode(definition["default"]),
+                description=f"{PARAMETER_HELP[key]}. Recommended default: {encode(definition['default'])}.",
             ))
     return tuple(result)

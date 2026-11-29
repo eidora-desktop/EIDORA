@@ -175,7 +175,7 @@
             <string>Open Project…</string>
            </property>
            <property name="toolTip">
-            <string>Open a project folder in place or extract a project ZIP into your project storage.</string>
+            <string>Open a project folder in place or extract a project ZIP into your project storage</string>
            </property>
            <property name="styleSheet">
             <string notr="true">QPushButton#button_import_project::menu-indicator { width: 12px; height: 8px; subcontrol-position: right center; right: 8px; }</string>
@@ -241,7 +241,7 @@
       <item>
        <widget class="QLabel" name="label_diagnostics_notice">
         <property name="text">
-         <string>A previous session ended unexpectedly or recorded a crash or freeze. Open Diagnostics... to review the report.</string>
+         <string>The previous session ended unexpectedly or recorded a crash or freeze. Open Diagnostics to review the report.</string>
         </property>
         <property name="wordWrap">
          <bool>true</bool>
@@ -268,25 +268,29 @@
        </widget>
       </item>
       <item>
-       <widget class="QLabel" name="label_no_projects">
-        <property name="sizePolicy">
-         <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
-          <horstretch>0</horstretch>
-          <verstretch>1</verstretch>
-         </sizepolicy>
-        </property>
-        <property name="text">
-         <string>No projects found. Create a new project or open an existing one.</string>
-        </property>
-        <property name="alignment">
-         <set>Qt::AlignmentFlag::AlignCenter</set>
-        </property>
-        <property name="wordWrap">
-         <bool>true</bool>
-        </property>
-        <property name="textRole" stdset="0">
-         <string>primary</string>
-        </property>
+       <widget class="QWidget" name="panel_no_projects" native="true">
+        <property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Expanding"><horstretch>0</horstretch><verstretch>1</verstretch></sizepolicy></property>
+        <layout class="QVBoxLayout" name="layout_no_projects">
+         <property name="spacing"><number>10</number></property>
+         <property name="leftMargin"><number>0</number></property>
+         <property name="topMargin"><number>0</number></property>
+         <property name="rightMargin"><number>0</number></property>
+         <property name="bottomMargin"><number>0</number></property>
+         <item><spacer name="spacer_example_top"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer></item>
+         <item><widget class="QLabel" name="label_no_projects">
+          <property name="text"><string>No projects yet.
+
+Try the Metropolitan Museum example (~215 MB)</string></property>
+          <property name="wordWrap"><bool>true</bool></property>
+          <property name="alignment"><set>Qt::AlignmentFlag::AlignCenter</set></property>
+          <property name="textRole" stdset="0"><string>primary</string></property>
+         </widget></item>
+         <item alignment="Qt::AlignmentFlag::AlignHCenter"><widget class="QPushButton" name="button_download_example">
+          <property name="text"><string>Download MET Example</string></property>
+          <property name="autoDefault"><bool>false</bool></property>
+         </widget></item>
+         <item><spacer name="spacer_example_bottom"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>10</height></size></property></spacer></item>
+        </layout>
        </widget>
       </item>
       <item>

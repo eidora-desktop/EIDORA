@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from shared.qt.message_dialogs import show_error
 from collections.abc import Callable
 from pathlib import Path
 import re
@@ -493,7 +494,7 @@ class AnimationExportDialogController(QtCore.QObject):
         return cast(AnimationExportQuality, value)
 
     def _show_configuration_error(self, message: str) -> None:
-        QtWidgets.QMessageBox.warning(
+        show_error(
             self._required_dialog(), "Export failed", str(message)
         )
 

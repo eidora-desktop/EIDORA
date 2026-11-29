@@ -122,15 +122,8 @@ def inventory(root: Path) -> dict[str, object]:
         for path in sorted(resources)
     ]
     starter_manifest = json.loads((root / "src/project/resources/starter-collection.json").read_text())
-    archive = root / "build/starter" / starter_manifest["archive"]
-    if archive.exists():
-        import hashlib
-        with archive.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if digest != starter_manifest["sha256"] or archive.stat().st_size != starter_manifest["archive_bytes"]:
-            raise InventoryFailure("Starter collection checksum mismatch.")
     return {
-        "starter_collection": {**starter_manifest, "archive_available": archive.is_file()},
+        "starter_collection": {**starter_manifest, "bundled": False},
         "schema_version": 1,
         "resource_count": len(entries),
         "total_bytes": sum(entry["bytes"] for entry in entries),

@@ -56,6 +56,12 @@ class DiscoveryOption:
     embeddings_label: str | None = None
     is_random: bool = False
 
+    @property
+    def scope(self) -> str:
+        if self.is_random:
+            return "random"
+        return str(self.discovery_file.resolve()) if self.discovery_file is not None else self.key
+
 
 @dataclass(frozen=True)
 class DiscoveryDataset:
@@ -104,22 +110,6 @@ class PolygonArea:
     metadata_ids: tuple[int, ...]
     discovery_scope: str
     arrangement_ref: str = "original"
-
-
-@dataclass(frozen=True)
-class PolygonAreaMetadataWriteResult:
-    affected_row_count: int
-    unmatched_row_count: int
-    overlap_count: int
-    column_names: tuple[str, ...]
-    mode: str
-
-
-@dataclass(frozen=True)
-class PolygonAreaMetadataWritePreview:
-    overlap_count: int
-    binary_columns: tuple[tuple[str, str], ...]
-    overwrite_columns: tuple[str, ...]
 
 
 @dataclass

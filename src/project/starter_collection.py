@@ -1,5 +1,5 @@
-"""Install the bundled starter once per workspace, independently of app upgrades."""
-from contextlib import contextmanager
+"""Install the pinned MET example on request, independently of app upgrades."""
+from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path, PurePosixPath
 import shutil
@@ -9,6 +9,7 @@ import zipfile
 
 from project.service import ProjectService
 from project.starter_validation import sha256
+from project.starter_download import downloaded_archive
 from shared.persistence.json_store import write_json
 
 
@@ -74,7 +75,7 @@ def install_starter(service: ProjectService, manifest_path: Path, *, progress=la
     def check():
         if cancelled():
             raise InterruptedError('Starter installation cancelled.')
-    with workspace_lock(workspace):
+    with workspace_lock(workspace), ExitStack() as downloads:
         if receipt.exists() and not recreate:
             return None
         manifest = read_manifest(manifest_path)
@@ -97,13 +98,20 @@ def install_starter(service: ProjectService, manifest_path: Path, *, progress=la
             if stage.is_symlink():
                 raise ValueError('Unsafe starter staging directory.')
             shutil.rmtree(stage)
+        # A local archive beside the manifest is an external audit input.
         archive_path = Path(manifest_path).parent / manifest['archive']
-        progress(0, 'Checking starter collection…')
+        progress(0, 'Checking MET Example…')
         check()
+        needs_download = not archive_path.is_file()
+        required = manifest['extracted_bytes'] + (manifest['archive_bytes'] if needs_download else 0)
+        if shutil.disk_usage(workspace).free < required + 8 * 1024**2:
+            raise OSError('Not enough space for MET Example.')
+        if needs_download:
+            archive_path = downloads.enter_context(downloaded_archive(
+                workspace, manifest, progress=progress, cancelled=cancelled))
         if archive_path.stat().st_size != manifest['archive_bytes'] or sha256(archive_path) != manifest['sha256']:
-            raise ValueError('The bundled starter collection is damaged.')
-        if shutil.disk_usage(workspace).free < manifest['extracted_bytes'] + 8 * 1024**2:
-            raise OSError('Not enough free disk space for the starter collection.')
+            raise ValueError('The download is damaged. Please try again.')
+        check()
         destination = service._next_available_project_path('MET_Example')
         published = False
         try:
@@ -139,7 +147,8 @@ def install_starter(service: ProjectService, manifest_path: Path, *, progress=la
                             check()
                             writer.write(chunk)
                             completed += len(chunk)
-                    progress(min(90, int(90 * completed / max(1,total))), 'Preparing MET_Example…')
+                    progress(45 + min(45, int(45 * completed / max(1,total))), 'Creating MET Example…')
+            downloads.close()
             # The pinned archive was deeply audited during release preparation.
             # Its verified SHA-256 and ZIP CRC checks cover the extracted bytes;
             # repeating the content audit here makes first launch unnecessarily slow.
@@ -147,7 +156,7 @@ def install_starter(service: ProjectService, manifest_path: Path, *, progress=la
             write_json(stage / '.starter-origin.json', origin)
             pending = {'destination': destination.name, 'origin': origin}
             write_json(journal, pending)
-            progress(99, 'Adding MET_Example to your projects…')
+            progress(99, 'Saving MET Example…')
             # Do not accept cancellation after publication begins.
             if destination.exists():
                 raise FileExistsError(destination)
@@ -156,7 +165,7 @@ def install_starter(service: ProjectService, manifest_path: Path, *, progress=la
             project = service.open_project(destination)
             write_json(receipt, pending)
             journal.unlink()
-            progress(100, 'MET_Example is ready')
+            progress(100, 'MET Example is ready')
             return project
         finally:
             if stage.exists():

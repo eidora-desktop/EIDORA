@@ -55,15 +55,6 @@ for source in sorted(release_resource_paths):
     relative = source.relative_to(SRC)
     datas.append((str(source), relative.parent.as_posix()))
 
-from project.starter_collection import read_manifest
-from project.starter_validation import sha256
-
-starter = read_manifest(SRC / "project/resources/starter-collection.json")
-starter_archive = Path(os.environ.get("EIDORA_STARTER_ARCHIVE", str(ROOT / "build/starter" / starter["archive"])))
-if not starter_archive.is_file() or starter_archive.stat().st_size != starter["archive_bytes"] or sha256(starter_archive) != starter["sha256"]:
-    raise SystemExit("Missing or invalid starter archive. Run automation/fetch_starter_collection.py first.")
-datas.append((str(starter_archive), "project/resources"))
-
 native_config = manifest["native_renderer"]
 native_module = NATIVE_STAGE / native_config["stage_subdirectory"]
 for required in native_config["required_files"]:

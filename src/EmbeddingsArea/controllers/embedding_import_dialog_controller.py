@@ -387,7 +387,7 @@ class EmbeddingImportDialogController(QtCore.QObject):
                 self.dialog.accept()
                 return
         except EmbeddingImportCancelled:
-            self.preview_status.setText("Embedding import was aborted; staged files were removed.")
+            self.preview_status.setText('Import cancelled. Temporary import files were removed.')
             self.progress.setValue(0)
             if kind == "prepare":
                 self.inspection = None
@@ -638,8 +638,8 @@ class EmbeddingImportDialogController(QtCore.QObject):
     @staticmethod
     def _format_bytes(value: int) -> str:
         size = float(value)
-        for unit in ("B", "KiB", "MiB", "GiB"):
-            if size < 1024 or unit == "GiB":
+        for unit in ("B", "KB", "MB", "GB"):
+            if size < 1000 or unit == "GB":
                 return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
-            size /= 1024
+            size /= 1000
         return f"{value:,} B"

@@ -13,7 +13,7 @@ from DiscoveryArea.controllers.projection_parameter_editor import parameter_sign
 
 
 class ProjectionAssessmentController(QtCore.QObject):
-    def __init__(self, dialog, read_parameters):
+    def __init__(self, dialog, read_parameters, name_error=lambda: ""):
         super().__init__(dialog)
         self._dialog = dialog
         self._read_parameters = read_parameters
@@ -32,6 +32,7 @@ class ProjectionAssessmentController(QtCore.QObject):
         self._details.setFont(body_font)
         self._details.document().setDefaultFont(body_font)
         self._details.document().setDocumentMargin(0)
+        self._details.document().documentLayout().documentSizeChanged.connect(self._fit_details_height)
         self._run = require_child(dialog, QtWidgets.QPushButton, "button_run")
         self._source = require_child(dialog, QtWidgets.QComboBox, "combo_embeddings_source")
         self._filter = require_child(dialog, QtWidgets.QComboBox, "combo_filter_preset")
@@ -61,6 +62,17 @@ class ProjectionAssessmentController(QtCore.QObject):
         self._allowed = True
         self._settings_invalid = False
         self._editor_signals = []
+        self._name_error = name_error
+        self._name_warning = require_child(dialog, QtWidgets.QLabel, "label_name_error")
+        require_child(dialog, QtWidgets.QLineEdit, "edit_run_name").textChanged.connect(self.refresh_name)
+        self.refresh_name()
+
+    def refresh_name(self, *_):
+        error = self._name_error()
+        self._name_warning.setText(error)
+        self._name_warning.setVisible(bool(error))
+        self._run.setEnabled(self._allowed and not error)
+        return not error
 
     def activate(self, project):
         self._project = project
@@ -111,7 +123,7 @@ class ProjectionAssessmentController(QtCore.QObject):
         self._inputs = self._pending = None
         if self._project is None:
             self._allowed = True
-            self._run.setEnabled(True)
+            self.refresh_name()
             return
         if not self._source.currentData():
             self._render("Cannot run", "Select completed vector data.", "", False)
@@ -177,7 +189,14 @@ class ProjectionAssessmentController(QtCore.QObject):
     def can_submit(self):
         # Re-evaluate settings and current memory immediately before queuing.
         self.settings_changed()
-        return self._allowed
+        return self.refresh_name() and self._allowed
+
+    def _fit_details_height(self, *_):
+        # Like clustering guidance, short messages take only their text height.
+        # Bound long diagnostics so the parameters remain accessible by scrolling.
+        height = min(112, int(self._details.document().size().height()) + 2 * self._details.frameWidth())
+        if self._details.height() != height:
+            self._details.setFixedHeight(height)
 
     def _render(self, title, summary, details, allowed, *, assessment=None):
         self._allowed = allowed
@@ -193,7 +212,6 @@ class ProjectionAssessmentController(QtCore.QObject):
         self._values["budget"].setText(memory_text(assessment.budget_bytes) if assessment and assessment.budget_bytes else "—")
         details = "\n\n".join(text for text in (summary, details) if text)
         self._details.setPlainText(details)
-        self._details.document().setTextWidth(max(100, self._details.viewport().width()))
-        self._details.setFixedHeight(min(112, int(self._details.document().size().height()) + 4))
+        self._fit_details_height()
         self._details.setVisible(bool(details))
-        self._run.setEnabled(allowed)
+        self.refresh_name()

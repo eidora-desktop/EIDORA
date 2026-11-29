@@ -1,4 +1,5 @@
 """Storage maintenance UI; filesystem work runs outside the GUI thread."""
+from shared.qt import message_dialogs
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from queue import Empty, SimpleQueue
@@ -16,10 +17,10 @@ from shared.qt.ui_loader import load_ui
 
 def format_bytes(value: int) -> str:
     size = float(value)
-    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
-        if size < 1024 or unit == "TiB":
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if size < 1000 or unit == "TB":
             return f"{size:.1f} {unit}"
-        size /= 1024
+        size /= 1000
     return ""
 
 
@@ -125,7 +126,7 @@ class StorageDialogController(QtCore.QObject):
         if get_env(WORKSPACE_ROOT_ENV_VAR).strip():
             self._widget("button_relocate_projects").setEnabled(False)
             self._widget("button_relocate_projects").setToolTip(
-                "The workspace location is controlled by EIDORA_WORKSPACE_ROOT."
+                "The workspace location is controlled by EIDORA_WORKSPACE_ROOT"
             )
         self._widget("button_close").setEnabled(not busy)
         self._widget("button_cancel").setEnabled(busy)
@@ -174,7 +175,7 @@ class StorageDialogController(QtCore.QObject):
             result = future.result()
         except InterruptedError:
             self._widget("label_status").setText(
-                "Cancelled. Original projects are preserved. Resources already removed stay removed."
+                'Cancelled. Original projects are preserved. Resources already removed stay removed.'
             )
         except Exception as exc:
             self._widget("label_status").setText("The operation did not complete.")
@@ -206,7 +207,7 @@ class StorageDialogController(QtCore.QObject):
             if not selected:
                 return
             destination = Path(selected)
-        answer = QtWidgets.QMessageBox.question(
+        answer = message_dialogs.confirm_action(
             self.dialog, "Relocate Storage",
             f"Copy and verify all {'projects in this workspace' if kind == 'workspace' else 'installed models'}"
             f" into:\n{destination}\n\n"
@@ -233,7 +234,7 @@ class StorageDialogController(QtCore.QObject):
         if not models and not cache:
             self._widget("label_status").setText("Select the resources to remove.")
             return
-        answer = QtWidgets.QMessageBox.warning(
+        answer = message_dialogs.confirm_warning(
             self.dialog, "Remove Downloaded Resources",
             "Remove the selected EIDORA-managed resources?\n\n"
             f"Installed model folder: {format_bytes(self._sizes.get('models', 0))}\n"

@@ -5,8 +5,10 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from shared.qt import name_dialog
+
 from DiscoveryArea.canvas.viewport import VIEWPORT_ASPECT_PRESETS, normalize_viewport_aspect_preset
-from DiscoveryArea.presets_repository import PresetEntry
+from DiscoveryArea.presets_repository import PresetEntry, PresetRepository
 from shared.qt.dialog_windows import mark_ephemeral_window
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.ui_loader import load_ui
@@ -83,7 +85,7 @@ class CanvasLayersPanelController(UiPanelController):
         for checkbox in self._checkboxes:
             checkbox.toggled.connect(
                 lambda checked, label=checkbox.text(): self._show_status(
-                    f"{label} layer {'shown' if checked else 'hidden'}."
+                    ''
                 )
             )
         require_child(self._widget, QtWidgets.QCheckBox, "checkbox_show_pins").toggled.connect(
@@ -104,14 +106,12 @@ class CanvasLayersPanelController(UiPanelController):
         self._load_camera_callback: Callable[[Path], bool] | None = None
         self._default_camera_callback: Callable[[], None] | None = None
         self._camera_entries: list[PresetEntry] = []
-        camera_options = require_child(self._widget, QtWidgets.QToolButton, "button_add_camera_preset")
-        camera_options.setToolTip("Camera presets")
-        camera_options.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
+        camera_options = require_child(self._widget, QtWidgets.QPushButton, "button_add_camera_preset")
+        camera_options.setToolTip("Choose or manage camera presets")
         camera_menu = QtWidgets.QMenu(camera_options)
         camera_menu.addAction("Save as Preset…").triggered.connect(self._save_camera_preset)
         camera_options.setMenu(camera_menu)
-        camera_options.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        self._camera_combo.setToolTip("Apply camera preset; settings are copied into the current view.")
+        self._camera_combo.setToolTip("Apply camera preset; settings are copied into the current view")
         self._viewport_aspect_callback: Callable[[str], None] | None = None
         self._active_viewport_aspect_preset = "free"
         self._configure_crop_controls()
@@ -178,12 +178,12 @@ class CanvasLayersPanelController(UiPanelController):
     def _on_crop_combo_activated(self, index: int) -> None:
         self._crop_combo.setCurrentIndex(index)
         key = normalize_viewport_aspect_preset(self._crop_combo.itemData(index))
-        self._show_status(f"Viewport aspect ratio: {self._crop_combo.itemText(index)}")
+        self._show_status('')
         if callable(self._viewport_aspect_callback):
             self._viewport_aspect_callback(key)
 
     def _on_hide_crop_bars_toggled(self, hidden: bool) -> None:
-        self._show_status(f"Crop bars {'hidden' if hidden else 'shown'}.")
+        self._show_status('')
         if callable(self._crop_bars_hidden_callback):
             self._crop_bars_hidden_callback(bool(hidden))
 
@@ -439,7 +439,12 @@ class CanvasLayersPanelController(UiPanelController):
     def _save_camera_preset(self) -> None:
         if self._save_camera_callback is None:
             return
-        name, ok = QtWidgets.QInputDialog.getText(self._widget, "Save Camera Preset", "Preset name:")
+        name, ok = name_dialog.prompt_name(
+            "Save Camera Preset",
+            accept_text='Save',
+            existing_names=lambda: [entry.label for entry in self._camera_entries],
+            normalize=PresetRepository.label_key,
+        )
         if not ok:
             return
         label = str(name).strip()
@@ -450,7 +455,7 @@ class CanvasLayersPanelController(UiPanelController):
 
     def _on_camera_combo_activated(self, index: int) -> None:
         self._camera_combo.setCurrentIndex(index)
-        self._show_status(f"Camera preset: {self._camera_combo.currentText()}")
+        self._show_status('')
         path = self._camera_combo.itemData(index)
         if path == self._NEW_CAMERA_DATA:
             return

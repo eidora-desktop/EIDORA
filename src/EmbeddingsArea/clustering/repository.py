@@ -1,6 +1,7 @@
 """Clustering records share the groups database for atomic publication."""
 from __future__ import annotations
 from contextlib import closing
+from pathlib import Path
 import json
 from project.portable_paths import repository_paths
 from MetadataArea.group_repository import MetadataGroupRepository
@@ -10,6 +11,21 @@ ACTIVE = ("running", "saving")
 _RESULTS = """FROM clustering_runs AS runs
     LEFT JOIN group_sets AS groups
       ON groups.group_set_id = json_extract(runs.payload, '$.group_set_id')"""
+
+
+def published_group_set_ids(database_path: Path) -> set[str]:
+    """Read result ownership without schema writes or a write transaction."""
+    if not database_path.exists():
+        return set()
+    with closing(connect_read_only(database_path)) as connection:
+        if not connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='clustering_runs'"
+        ).fetchone():
+            return set()
+        rows = connection.execute(
+            "SELECT json_extract(payload, '$.group_set_id') FROM clustering_runs WHERE deleted = 0"
+        ).fetchall()
+    return {str(row[0]) for row in rows if row[0]}
 
 
 class ClusteringRepository:

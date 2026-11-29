@@ -6,8 +6,7 @@ execution: subprocess
 supports_transform: false
 output_dimensions:
 - 2
-description: Principal component projection to two dimensions with automatic solver
-  selection.
+description: "Project vectors onto two principal components"
 implementation:
   distribution: scikit-learn
 citations:
@@ -23,13 +22,20 @@ citations:
   pages: 559-572
   doi: 10.1080/14786440109462720
 parameters:
+  incremental:
+    ui: check_box
+    type: bool
+    default: false
+    label: Incremental
+    advanced: false
+    info: "Fit PCA in batches to limit fitting memory use. Results are approximate. Selected vectors are still loaded into memory."
   svd_solver:
     ui: combo_box
     type: str
     default: auto
     label: Solver
     advanced: false
-    info: Let scikit-learn select a solver from the input shape.
+    info: "Auto selects a solver based on the input shape"
     choices:
     - auto
     - full
@@ -42,15 +48,14 @@ parameters:
     default: false
     label: Whiten
     advanced: true
-    info: Scale components to unit variance; this removes their relative variance
-      scales.
+    info: "Scale components to unit variance; this removes their relative variance scales"
   power_iterations:
     ui: number_optional
     type: int
     default: auto
     label: Power iterations
     advanced: true
-    info: Automatic accuracy passes for the randomized solver, or a nonnegative integer.
+    info: "Automatic accuracy passes for the randomized solver, or a nonnegative integer"
     automatic: auto
     min: 0
   n_oversamples:
@@ -59,7 +64,7 @@ parameters:
     default: 10
     label: Oversamples
     advanced: true
-    info: Extra random vectors used by the randomized solver.
+    info: "Extra random vectors used by the randomized solver"
     min: 1
   power_iteration_normalizer:
     ui: combo_box
@@ -67,7 +72,7 @@ parameters:
     default: auto
     label: Power normalizer
     advanced: true
-    info: Numerical normalization for randomized power iterations.
+    info: "Stabilize repeated calculations in randomized PCA; Auto selects the normalization method"
     choices:
     - auto
     - QR
@@ -79,7 +84,7 @@ parameters:
     default: 0.0
     label: Tolerance
     advanced: true
-    info: Singular-value tolerance for the ARPACK solver.
+    info: "Singular-value tolerance for the ARPACK solver"
     min: 0.0
     decimals: 8
   random_state:
@@ -88,7 +93,7 @@ parameters:
     default: null
     label: Random seed
     advanced: true
-    info: None uses unseeded library randomness. Set an integer for repeatable results.
+    info: "Set an integer seed for repeatability in the same environment. None leaves randomness unseeded."
     nullable: true
     min: 0
     max: 2147483647

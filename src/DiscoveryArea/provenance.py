@@ -28,6 +28,8 @@ class ProjectionProvenanceReportService:
         model_version = str(embedding.get("model_version") or "").strip()
         has_embedding = bool(embedding.get("model_name") or embedding.get("model_id") or embedding.get("preprocessing"))
         method_name = str(method.get("name") or method.get("id") or "projection")
+        if method.get("id") == "pca" and parameters.get("incremental"):
+            method_name = "Incremental PCA"
         if has_embedding:
             prose = f"Embeddings for {item_count:,} items were generated using {model_name}"
             if model_version:

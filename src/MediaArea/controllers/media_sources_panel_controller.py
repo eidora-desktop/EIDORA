@@ -1,7 +1,10 @@
 from __future__ import annotations
+from shared.qt import message_dialogs
 
 from pathlib import Path
 from PySide6 import QtCore, QtGui, QtWidgets
+
+from shared.qt import name_dialog
 
 from shared.qt import file_dialogs
 
@@ -183,14 +186,14 @@ class MediaSourcesPanelController(UiPanelController):
     def _preview_creation_state(self, source_id):
         summary = self._summaries.get(source_id)
         if summary is None:
-            return False, "Wait for this media source to finish indexing."
+            return False, "Wait for this source to finish indexing"
         if summary.linked_count == 0:
-            return False, "Link this source to Items before creating previews."
+            return False, "Link this source to Items before creating previews"
         if self._in_use(source_id):
-            return False, "This source is used by a queued or running process."
+            return False, "Wait for queued or running work using this source to finish"
         enabled = bool(self._can_create_thumbnails and self._can_create_thumbnails(source_id))
-        return enabled, ("Create Preview Assets from this source." if enabled
-                         else "No linked image, video, audio, or text sources are available for previews.")
+        return enabled, ("Create Preview Assets from this source" if enabled
+                         else "No supported linked media are available for previews")
 
     def _on_create_previews(self, source_id):
         enabled, tooltip = self._preview_creation_state(source_id)
@@ -332,7 +335,7 @@ class MediaSourcesPanelController(UiPanelController):
             content_type = self._choose_detected_media_type(available_counts)
             if content_type is None:
                 cleanup_media_source_inspection(inspection)
-                self._show_status("Media import cancelled")
+                self._show_status('')
                 return
         try:
             source = self._session.media_library.prepare_source(
@@ -486,7 +489,7 @@ class MediaSourcesPanelController(UiPanelController):
             self._show_status("This media source is used by a queued or running process.")
             return
         source = self._session.media_library.require_source(source_id)
-        decision = QtWidgets.QMessageBox.question(
+        decision = message_dialogs.confirm_action(
             self._widget,
             "Remove Media Source",
             f"Remove '{source.label}' from the media library?\n\n"
@@ -496,7 +499,7 @@ class MediaSourcesPanelController(UiPanelController):
             QtWidgets.QMessageBox.StandardButton.No,
         )
         if decision != QtWidgets.QMessageBox.StandardButton.Yes:
-            self._show_status("Media source removal cancelled")
+            self._show_status('')
             return
         try:
             self._session.service.remove_media_source(source_id)
@@ -514,12 +517,11 @@ class MediaSourcesPanelController(UiPanelController):
             self._show_status("This media source is unavailable for renaming.")
             return
         source = self._session.media_library.require_source(source_id)
-        label, accepted = QtWidgets.QInputDialog.getText(
-            self._widget,
+        label, accepted = name_dialog.prompt_name(
             "Rename Media Source",
-            "Name:",
-            QtWidgets.QLineEdit.EchoMode.Normal,
-            source.label,
+            text=source.label,
+            accept_text='Rename',
+            existing_names=[item.label for item in self._session.media_repository.list_sources() if item.id != source_id],
         )
         if not accepted:
             return
@@ -563,7 +565,7 @@ class MediaSourcesPanelController(UiPanelController):
         action_remove = menu.addAction("Remove…")
         if self._jobs.busy() or self._in_use(source_id):
             action_remove.setEnabled(False)
-            action_remove.setToolTip("This source is used by a queued or running process.")
+            action_remove.setToolTip("Wait for queued or running work using this source to finish")
         selected = self._exec_row_context_menu(menu, global_position)
         if selected == action_link:
             self._on_link_source(source_id)

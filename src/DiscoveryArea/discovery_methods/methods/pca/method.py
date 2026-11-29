@@ -7,6 +7,11 @@ import numpy as np
 from DiscoveryArea.discovery_methods.base import ProgressCallback, DiscoveryMethodBase, ProjectionExecutionResult
 
 
+def incremental_batch_size(dimensions: int) -> int:
+    # Match Vector Data reduction: at most 4096 rows or 32 MiB of float32 input.
+    return max(2, min(4096, (32 * 1024**2) // (dimensions * 4)))
+
+
 class PCADiscoveryMethod(DiscoveryMethodBase):
     method_id = "pca"
     name = "PCA"
@@ -24,7 +29,10 @@ class PCADiscoveryMethod(DiscoveryMethodBase):
         from sklearn.decomposition import PCA
 
         requested = DiscoveryMethodCatalog().normalize_parameters(self.method_id, dict(parameters))
+        if requested["incremental"]:
+            return self._fit_incremental(data, requested, progress_callback)
         kwargs = dict(requested)
+        kwargs.pop("incremental")
         kwargs["iterated_power"] = kwargs.pop("power_iterations")
         if kwargs["svd_solver"] == "arpack" and min(data.shape) <= 2:
             raise ValueError("The ARPACK solver needs more than two items and input dimensions.")
@@ -45,4 +53,39 @@ class PCADiscoveryMethod(DiscoveryMethodBase):
             effective_parameters=effective,
             repeatability=("repeatable_with_recorded_seed" if requested["random_state"] is not None
                            else "solver_dependent_unseeded"),
+        )
+
+    @staticmethod
+    def _fit_incremental(data, requested, progress_callback):
+        from sklearn.decomposition import IncrementalPCA
+
+        rows, dimensions = data.shape
+        batch_size = incremental_batch_size(dimensions)
+        reducer = IncrementalPCA(n_components=2, whiten=requested["whiten"], batch_size=batch_size)
+        if progress_callback is not None:
+            progress_callback(45)
+        start = 0
+        while start < rows:
+            end = min(rows, start + batch_size)
+            # Merge a one-row tail into the last fit batch.
+            if rows - end < 2:
+                end = rows
+            reducer.partial_fit(data[start:end])
+            start = end
+            if progress_callback is not None:
+                progress_callback(45 + int(20 * end / rows))
+        coordinates = np.empty((rows, 2), dtype=np.float32)
+        for start in range(0, rows, batch_size):
+            end = min(rows, start + batch_size)
+            coordinates[start:end] = reducer.transform(data[start:end])
+            if progress_callback is not None:
+                progress_callback(65 + int(10 * end / rows))
+        return ProjectionExecutionResult(
+            coordinates,
+            requested_parameters=requested,
+            effective_parameters={
+                "incremental": True, "whiten": requested["whiten"],
+                "output_dimensions": 2, "svd_solver": "incremental", "batch_size": batch_size,
+            },
+            repeatability="deterministic_for_input_order",
         )

@@ -9,6 +9,7 @@ from EmbeddingsArea.reduction.parameters import ReductionCancelled, validate_req
 from EmbeddingsArea.reduction.repository import fingerprint, inspect_source, publish
 from EmbeddingsArea.reduction.process_runner import run_isolated
 from EmbeddingsArea.repository import EmbeddingRunRepository
+from shared.naming import available_name
 
 
 class ReductionService:
@@ -23,10 +24,11 @@ class ReductionService:
         stamp = fingerprint(source.artifact_path)
         _, shape, _ = inspect_source(source.artifact_path)
         validate_request(request, *shape)
-        label = self.runs.validate_run_label(request.label, exclude_run_id=source.id if request.replace_original else "")
+        label = available_name(request.label.strip() or "Reduced embeddings",
+                               (run.label for run in self.runs.list_runs()))
         request = replace(request, label=label)
-        output_id = source.id if request.replace_original else output_id or f"run_{uuid.uuid4().hex}"
-        if not request.replace_original and self.runs.get_run(output_id) is not None:
+        output_id = output_id or f"run_{uuid.uuid4().hex}"
+        if self.runs.get_run(output_id) is not None:
             raise ValueError("The reduction destination already exists.")
         with tempfile.TemporaryDirectory(prefix=".reduction-", dir=self.project.paths.embeddings) as directory:
             if cancelled():
@@ -34,7 +36,7 @@ class ReductionService:
             recipe = run_isolated(source.artifact_path, directory, request, source.id, cancelled, status, source_label=source.label)
             if cancelled():
                 raise ReductionCancelled("Reduction cancelled; original vectors are unchanged.")
-            status("Publishing reduced vector data…")
-            run, warning = publish(self.project, self.runs, source, output_id, Path(directory) / "result.npz",
-                                   request, stamp)
-        return ReductionResult(run.id, recipe["variance_retained"], request.dimensions, warning, recipe)
+            status('Saving reduced vector data…')
+            run = publish(self.project, self.runs, source, output_id, Path(directory) / "result.npz",
+                          request, stamp)
+        return ReductionResult(run.id, recipe["variance_retained"], request.dimensions, recipe=recipe)

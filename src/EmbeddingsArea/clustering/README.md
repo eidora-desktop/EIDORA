@@ -3,6 +3,21 @@
 `service.py` coordinates runs; `pipeline.py` performs computation; `registry.py`
 registers algorithms. Datasets owns published groups and memberships.
 
+Available methods are K-Means, MiniBatch K-Means, Bisecting K-Means, Spectral
+Clustering, HDBSCAN, Agglomerative, DBSCAN, and Gaussian Mixture. All use the
+existing scikit-learn dependency and import estimators only when fitting.
+Bisecting K-Means defaults to eight clusters, random initialization, one
+initialization per split, and splitting by biggest inertia; splitting the largest
+group is also available. Spectral Clustering defaults to eight clusters, a sparse
+10-neighbor graph, ARPACK, and K-Means label assignment with ten initializations.
+RBF similarity and QR/discretization label assignment are optional. RBF builds a
+dense pairwise matrix; neither method is a streaming algorithm. Spectral cluster
+count must be below the eligible row count, and neighbors must not exceed it.
+Both methods default to L2 normalization and seed 42, with PCA off.
+Both use the captured CPU budget for OpenMP; Spectral also passes the budget to
+neighbor workers. BLAS stays single-threaded to avoid nested numerical pools,
+so the spectral eigensolver does not necessarily use the full CPU budget.
+
 Cluster original embeddings and translate run ordinals to canonical metadata IDs.
 Keep IDs and labels aligned; only `-1` denotes noise, which is excluded from the
 cluster count. Publish results and exclusive group memberships in one database
@@ -16,6 +31,13 @@ keep group IDs and memberships unchanged, and notify group-dependent panels.
 Long-running computation uses a child process. Abort the process, never a Qt
 thread. Deleting result history must preserve groups unless their removal is
 explicitly requested.
+
+Active clustering rows keep their current stage in the progress tooltip. Loading,
+preparation, optional PCA, and estimator fitting use a busy indicator because
+they do not provide measurable completion percentages. Stage messages are sent
+only at transitions, including PCA for both dense and streamed input. Finalizing,
+validation, and saving retain their existing milestones; completion is reported
+only after the groups transaction commits.
 
 The Advanced settings offer global CPU usage presets: Low (25%), Middle (50%),
 High (75%, the default), and Maximum (100%). The selected percentage of available
@@ -43,7 +65,7 @@ existing algorithm and may allocate a full working matrix. It is not incremental
 
 The clustering dialog reuses the Vector Data card's source count and dimensions;
 guidance never loads vectors or probes available RAM. One non-blocking note is
-selected in priority order: agglomerative at 10,000 vectors, PCA at 100,000 vectors
+selected in priority order: spectral or agglomerative at 10,000 vectors, PCA at 100,000 vectors
 or a 512 MiB float32 matrix, other full-matrix methods at 512 MiB, K-Means at
 100,000 vectors, then density methods at 10,000 vectors and over 100 dimensions
 (after selected PCA). These are advisory thresholds, not resource estimates or

@@ -1,0 +1,131 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<ui version="4.0">
+ <class>DeletePresetsDialog</class>
+ <widget class="QDialog" name="DeletePresetsDialog">
+  <property name="surfaceRole" stdset="0">
+   <string>panel</string>
+  </property>
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>480</width>
+    <height>410</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Delete Presets</string>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>420</width>
+    <height>340</height>
+   </size>
+  </property>
+  <layout class="QVBoxLayout" name="layout_delete_presets">
+   <property name="leftMargin">
+    <number>24</number>
+   </property>
+   <property name="topMargin">
+    <number>24</number>
+   </property>
+   <property name="rightMargin">
+    <number>24</number>
+   </property>
+   <property name="bottomMargin">
+    <number>24</number>
+   </property>
+   <property name="spacing">
+    <number>16</number>
+   </property>
+   <item>
+    <widget class="QLabel" name="label_delete_presets_title">
+     <property name="text">
+      <string>Delete selected presets?</string>
+     </property>
+     <property name="font">
+      <font>
+       <pointsize>15</pointsize>
+       <bold>true</bold>
+      </font>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::TextFormat::PlainText</enum>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="label_delete_presets_description">
+     <property name="text">
+      <string>Remove these saved presets from the listed projects.</string>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::TextFormat::PlainText</enum>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTreeWidget" name="tree_delete_presets">
+     <property name="headerHidden">
+      <bool>true</bool>
+     </property>
+     <property name="frameShape">
+      <enum>QFrame::Shape::NoFrame</enum>
+     </property>
+     <property name="selectionMode">
+      <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+     </property>
+     <property name="accessibleName">
+      <string>Presets selected for deletion, grouped by owner</string>
+     </property>
+     <column>
+      <property name="text">
+       <string>Preset</string>
+      </property>
+     </column>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="label_delete_presets_note">
+     <property name="text">
+      <string>This cannot be undone. Applied settings are preserved.</string>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::TextFormat::PlainText</enum>
+     </property>
+     <property name="textRole" stdset="0">
+      <string>secondary</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttons_dialog">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::StandardButton::Yes|QDialogButtonBox::StandardButton::Cancel</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources />
+ <connections>
+  <connection>
+   <sender>buttons_dialog</sender>
+   <signal>accepted()</signal>
+   <receiver>DeletePresetsDialog</receiver>
+   <slot>accept()</slot>
+  </connection>
+  <connection>
+   <sender>buttons_dialog</sender>
+   <signal>rejected()</signal>
+   <receiver>DeletePresetsDialog</receiver>
+   <slot>reject()</slot>
+  </connection>
+ </connections>
+</ui>

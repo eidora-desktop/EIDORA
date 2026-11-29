@@ -246,6 +246,7 @@
         </item>
         <item row="1" column="1">
          <widget class="QComboBox" name="combo_source_column">
+          <property name="toolTip"><string>Choose the source field whose values will be matched</string></property>
           <property name="accessibleName">
            <string>Column in source table</string>
           </property>
@@ -269,6 +270,7 @@
         </item>
         <item row="1" column="3">
          <widget class="QComboBox" name="combo_target_column">
+          <property name="toolTip"><string>Choose the target field to match against the source values</string></property>
           <property name="accessibleName">
            <string>Column in target table</string>
           </property>
@@ -284,6 +286,7 @@
       </item>
       <item>
        <widget class="QCheckBox" name="check_accept_multiple">
+        <property name="toolTip"><string>Linked fields can contain multiple values</string></property>
         <property name="text">
          <string>Link all matching records when a value has multiple matches</string>
         </property>
@@ -302,7 +305,7 @@
       <item alignment="Qt::AlignmentFlag::AlignLeft">
        <widget class="QPushButton" name="button_detect_match">
         <property name="toolTip">
-         <string>Check both linking directions for the originally selected table.</string>
+         <string>Check both linking directions for the originally selected table</string>
         </property>
         <property name="text">
          <string>Find best match</string>

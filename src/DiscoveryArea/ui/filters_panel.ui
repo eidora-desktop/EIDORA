@@ -84,16 +84,16 @@
           <number>0</number>
          </property>
          <property name="leftMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="topMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="rightMargin">
           <number>0</number>
          </property>
          <property name="bottomMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <item>
           <layout class="QHBoxLayout" name="layout_horizontal_layout">
@@ -101,10 +101,10 @@
             <number>6</number>
            </property>
            <property name="rightMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <property name="bottomMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <item>
             <widget class="QLabel" name="label_filter_icon">
@@ -153,7 +153,7 @@
            <item alignment="Qt::AlignmentFlag::AlignRight">
             <widget class="QLabel" name="label_filtered">
              <property name="toolTip">
-              <string>visible items after filtering</string>
+              <string>Number of visible items after filtering</string>
              </property>
              <property name="styleSheet">
               <string notr="true">font: italic</string>
@@ -164,21 +164,24 @@
             </widget>
            </item>
            <item>
-            <widget class="QToolButton" name="button_filter_options">
+            <widget class="QPushButton" name="button_filter_options">
              <property name="minimumSize">
               <size>
                <width>22</width>
-               <height>22</height>
+               <height>0</height>
               </size>
              </property>
              <property name="maximumSize">
               <size>
                <width>22</width>
-               <height>22</height>
+               <height>16777215</height>
               </size>
              </property>
              <property name="toolTip">
-              <string>Filter options</string>
+              <string>Open filter options</string>
+             </property>
+             <property name="styleSheet">
+              <string>QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }</string>
              </property>
              <property name="text">
               <string>...</string>
@@ -219,7 +222,7 @@
              <number>0</number>
             </property>
             <property name="rightMargin">
-             <number>6</number>
+             <number>4</number>
             </property>
             <property name="bottomMargin">
              <number>0</number>
@@ -334,16 +337,16 @@
               <number>0</number>
              </property>
              <property name="leftMargin">
-              <number>6</number>
+              <number>4</number>
              </property>
              <property name="topMargin">
               <number>0</number>
              </property>
              <property name="rightMargin">
-              <number>6</number>
+              <number>4</number>
              </property>
              <property name="bottomMargin">
-              <number>6</number>
+              <number>2</number>
              </property>
              <item>
               <widget class="QListWidget" name="list_filter_rules">
@@ -390,7 +393,7 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
               <number>0</number>
              </property>
              <property name="rightMargin">
-              <number>6</number>
+              <number>4</number>
              </property>
              <property name="bottomMargin">
               <number>0</number>
@@ -417,7 +420,7 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
                  <number>0</number>
                 </property>
                 <property name="bottomMargin">
-                 <number>6</number>
+                 <number>4</number>
                 </property>
                 <item>
                  <widget class="QComboBox" name="combo_matching">
@@ -457,7 +460,7 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>Hide tooltips for filtered items</string>
+                   <string>Hide tooltips for items excluded by filters</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -515,12 +518,12 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
                  <number>0</number>
                 </property>
                 <property name="bottomMargin">
-                 <number>6</number>
+                 <number>4</number>
                 </property>
                 <item>
                  <widget class="QLabel" name="label_filtered_opacity_icon">
                   <property name="toolTip">
-                   <string>filtered opacity</string>
+                   <string>Opacity of items excluded by filters</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -564,7 +567,7 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>Filtered-point opacity; 0% hides</string>
+                   <string>Opacity of items excluded by filters; 0% hides them</string>
                   </property>
                   <property name="suffix">
                    <string>%</string>
@@ -591,16 +594,16 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
         <widget class="QWidget" name="page_filter_advanced">
          <layout class="QVBoxLayout" name="layout_filter_advanced">
           <property name="spacing">
-           <number>6</number>
+           <number>4</number>
           </property>
           <property name="leftMargin">
-           <number>6</number>
+           <number>4</number>
           </property>
           <property name="topMargin">
            <number>0</number>
           </property>
           <property name="rightMargin">
-           <number>6</number>
+           <number>4</number>
           </property>
           <property name="bottomMargin">
            <number>0</number>
@@ -793,7 +796,7 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
                  <number>0</number>
                 </property>
                 <property name="bottomMargin">
-                 <number>6</number>
+                 <number>4</number>
                 </property>
                 <item>
                  <widget class="QPushButton" name="button_apply_advanced_query">
@@ -826,7 +829,7 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>Hide tooltips for filtered items</string>
+                   <string>Hide tooltips for items excluded by filters</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -884,12 +887,12 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
                  <number>0</number>
                 </property>
                 <property name="bottomMargin">
-                 <number>6</number>
+                 <number>4</number>
                 </property>
                 <item>
                  <widget class="QLabel" name="label_filtered_opacity_icon_2">
                   <property name="toolTip">
-                   <string>filtered opacity</string>
+                   <string>Opacity of items excluded by filters</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -933,7 +936,7 @@ QListWidget::item:hover, QListWidget::item:selected { background: transparent; b
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>Filtered-point opacity; 0% hides</string>
+                   <string>Opacity of items excluded by filters; 0% hides them</string>
                   </property>
                   <property name="suffix">
                    <string>%</string>

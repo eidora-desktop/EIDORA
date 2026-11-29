@@ -153,7 +153,7 @@ class ClusteringDialogController:
             and not self.jobs.initialization_error
         )
         button.setToolTip(
-            "This clustering job will start when the active job finishes."
+            "Queue this clustering run until the active job finishes"
             if self.jobs.busy else self.jobs.initialization_error or ""
         )
 
@@ -276,7 +276,7 @@ class ClusteringDialogController:
                 editor.blockSignals(True)
                 editor.setCurrentIndex(editor.findData(allowed[0]))
                 editor.blockSignals(False)
-            editor.setToolTip("Available choices depend on the linkage, metric, or hierarchy cut.")
+            editor.setToolTip("Available choices depend on the linkage, metric, or hierarchy cut")
 
     def changed(self, scope=None, *_):
         if self._building:

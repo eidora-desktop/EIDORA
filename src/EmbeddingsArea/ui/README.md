@@ -54,7 +54,7 @@ Run Model closes after saving configuration; input preparation and its errors
 appear in the embedding card. Optional Preview Assets creation runs separately in Media.
 `new_clusters_dialog.ui` follows the Preview Assets dialog: a heading and secondary
 description, aligned Method and Output name rows, basic parameters, and an
-Advanced parameters disclosure beside Reset defaults. Advanced parameters and
+Advanced parameters disclosure beside Restore defaults. Advanced parameters and
 the remembered CPU usage selector start collapsed. The scrollable content uses
 22-pixel margins and 18-pixel section spacing; errors and right-aligned Cancel/Run
 actions sit in a separate footer. Controllers initialize conditional visibility

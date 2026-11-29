@@ -196,9 +196,9 @@ class LinkTablesDialogController:
         if self._kind == 'suggestion':
             if result is None:
                 self.preview_count.clear()
-                self.coverage.setText('No suggested match')
-                self.match_summary.setText('Choose matching tables and columns in Link options.')
-                self._set_status('No reliable exact match found.' if self.target_table.count()
+                self.coverage.clear()
+                self.match_summary.clear()
+                self._set_status('No exact match found. Choose matching columns in Link options.' if self.target_table.count()
                                  else 'Add a second metadata table before linking.')
                 self.options_button.setChecked(True)
                 return

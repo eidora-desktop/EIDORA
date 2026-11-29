@@ -19,6 +19,7 @@ class MetadataGroupSet:
     group_set_id: str
     name: str
     mode: MetadataGroupSetMode
+    producer_key: str = ""
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,15 @@ class MetadataGroup:
     group_set_id: str
     name: str
     member_count: int = 0
+    producer_key: str = ""
+
+
+@dataclass(frozen=True)
+class MetadataGroupSetView:
+    group_set: MetadataGroupSet
+    groups: tuple[MetadataGroup, ...]
+    member_count: int
+    is_clustering: bool
 
 
 class MetadataGroupExportDestination(str, Enum):
@@ -35,29 +45,10 @@ class MetadataGroupExportDestination(str, Enum):
 
 
 class MetadataGroupExportLayout(str, Enum):
-    MEMBERSHIP_TABLE = "membership_table"
-    GROUP_COLUMNS = "group_columns"
-    CATEGORY_COLUMN = "category_column"
-
-
-class MetadataGroupExportStructure(str, Enum):
-    TABLE = "table"
+    CLUSTER_ASSIGNMENTS = "cluster_assignments"
+    MEMBERSHIP_COLUMNS = "membership_columns"
+    GROUP_LISTS = "group_lists"
     GROUPS_WITH_MEMBERS = "groups_with_members"
-    ITEMS_WITH_GROUPS = "items_with_groups"
-    GROUP_FILES = "group_files"
-
-
-class MetadataGroupOverlapPolicy(str, Enum):
-    ERROR = "error"
-    MULTIPLE = "multiple"
-    FIRST = "first"
-    EXCLUDE = "exclude"
-
-
-class MetadataGroupColumnConflictPolicy(str, Enum):
-    ERROR = "error"
-    UNIQUE = "unique"
-    REPLACE = "replace"
 
 
 @dataclass(frozen=True)
@@ -65,21 +56,9 @@ class MetadataGroupExportRequest:
     group_ids: tuple[str, ...]
     destination: MetadataGroupExportDestination
     layout: MetadataGroupExportLayout
-    structure: MetadataGroupExportStructure = MetadataGroupExportStructure.TABLE
     destination_path: str = ""
     export_format: str = "csv"
-    include_all_metadata_rows: bool = False
     identifier_column: str = "id"
-    metadata_columns: tuple[str, ...] = ()
-    category_column_name: str = "group"
-    overlap_policy: MetadataGroupOverlapPolicy = MetadataGroupOverlapPolicy.ERROR
-    priority_group_ids: tuple[str, ...] = ()
-    metadata_column_prefix: str = "group_"
-    membership_value_style: str = "true_false"
-    unassigned_value: str = ""
-    column_conflict_policy: MetadataGroupColumnConflictPolicy = (
-        MetadataGroupColumnConflictPolicy.ERROR
-    )
 
 
 @dataclass(frozen=True)
@@ -112,6 +91,7 @@ class MetadataColumn:
     unique_values: int | None = None
     display_name: str | None = None
     source_tab: str | None = None
+    selection_section: str = "Metadata"
 
     @property
     def label(self) -> str:

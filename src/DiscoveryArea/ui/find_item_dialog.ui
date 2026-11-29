@@ -60,7 +60,7 @@
          <string/>
         </property>
         <property name="placeholderText">
-         <string>type ID</string>
+         <string>Enter an item ID</string>
         </property>
        </widget>
       </item>

@@ -24,13 +24,13 @@
     <number>0</number>
    </property>
    <property name="leftMargin">
-    <number>6</number>
+    <number>4</number>
    </property>
    <property name="topMargin">
     <number>1</number>
    </property>
    <property name="rightMargin">
-    <number>6</number>
+    <number>4</number>
    </property>
    <property name="bottomMargin">
     <number>3</number>
@@ -261,7 +261,7 @@
                      </sizepolicy>
                     </property>
                     <property name="toolTip">
-                     <string>start</string>
+                     <string>Starting value or position</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -351,7 +351,7 @@
                      </sizepolicy>
                     </property>
                     <property name="toolTip">
-                     <string>spread</string>
+                     <string>Width of the active slice</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -435,7 +435,7 @@
                   <item>
                    <widget class="QLabel" name="label_slicer_steps_icon">
                     <property name="toolTip">
-                     <string>steps</string>
+                     <string>Amount to advance per step</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -518,15 +518,18 @@
                 </widget>
                </item>
                <item>
-                <widget class="QToolButton" name="button_slicer_options">
+                <widget class="QPushButton" name="button_slicer_options">
+                 <property name="styleSheet">
+                  <string>QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }</string>
+                 </property>
                  <property name="maximumSize">
                   <size>
                    <width>22</width>
-                   <height>22</height>
+                   <height>16777215</height>
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>Slicer options</string>
+                  <string>Open slicer options</string>
                  </property>
                  <property name="text">
                   <string>...</string>
@@ -615,7 +618,7 @@
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>previous step</string>
+                  <string>Move to the previous slice</string>
                  </property>
                  <property name="text">
                   <string/>
@@ -644,7 +647,7 @@
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>next step</string>
+                  <string>Move to the next slice</string>
                  </property>
                  <property name="text">
                   <string/>
@@ -718,7 +721,7 @@
             </size>
            </property>
            <property name="toolTip">
-            <string>start/pause slicer filter</string>
+            <string>Enable or pause the slicer filter</string>
            </property>
            <property name="autoFillBackground">
             <bool>false</bool>

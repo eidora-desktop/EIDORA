@@ -54,6 +54,7 @@ class ModelExecutionDialogController:
         self._parameter_readers: dict[tuple[str, str], callable] = {}
         self._parameter_widgets = {}
         self._finished = False
+        self._name_warning = ""
         self.dialog.finished.connect(self._finish_dialog)
         self._load(configuration)
         from EmbeddingsArea.controllers.cuda_setup_controller import CudaSetupController
@@ -179,7 +180,7 @@ class ModelExecutionDialogController:
                 QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
             )
             combo.setMinimumContentsLength(24)
-            combo.setToolTip("Process available inputs from a registered file-based Media Source.")
+            combo.setToolTip("Process available inputs from a registered file-based Media Source")
             combo.addItem("Select a Media Source" if requirement.required else "Not used", "")
             placeholder = combo.model().item(0)
             if requirement.required and isinstance(placeholder, QtGui.QStandardItem):
@@ -242,9 +243,7 @@ class ModelExecutionDialogController:
         for value in options:
             self._batch_mode.addItem(value.title(), value)
         self._add_parameter_row("Batch performance", self._batch_mode,
-            "Auto balances speed and headroom. Low uses smaller batches and more conservative memory limits. "
-            "High tests larger batches and uses more available memory. Short runs use a starting size. "
-            "All policies retain critical memory, temperature and disk limits.")
+            "Auto balances speed and memory use; Low uses smaller batches, High tests larger ones. All modes retain resource limits.")
         # Preserve saved sizes outside today's choices (for example batch one).
         if batch_value not in options:
             self._batch_mode.addItem(batch_value, batch_value)
@@ -347,22 +346,28 @@ class ModelExecutionDialogController:
     def _update_availability(self, *_args) -> None:
         if self._input_combos:
             self._update_source_summary()
-        reason = ""
-        if not self._name.text().strip():
-            reason = "Enter an output name."
-        elif self._model is None:
-            reason = "The selected model is no longer installed."
+        previous = self._name_warning
+        self._name_warning = self._output_name_error()
+        if self._name_warning or (previous and self._error.text() == previous):
+            self._show_error(self._name_warning)
+        reason = self._name_warning
+        if reason:
+            self._run.setEnabled(False)
+            self._run.setToolTip(reason)
+            return
+        if self._model is None:
+            reason = "Install the selected model before running it"
         elif not self._input_combos:
-            reason = "Select a compatible registered Media Source."
+            reason = "Select a compatible registered Media Source"
         elif self._required_input_ids and any(
             not self._input_combos[input_id].currentData()
             for input_id in self._required_input_ids
         ):
-            reason = "Select sources for all required model inputs."
+            reason = "Select sources for all required model inputs"
         elif not self._required_input_ids and not any(
             combo.currentData() for combo in self._input_combos.values()
         ):
-            reason = "Select a compatible registered Media Source."
+            reason = "Select a compatible registered Media Source"
         self._run.setEnabled(not reason and not self._finished)
         self._run.setToolTip(reason)
 
@@ -395,26 +400,26 @@ class ModelExecutionDialogController:
         widget = QtWidgets.QLineEdit(str(selected), self.dialog)
         return widget, widget.text
 
+    def _output_name_error(self) -> str:
+        from shared.naming import name_error
+
+        return name_error(
+            self._name.text(), (run.label for run in self._session.runs.list_runs() if run.id != self.run_id),
+            empty_message="Enter an output name.",
+            duplicate_message="An embedding output with this name already exists.",
+        )
+
     def _accept(self) -> None:
         if self._finished:
             return
         name = self._name.text().strip()
         model_id = self._model_id
-        if not name:
-            self._show_error("Enter an output name.")
+        error = self._output_name_error()
+        if error:
+            self._show_error(error)
             return
         if self._model is None:
-            self._show_error("The selected model is no longer installed.")
-            return
-        duplicate = next(
-            (
-                run for run in self._session.runs.list_runs()
-                if run.id != self.run_id and run.label.strip().casefold() == name.casefold()
-            ),
-            None,
-        )
-        if duplicate is not None:
-            self._show_error("An embedding output with this name already exists.")
+            self._show_error("Install the selected model before running it")
             return
         model = self._model
         bindings = {key: str(combo.currentData() or "") for key, combo in self._input_combos.items()}

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from shared.qt import message_dialogs
 
 import datetime as dt
 import html
@@ -15,16 +16,14 @@ from typing import TYPE_CHECKING
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from shared.qt import name_dialog
+
 from shared.qt import file_dialogs
 from shiboken6 import isValid
 
 from application_settings.repository import ApplicationPreferences
 from EmbeddingsArea.domain import EmbeddingRunState
 from EmbeddingsArea.repository import EmbeddingRunRepository
-from DiscoveryArea.controllers.area_export_dialog_controller import (
-    AreaExportDialogController,
-)
-from DiscoveryArea.controllers.save_metadata_groups_dialog_controller import SaveMetadataGroupsDialogController
 from DiscoveryArea.controllers.save_area_dialog_controller import SaveAreaDialogController
 from DiscoveryArea.controllers.layers_setting_panel_controller import LayersSettingPanelController
 from DiscoveryArea.controllers.appearance_panel_controller import AppearancePanelController
@@ -525,7 +524,6 @@ class DiscoveryAreaController:
         self._project: Project | None = None
         self._status_callback = status_callback
         self._activity_manager = activity_manager
-        self._metadata_changed_callback: Callable[[], None] | None = None
         self._groups_changed_callback: Callable[[], None] | None = None
         self._create_slicer_animation_callback = None
         self._snapshots_changed_callback: Callable[[], None] | None = None
@@ -934,9 +932,6 @@ class DiscoveryAreaController:
                 self._hovered_metadata_id, self._tooltip_popup.pos(),
                 settings_preview=self._settings_preview_tooltip_active,
             )
-
-    def set_metadata_changed_callback(self, callback: Callable[[], None] | None) -> None:
-        self._metadata_changed_callback = callback
 
     def set_groups_changed_callback(self, callback: Callable[[], None] | None) -> None:
         self._groups_changed_callback = callback
@@ -1536,9 +1531,11 @@ class DiscoveryAreaController:
 
     def refresh_preset_menus(self) -> None:
         """Refresh recipe menus without changing applied settings or snapshots."""
+        appearance_panel = self._panel(AppearancePanelController)
+        if appearance_panel is not None:
+            appearance_panel.refresh_gradient_presets()
         if self._project is None:
             return
-        appearance_panel = self._panel(AppearancePanelController)
         if appearance_panel is not None:
             labels = [entry.label for entry in self._service.list_appearance_preset_entries(self._project)]
             appearance_panel.set_recent_project_preset_labels(labels)
@@ -1623,7 +1620,7 @@ class DiscoveryAreaController:
             self._reset_thumbnail_plan_state()
             if self._canvas_widget is not None:
                 self._canvas_widget.clear()
-            self._show_status("No items available. Import metadata or run an analysis on assets.")
+            self._show_status('No items yet. Import metadata or run an analysis on media.')
             self._discovery_debug("discovery_selection_no_metadata", selection_key=selection_key)
             return
         discovery_panel = self._panel(DiscoveryPanelController)
@@ -1860,6 +1857,9 @@ class DiscoveryAreaController:
                 filters_panel = self._panel(FiltersPanelController)
                 if filters_panel is not None:
                     filters_panel.set_filtered_item_counts(0, 0)
+                appearance_panel = self._panel(AppearancePanelController)
+                if appearance_panel is not None:
+                    appearance_panel.set_gradient_value_ranges({})
                 self._discovery_debug("render_active_dataset_clear")
                 return
             self._discovery_debug(
@@ -1958,6 +1958,9 @@ class DiscoveryAreaController:
                 int(dataset.metadata_ids.size),
             )
         self._update_appearance_color_counts(dataset, result.preview_visibility)
+        appearance_panel = self._panel(AppearancePanelController)
+        if appearance_panel is not None:
+            appearance_panel.set_gradient_value_ranges(result.color_value_ranges)
         canvas.set_points(
             dataset.coordinates,
             colors=result.colors,
@@ -2176,7 +2179,7 @@ class DiscoveryAreaController:
         metadata_ids = payload.get("metadata_ids") if isinstance(payload, dict) else None
         count = len(metadata_ids) if isinstance(metadata_ids, list) else 0
         self._selected_polygon_metadata_ids = {int(value) for value in (metadata_ids or []) if isinstance(value, int)}
-        self._show_status(f"Lasso selected {count} item(s).")
+        self._show_status(f"Selected {count} {'item' if count == 1 else 'items'}.")
         # An unfinished area's selection arrives before its deferred save dialog.
         # Rendering persisted polygons here would erase the just-drawn outline.
         if payload.get("area_id") and self._active_dataset is not None:
@@ -2256,13 +2259,14 @@ class DiscoveryAreaController:
                 self._focus_selection_neighbor,
                 canvas.refresh_cursor,
                 set_pin_scope,
+                neighbor_group_names=self._selection_neighbor_group_names,
             )
             if self._selection_actions_dialog_controller is not controller:
                 return
             action = result if isinstance(result, str) else getattr(result, "action", None)
             if action != "metadata":
                 if not self._selection_neighbor_group_changed and not pin_changed:
-                    self._show_status("Item selection cancelled.")
+                    self._show_status('')
                 return
             if self._open_metadata_callback is not None:
                 self._open_metadata_callback(int(metadata_id))
@@ -2300,7 +2304,7 @@ class DiscoveryAreaController:
         if requested_scope not in {"", "project", "projection"}:
             return False
         if canvas is None or (requested_scope == "projection" and scope is None):
-            self._show_status("A projection must be active to create an exclusive pin.")
+            self._show_status('Open a projection before creating an exclusive pin.')
             return False
         scope = scope or ""
         existing = next(
@@ -2515,6 +2519,12 @@ class DiscoveryAreaController:
             request=request,
         )
 
+    def _selection_neighbor_group_names(self) -> list[str]:
+        if self._project is None:
+            return []
+        groups = self._service.metadata_group_service_for_project(self._project)
+        return [group.name for group in groups.list_nearest_neighbor_groups()]
+
     def _save_selection_neighbor_group(
         self,
         label: str,
@@ -2522,14 +2532,14 @@ class DiscoveryAreaController:
     ) -> str:
         if self._project is None:
             raise ValueError("Open a project before creating a custom group.")
-        set_name, group_name, member_count = self._service.save_neighbor_snapshot_group(
+        _set_name, group_name, member_count = self._service.save_neighbor_snapshot_group(
             project=self._project,
             group_name=label,
             member_metadata_ids=member_metadata_ids,
         )
         self._selection_neighbor_group_changed = True
         self._notify_custom_groups_changed()
-        message = f"Saved {member_count} nearest neighbors to '{set_name} / {group_name}'."
+        message = f"Saved '{group_name}' · {member_count} items to Nearest Neighbors."
         self._show_status(message)
         return message
 
@@ -2633,7 +2643,7 @@ class DiscoveryAreaController:
             return
         if selected_action == action_remove:
             if canvas.remove_pinned_annotation(annotation_key):
-                self._show_status("Removed pin.")
+                self._show_status('')
             return
         if selected_action == action_all_projections:
             changed = canvas.set_pinned_annotation_scope(annotation_key, "project")
@@ -3715,6 +3725,8 @@ class DiscoveryAreaController:
         panel.set_metadata_fields(
             fields,
             labels=self._metadata_field_labels(),
+            sections={column.name: column.selection_section for column in self._metadata_access.columns()}
+            if self._metadata_access is not None else {},
             aliases=self._metadata_access.field_aliases() if self._metadata_access is not None else {},
             tooltip_checked=panel.selected_tooltip_fields(),
             pin_checked=panel.selected_pin_fields(),
@@ -4808,7 +4820,7 @@ class DiscoveryAreaController:
         method = str(payload.get("method") or "random").strip().lower()
         metadata_ids = self._project_metadata_ids(self._project)
         if metadata_ids.size == 0:
-            self._show_status("Import metadata or run an analysis on assets before creating a projection.")
+            self._show_status('Import metadata or run an analysis on media before creating a projection.')
             return False
         filter_preset_key = str(payload.get("filter_preset_key") or "").strip()
         if filter_preset_key:
@@ -4836,7 +4848,7 @@ class DiscoveryAreaController:
             source_key = str(payload.get("source_key") or "")
             artifact = self._artifact_path_for_source_key(source_key)
             if artifact is None:
-                self._show_status("Select a completed embeddings source.")
+                self._show_status('Select completed vector data.')
                 return False
         run_id = uuid.uuid4().hex
         request = _QueuedDiscoveryRun(
@@ -4942,7 +4954,7 @@ class DiscoveryAreaController:
             return False
         metadata_ids = self._project_metadata_ids(self._project)
         if metadata_ids.size == 0:
-            self._show_status("Import metadata or run an analysis on assets before importing coordinates.")
+            self._show_status('Import metadata or run an analysis on media before importing coordinates.')
             return False
         try:
             option = self._service.import_discovery_data(
@@ -5081,7 +5093,7 @@ class DiscoveryAreaController:
         if getattr(self, "_discovery_cancel_requested", False):
             return True
         self._discovery_cancel_requested = True
-        self._show_status("Aborting projection at a safe checkpoint...")
+        self._show_status('Cancelling projection at a safe checkpoint…')
         if worker is not None:
             worker.request_cancel()
         if self._discovery_run_thread is None:
@@ -5319,6 +5331,7 @@ class DiscoveryAreaController:
                 selected_key=selection_key,
             )
         self._handle_discovery_selection(selection_key)
+        self._notify_custom_groups_changed()
         self._show_status(f"Discovery renamed to {label.strip()}.")
         return True
 
@@ -5386,6 +5399,7 @@ class DiscoveryAreaController:
         result = None
         if len(polygon_points) >= 3:
             result = SaveAreaDialogController().exec(
+                existing_names=[area.label for area in self._polygon_areas],
                 polygon_points=polygon_points,
                 dataset=dataset,
                 visibility=self._canvas_widget.visibility_array() if self._canvas_widget is not None else None,
@@ -5439,8 +5453,10 @@ class DiscoveryAreaController:
         if not self._lasso_active or self._canvas_widget is None:
             return
         area_id = str(payload.get("area_id") or "").strip()
-        polygon_index = self._polygon_index_by_area_id(area_id) if area_id else None
-        if area_id and polygon_index is None:
+        if not area_id:
+            return
+        polygon_index = self._polygon_index_by_area_id(area_id)
+        if polygon_index is None:
             return
         label = str(payload.get("label") or "").strip() or self._area_label_by_id(area_id)
         anchor_index = payload.get("anchor_index")
@@ -5457,18 +5473,12 @@ class DiscoveryAreaController:
                 selection_actions[action] = candidate_id
             menu.addSeparator()
         action_rename = menu.addAction("Rename Area…")
-        action_rename.setEnabled(bool(area_id))
-        action_export = menu.addAction("Export Area…")
-        action_export.setEnabled(bool(area_id))
-        action_groups = menu.addAction("Save as Groups…")
-        action_groups.setEnabled(bool(self._polygon_areas))
         menu.addSeparator()
         if anchor_index is not None:
             action_anchor_remove = menu.addAction("Remove Anchor")
         else:
             action_anchor_remove = None
         action_remove = menu.addAction("Remove Area…")
-        action_remove.setEnabled(bool(area_id))
         chosen = menu.exec(QtGui.QCursor.pos())
         if chosen in selection_actions:
             self._selected_polygon_area_id = selection_actions[chosen]
@@ -5476,21 +5486,15 @@ class DiscoveryAreaController:
             if self._active_dataset is not None:
                 self._render_active_dataset(preserve_view=True, fit_view=False)
             return
-        if chosen == action_rename and area_id:
-            next_label, accepted = QtWidgets.QInputDialog.getText(
-                self._widget,
+        if chosen == action_rename:
+            next_label, accepted = name_dialog.prompt_name(
                 "Rename Area",
-                "Area label:",
                 text=label,
+                accept_text='Rename',
+                existing_names=[area.label for area in self._polygon_areas if area.area_id != area_id],
             )
             if accepted and next_label.strip():
                 self._handle_area_renamed(area_id, next_label.strip())
-            return
-        if chosen == action_export and area_id:
-            self._handle_export_area_requested(area_id)
-            return
-        if chosen == action_groups:
-            self._handle_write_areas_to_metadata_requested()
             return
         if chosen == action_anchor_remove and anchor_index is not None:
             try:
@@ -5528,7 +5532,7 @@ class DiscoveryAreaController:
 
     def _confirm_remove_area(self, label: str) -> bool:
         area_label = str(label or "selected area").strip() or "selected area"
-        reply = QtWidgets.QMessageBox.question(
+        reply = message_dialogs.confirm_action(
             self._widget,
             "Remove Area",
             f'Remove area "{area_label}"?',
@@ -5541,7 +5545,7 @@ class DiscoveryAreaController:
         if self._canvas_widget is None:
             return
         if not self._confirm_remove_area(label):
-            self._show_status("Area removal cancelled.")
+            self._show_status('')
             return
         self._canvas_widget.remove_lasso_polygon(polygon_index)
 
@@ -5621,84 +5625,6 @@ class DiscoveryAreaController:
         self.refresh_metadata_groups()
         if callable(self._groups_changed_callback):
             self._groups_changed_callback()
-
-    def _handle_export_area_requested(self, area_id: str) -> None:
-        if self._project is None:
-            self._show_status("Open a project before exporting an area.")
-            return
-        area = next((item for item in self._polygon_areas if item.area_id == area_id), None)
-        if area is None:
-            self._show_status("The selected area is no longer available.")
-            return
-        payload = AreaExportDialogController().exec(area)
-        if payload is None:
-            self._show_status("Area export cancelled.")
-            return
-        activity = (
-            self._activity_manager.progress(
-                "Preparing area export…", value=0, total=100
-            )
-            if self._activity_manager is not None
-            else None
-        )
-        try:
-            if activity is not None:
-                activity.update(message="Writing area members…", value=35)
-            destination = self._service.export_polygon_area_members(
-                project=self._project,
-                area=area,
-                destination=Path(str(payload.get("destination") or "")),
-                export_format=str(payload.get("export_format") or "csv"),
-                include_metadata=bool(payload.get("include_metadata", False)),
-            )
-            if activity is not None:
-                activity.update(message="Area export complete", value=100)
-        except Exception as exc:
-            message = f"Area export failed: {exc}"
-            if activity is not None:
-                activity.retain_failed(message)
-            else:
-                self._show_status(message)
-            return
-        finally:
-            if activity is not None:
-                activity.finish()
-        self._show_status(f"Exported area members to {destination}")
-
-    def _handle_write_areas_to_metadata_requested(self) -> None:
-        if self._project is None:
-            self._show_status("Open a project before saving areas as groups.")
-            return
-        if not self._polygon_areas:
-            self._show_status("Create an area before saving area memberships as groups.")
-            return
-        overlap_count = self._service.polygon_area_overlap_count(list(self._polygon_areas))
-        payload = SaveMetadataGroupsDialogController().exec(
-            self._service.metadata_group_service_for_project(self._project),
-            area_labels=[(area.area_id, area.label) for area in self._polygon_areas],
-            overlap_count=overlap_count,
-        )
-        if payload is None:
-            self._show_status("Saving areas as groups cancelled.")
-            return
-        try:
-            set_name, group_count, affected_count = self._service.save_polygon_areas_as_groups(
-                project=self._project,
-                areas=list(self._polygon_areas),
-                group_set_id=payload.get("group_set_id"),
-                new_group_set_name=str(payload.get("new_group_set_name") or ""),
-                mode=str(payload.get("mode") or "overlapping"),
-                priority_area_ids=[str(value) for value in payload.get("priority_area_ids", [])],
-            )
-        except Exception as exc:
-            self._show_status(f"Saving areas as groups failed: {exc}")
-            return
-        self.refresh_metadata_groups()
-        if callable(self._groups_changed_callback):
-            self._groups_changed_callback()
-        self._show_status(
-            f"Saved {affected_count} item memberships across {group_count} groups in '{set_name}'."
-        )
 
     def _discovery_source_options(self) -> list[tuple[str, str]]:
         if self._project is None:

@@ -1,7 +1,9 @@
 """Bind General settings; changes persist immediately through their owners."""
+from shared.qt import message_dialogs
 from PySide6 import QtCore, QtWidgets
 
 from application_settings.service import SettingsService
+from MainWindow.controllers.settings_appearance_preview import appearance_preview
 from MainWindow.controllers.settings_storage_panel_controller import SettingsStoragePanelController
 from shared.qt.message_dialogs import show_error
 from shared.qt.theme import install_theme
@@ -36,40 +38,54 @@ class SettingsDialogController:
         self._appearance_timer.setSingleShot(True)
         self._connect(self._appearance_timer.timeout, self._apply_pending_appearance)
         self._status = require_child(self.dialog, QtWidgets.QLabel, "label_settings_status")
-        self._radios = {
-            "appearance": {value: require_child(self.dialog, QtWidgets.QRadioButton, f"radio_appearance_{value}")
-                           for value in ("light", "dark", "system")},
-            "startup": {value: require_child(self.dialog, QtWidgets.QRadioButton, f"radio_startup_{value}")
-                        for value in ("chooser", "last_project")},
+        self._appearance = {
+            value: require_child(self.dialog, QtWidgets.QToolButton, f"button_appearance_{value}")
+            for value in ("light", "dark", "system")
         }
+        for value, button in self._appearance.items():
+            button.setIcon(appearance_preview(value, button.iconSize()))
+            self._connect(button.clicked, lambda checked, value=value: self._save("appearance", value))
+        self._startup = require_child(self.dialog, QtWidgets.QComboBox, "combo_startup")
+        for index, value in enumerate(("chooser", "last_project")):
+            self._startup.setItemData(index, value)
         self._refresh()
-        for key, choices in self._radios.items():
-            for value, button in choices.items():
-                self._connect(button.clicked, lambda checked, key=key, value=value: self._save(key, value))
+        self._connect(self._startup.currentIndexChanged,
+                      lambda index: self._save("startup", self._startup.itemData(index)))
         buttons = require_child(self.dialog, QtWidgets.QDialogButtonBox, "buttons_dialog")
-        reset = buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Reset)
-        reset.setText("Restore Defaults…")
-        reset.setAutoDefault(False)
+        reset = require_child(self.dialog, QtWidgets.QPushButton, "button_restore_defaults")
         buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Close).setDefault(True)
         reset.setToolTip("Restore System appearance and Project Chooser startup. Storage locations are preserved.")
         self._connect(reset.clicked, self._reset)
-        self._tabs = require_child(self.dialog, QtWidgets.QTabWidget, "tabs_settings")
-        # Designer's selected editing tab must not start hidden storage work.
+        self._pages = require_child(self.dialog, QtWidgets.QStackedWidget, "stack_settings")
+        self._navigation = require_child(self.dialog, QtWidgets.QWidget, "panel_settings_navigation")
+        self._navigation_buttons = {
+            name: require_child(self.dialog, QtWidgets.QPushButton, f"button_settings_{name}")
+            for name in ("general", "storage", "presets")
+        }
+        for name, button in self._navigation_buttons.items():
+            self._connect(button.clicked, lambda checked, name=name: self.select_tab(name))
+        # Designer's selected editing page must not start hidden storage work.
         # Callers can choose a different initial tab through select_tab().
-        self._tabs.setCurrentIndex(0)
+        self._pages.setCurrentIndex(0)
         self._storage_panel = SettingsStoragePanelController(
             self.dialog, self.service, busy=lambda: self._storage_busy(),
             before_project_storage_change=self._prepare_project_storage_change, changed=self._storage_changed,
             status=self._show_storage_status, busy_changed=self._storage_operation_busy,
         )
-        self._connect(self._tabs.currentChanged, self._tab_changed)
-        self._tab_changed(self._tabs.currentIndex())
+        self._connect(self._pages.currentChanged, self._page_changed)
+        self._page_changed(self._pages.currentIndex())
 
-    def _tab_changed(self, index):
-        name = self._tabs.widget(index).objectName()
+    def _page_changed(self, index):
+        name = self._pages.widget(index).objectName()
         presets = name == "tab_presets"
-        buttons = require_child(self.dialog, QtWidgets.QDialogButtonBox, "buttons_dialog")
-        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Reset).setVisible(name == "tab_general")
+        self._navigation_buttons[name.removeprefix("tab_")].setChecked(True)
+        require_child(self.dialog, QtWidgets.QWidget, "panel_preset_navigation").setVisible(presets)
+        hint = {
+            "tab_general": "Changes apply immediately",
+            "tab_storage": "Storage locations apply across EIDORA.",
+            "tab_presets": "Deleting presets preserves applied settings.",
+        }[name]
+        require_child(self.dialog, QtWidgets.QLabel, "label_settings_hint").setText(hint)
         self._status.setText(self._storage_status if name == "tab_storage" else self._general_status)
         self._status.setVisible(not presets and bool(self._status.text()))
         preset_status = require_child(self.dialog, QtWidgets.QLabel, "label_presets_status")
@@ -97,18 +113,19 @@ class SettingsDialogController:
 
     def _update_busy(self):
         busy = self._presets_mutating or self._storage_mutating
-        self._tabs.setEnabled(not busy)
+        self._pages.setEnabled(not busy)
+        self._navigation.setEnabled(not busy)
         require_child(self.dialog, QtWidgets.QDialogButtonBox, "buttons_dialog").setEnabled(not busy)
 
     def _show_status(self, text):
         self._general_status = text
-        if self._tabs.currentWidget().objectName() == "tab_general":
+        if self._pages.currentWidget().objectName() == "tab_general":
             self._status.setText(text)
             self._status.setVisible(bool(text))
 
     def _show_storage_status(self, text):
         self._storage_status = text
-        if self._tabs.currentWidget().objectName() == "tab_storage":
+        if self._pages.currentWidget().objectName() == "tab_storage":
             self._status.setText(text)
             self._status.setVisible(bool(text))
 
@@ -131,9 +148,9 @@ class SettingsDialogController:
         self._connections.append((signal, slot))
 
     def select_tab(self, name: str) -> None:
-        tabs = require_child(self.dialog, QtWidgets.QTabWidget, "tabs_settings")
-        page = require_child(tabs, QtWidgets.QWidget, f"tab_{name}")
-        tabs.setCurrentWidget(page)
+        """Keep existing Settings entry points while navigating sidebar pages."""
+        page = require_child(self._pages, QtWidgets.QWidget, f"tab_{name}")
+        self._pages.setCurrentWidget(page)
 
     def exec(self):
         try:
@@ -156,20 +173,19 @@ class SettingsDialogController:
 
     def _refresh(self):
         preferences = self.service.preferences.read()
-        for key, choices in self._radios.items():
-            choices[preferences[key]].setChecked(True)
-        for name, path in (("project", self.service.projects.workspace_root), ("model", self.service.storage.models)):
-            edit = require_child(self.dialog, QtWidgets.QLineEdit, f"edit_{name}_location")
-            edit.setText(str(path))
-            edit.setCursorPosition(0)
-            edit.setToolTip(str(path))
+        self._appearance[preferences["appearance"]].setChecked(True)
+        with QtCore.QSignalBlocker(self._startup):
+            self._startup.setCurrentIndex(self._startup.findData(preferences["startup"]))
 
     def _save(self, key, value):
         try:
             self.service.preferences.update(**{key: value})
         except (OSError, ValueError) as exc:
             self._refresh()
-            show_error(self.dialog, "Settings Could Not Be Saved", str(exc))
+            # Startup is a combo-box signal; let its popup finish before a modal.
+            message = str(exc)
+            QtCore.QTimer.singleShot(0, self.dialog, lambda: show_error(
+                self.dialog, "Settings Could Not Be Saved", message))
             return
         self._show_status("")
         if key == "appearance":
@@ -177,7 +193,7 @@ class SettingsDialogController:
 
     def _queue_appearance(self, value):
         self._pending_appearance = value
-        # Paint the newly selected radio in the current theme before the costly
+        # Paint the newly selected choice in the current theme before the costly
         # application-wide palette/style update. A queued timer alone does not
         # guarantee that Qt will deliver pending paint events first.
         require_child(self.dialog, QtWidgets.QWidget, "panel_appearance").repaint()
@@ -193,7 +209,7 @@ class SettingsDialogController:
         self._storage_panel.browse(kind)
 
     def _reset(self):
-        answer = QtWidgets.QMessageBox.question(
+        answer = message_dialogs.confirm_action(
             self.dialog, "Reset General Settings",
             "Restore System appearance and Project Chooser startup?\nStorage locations and all saved work are preserved.",
             QtWidgets.QMessageBox.StandardButton.Reset | QtWidgets.QMessageBox.StandardButton.Cancel,

@@ -6,7 +6,7 @@ execution: subprocess
 supports_transform: false
 output_dimensions:
 - 2
-description: Pairwise-controlled projection that balances local and global structure.
+description: "Pairwise-controlled projection that balances local and global structure"
 implementation:
   distribution: pacmap
 citations:
@@ -44,7 +44,7 @@ parameters:
     min: 0.1
     max: 20.0
     decimals: 2
-    info: Mid-near pairs per neighbor pair; larger values emphasize global structure.
+    info: "Mid-near pairs per neighbor pair; larger values emphasize global structure"
     advanced: true
     label: Mid-near ratio
   further_ratio:
@@ -54,7 +54,7 @@ parameters:
     min: 0.1
     max: 50.0
     decimals: 2
-    info: Repulsive further pairs per neighbor pair.
+    info: "Repulsive further pairs per neighbor pair"
     advanced: true
     label: Further-pair ratio
   distance:
@@ -66,7 +66,7 @@ parameters:
     - euclidean
     - manhattan
     - hamming
-    info: Distance between input vectors; Euclidean is the library default.
+    info: "Distance between input vectors; Euclidean is the library default"
     advanced: false
     label: Distance
   initialization:
@@ -77,7 +77,7 @@ parameters:
     - null
     - pca
     - random
-    info: None uses the library default (PCA initialization).
+    info: "None uses the library default (PCA initialization)"
     advanced: true
     label: Initialization
     nullable: true
@@ -88,7 +88,7 @@ parameters:
     min: 0.0001
     max: 100.0
     decimals: 4
-    info: Adam optimizer learning rate.
+    info: "Step size used by the Adam optimizer"
     advanced: true
     label: Learning rate
   iterations:
@@ -97,15 +97,14 @@ parameters:
     default: 450
     min: 9
     max: 10000
-    info: Total iterations divided proportionally across PaCMAP's three optimization
-      phases.
+    info: "Total iterations divided proportionally across PaCMAP's three optimization phases"
     advanced: true
     label: Iterations
   apply_pca:
     ui: check_box
     type: bool
     default: true
-    info: Pre-reduce embeddings wider than 100 dimensions for faster neighbor search.
+    info: "Reduce vectors above 100 dimensions before neighbor search to speed it up"
     advanced: true
     label: Apply PCA
   random_state:
@@ -114,7 +113,7 @@ parameters:
     default: null
     label: Random seed
     advanced: true
-    info: None uses unseeded library randomness. Set an integer for repeatable results.
+    info: "Set an integer seed for repeatability in the same environment. None leaves randomness unseeded."
     nullable: true
     min: 0
     max: 2147483647

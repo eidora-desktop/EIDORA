@@ -118,7 +118,7 @@ class PresetRepository:
         return text
 
     def _path_for_label(self, label: str) -> Path:
-        safe = self._filename_for_label(label)
+        safe = self.label_key(label)
         return self._root / f"{safe}.json"
 
     @staticmethod
@@ -126,7 +126,8 @@ class PresetRepository:
         return {key: value for key, value in payload.items() if key not in ignored_keys}
 
     @staticmethod
-    def _filename_for_label(label: str) -> str:
+    def label_key(label: str) -> str:
+        """Canonical storage identity, also used to reject conflicting names."""
         text = PresetRepository.normalize_label(label).lower()
         text = re.sub(r"[^a-z0-9._-]+", "_", text).strip("._-")
         return text or "preset"

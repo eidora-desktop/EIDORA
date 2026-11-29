@@ -80,11 +80,6 @@ jobs:
           python automation/source_gate.py
           python automation/resource_inventory.py --output build-output/resource-inventory.json
 
-      - name: Fetch and verify pinned starter collection
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python automation/fetch_starter_collection.py
-
       - name: Generate platform application icons
         run: python automation/generate_app_icons.py --output-dir build-output/icons
 
@@ -142,7 +137,7 @@ jobs:
           --app-icon build-output/icons/${{ matrix.icon_file }}
           --max-mib ${{ matrix.max_bundle_mib }}
 
-      - name: Verify bundled starter archive
+      - name: Verify application resource inventory
         run: python automation/resource_inventory.py --output build-output/resource-inventory.json
 
       - name: Run packaged application self-test

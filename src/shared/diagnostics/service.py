@@ -30,21 +30,15 @@ def failure_guidance(error: BaseException | str) -> str:
     codes.update(int(code) for code in re.findall(r"\[Errno (\d+)\]", str(error)))
     windows_codes.update(int(code) for code in re.findall(r"\[WinError (\d+)\]", str(error)))
     if codes & {errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)} or windows_codes & {39, 112} or sqlite_full:
-        return ("Storage space or a storage quota was exhausted. Free space on the drive used by "
-                "this operation (including its temporary storage), then retry. This error does not "
-                "indicate that your source data is invalid.")
+        return ('Storage is full or its quota is reached. Free space on the drive used for this operation, including temporary storage, then retry.')
     if errno.ENOENT in codes or windows_codes & {2, 3} or isinstance(error, FileNotFoundError):
-        return ("A required file or folder could not be found. Check whether it was moved or deleted, "
-                "reconnect external drives, and make cloud files available locally. For a media "
-                "source, update its location in Media. The error alone cannot identify which of these happened.")
+        return ('A required file or folder is unavailable. Check its location, reconnect the drive or make the file available locally. For media sources, update the location in Media.')
     if codes & {errno.EACCES, errno.EPERM, errno.EROFS} or windows_codes & {5, 19}:
-        return ("Access was denied or the location is read-only. Check the folder's permissions "
-                "and whether the drive allows writing, or choose a writable location.")
+        return ('This location is read-only or access was denied. Check permissions or choose a writable folder.')
     if errno.ETIMEDOUT in codes or isinstance(error, TimeoutError):
-        return ("The operation timed out. Check the connection or storage availability and retry. "
-                "A timeout alone does not establish a cloud-storage problem or an EIDORA bug.")
+        return ('The operation timed out. Check the connection or storage availability, then retry.')
     if isinstance(error, MemoryError) or errno.ENOMEM in codes:
-        return "Memory allocation failed. Close other applications or reduce the workload before retrying."
+        return 'Not enough memory. Close other applications or reduce the workload, then retry.'
     return ""
 
 

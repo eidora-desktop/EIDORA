@@ -86,7 +86,7 @@ class CanvasToolsPanelController(UiPanelController):
         if self._fit_callback is not None:
             self._fit_callback()
         else:
-            self._show_status("Canvas fit placeholder triggered.")
+            self._show_status('Fit to view is unavailable.')
 
     def _pick_canvas_background(self) -> None:
         current = QtGui.QColor("#ffffff")

@@ -29,7 +29,7 @@
       <string>font-weight: 600;</string>
      </property>
      <property name="text">
-      <string>Conflicting rules: some items match more than one rule!</string>
+      <string>Some items match more than one color rule.</string>
      </property>
     </widget>
    </item>
