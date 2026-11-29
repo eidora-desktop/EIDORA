@@ -221,7 +221,7 @@ class FigureSettingsPanelController(UiPanelController):
             self._figure_setting_widgets[key].setToolTip(
                 "Exact exported figure size, including margins, titles, captions and legends."
             )
-        self._add_check_box(tree, figure_item, "aspect_ratio", "stretch plots")
+        self._add_check_box(tree, figure_item, "aspect_ratio", "stretch fit")
         self._figure_setting_widgets["aspect_ratio"].setToolTip(
             "Resizes plots to fill its available space. Uncheck to preserve original proportions."
         )
@@ -448,8 +448,10 @@ class FigureSettingsPanelController(UiPanelController):
         spin = MeasurementSpinBox(tree) if key in LOCAL_SIZES else QtWidgets.QDoubleSpinBox(tree)
         spin.setObjectName(f"spin_figure_{key}")
         spin.setRange(minimum, maximum)
-        spin.setDecimals(0 if key in {"width_mm", "height_mm"} else 2)
-        spin.setSingleStep(step)
+        spin.setDecimals(0 if key in PIXEL_SIZES else 2)
+        spin.setSingleStep(1 if key in PIXEL_SIZES else step)
+        if key in PIXEL_SIZES and minimum > 0:
+            spin.setMinimum(1)
         if not suffix and (key in FONT_SIZES or key in {'axis_box_line_width', 'grid_line_width', 'legend_marker_size', 'pin_line_width'}):
             suffix = ' px'
         spin.setSuffix(suffix)
@@ -593,7 +595,8 @@ class FigureSettingsPanelController(UiPanelController):
                     import math
                     value = math.floor(value + 1e-9)
                 if key in FONT_SIZES:
-                    widget.setMinimum(pixels_per_unit(settings, key))
+                    import math
+                    widget.setMinimum(math.ceil(pixels_per_unit(settings, key)))
                 widget.setMaximum(max(widget.maximum(), value))
             if isinstance(widget, QtWidgets.QDoubleSpinBox):
                 widget.setValue(float(value))

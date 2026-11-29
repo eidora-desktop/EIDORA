@@ -100,7 +100,7 @@ class AnimationTabController(QtCore.QObject):
         self._activity_manager = activity_manager
         self._restoring = False
         self._disposed = False
-        self._state = AnimationTimelineState()
+        self._state = AnimationTimelineState(interval_ms=200)
         self._playback_direction = 1
         self._cache_budgets = cache_budgets or FigureCacheBudgets()
         self._preview_cache = AnimationPreviewCache(cache=self._cache_budgets.animation)

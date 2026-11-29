@@ -63,35 +63,44 @@ New figures use the pixel profiles in `template_settings.py`:
 
 | Starting value (px) | Journal | Presentation | Animation |
 | --- | ---: | ---: | ---: |
-| Page | 1600 × 1200 | 1920 × 1080 | 800 × 600 |
-| Outer margin | 40 | 48 | 24 |
-| Plot spacing | 32 | 40 | 20 |
-| Main title | 48 | 56 | 28 |
-| Plot titles | 32 | 36 | 22 |
-| Legend/grid labels | 24 | 28 | 18 |
-| Captions | 22 | 24 | 16 |
-| Grid line width | 1 | 1.5 | 1 |
+| Page | 1050 × 800 | 1920 × 1080 | 800 × 600 |
+| Outer margin | 12 | 24 | 12 |
+| Plot spacing | 32 | 48 | 20 |
+| Main title | 42 | 64 | 28 |
+| Plot titles | 38 | 48 | 22 |
+| Legend/grid labels | 34 | 40 | 18 |
+| Captions | 34 | 32 | 16 |
+| Title/caption/legend gaps | 16 | 24 | 12 |
+| Tick label gap | 8 | 12 | 6 |
+| Legend markers | 16 | 20 | 10 |
+| Grid line width | 1 | 2 | 1 |
+| Grid cell size | 100 | 120 | 80 |
+| Pin connector width | 1 | 2 | 1 |
 
-Each starts with one cell, no visible titles, captions, legend, grid or axis box,
-and no extra point scaling applied to imported snapshots. The initial plot design
-fills the area inside the margins at scale 1; subsequent layout changes retain
-proportional scaling. Animation retains 150 ms frames and looping playback.
+Each starts with one cell and map mode on, with numbered columns and lettered rows.
+Titles, captions, legends and the axis box start hidden, with no extra point
+scaling applied to imported snapshots. The initial plot design reserves the map
+label bands inside the margins at scale 1, preserving whole-pixel starting values.
+Pixel controls use integer values; layout changes scale the original design and
+round final measurements before fitting and drawing. New animations use 200 ms frames and looping playback;
+saved timings and the legacy 150 ms fallback remain unchanged.
 `default_plot_settings` applies only to new figures. Repository loading uses
 `saved_plot_defaults`, whose historical fallback values must remain unchanged so
 older documents and partial presets do not inherit the new starting profile.
 
 Width and height specify the final exported pixel dimensions, including margins and figure
 elements. `page_layout.py` measures decorations before fitting each plot into
-the reserved rows and columns. Empty cells retain their space. The **stretch plots** checkbox
+the reserved rows and columns. Empty cells retain their space. The **stretch fit** checkbox
 under **Main Figure**, after width and height, applies to every plot, including a
-single-plot figure. Unchecked (the default), it centers each plot using
+single-plot figure. It starts checked for new figures. Unchecked, it centers each plot using
 its captured camera's width-to-height ratio, leaving excess space blank. Imported
 snapshot baselines retain that ratio through camera preset changes. Older figures
 without this setting also keep the snapshot ratio. Missing or
 invalid camera bounds fall back to the initial plot design ratio. Checked,
 it stretches each plot into its cell after reserving annotation space, without
 changing the camera bounds or cropping additional content. Points, borders, grid
-labels, pins, local titles, captions and legends keep uniform style scaling;
+labels, pins, local titles, captions and legends scale with their plots, with
+editor measurements rounded to whole output pixels before drawing;
 figure-level text and shared legends retain their chosen pixel sizes. Both modes
 use the same layout for preview, animation frames and exports, and persist in saved
 figures and figure settings presets. A page too small for its
@@ -112,13 +121,17 @@ as `reserved_only` gaps: they accept plot drops but draw no axes or generated
 annotations until populated.
 
 The settings panel displays actual output pixels for every dimension, margin,
-font and line width, with no resolution control or unit selector. Page dimensions
-are whole pixels; other measurements allow fractional pixels. Values adapt when
+font and line width, with no resolution control or unit selector. Pixel values
+use whole numbers and one-pixel steps. Values adapt when
 the page or reserved grid changes. Differing output sizes display as Mixed.
 Entering a value sets that pixel size for all plots in the current layout, and
-later layout edits scale it proportionally. Older presets' pending size edits
+later layout edits scale it proportionally and round the resulting output sizes.
+Positive strokes remain at least one pixel; text respects Matplotlib's minimum
+font size, rounded up to a whole pixel. Older presets' pending size edits
 also apply to all plots; existing saved per-cell sizes remain intact until edited.
-Figure-level sizes remain fixed. Display rounding never rewrites saved values.
+Figure-level sizes remain fixed. The renderer reserves space for the rounded
+sizes and uses those same values in preview and export. Rounding is transient:
+saved design values retain their precision, preventing drift across resizing.
 SVG files declare the same pixel width and height as raster exports.
 
 `measurements.py` converts between output pixels and the established internal
@@ -128,7 +141,7 @@ protects integer pixel requests from floating-point truncation in Agg. The worke
 resolves size edits using only text and style data. Per-cell design overrides
 retain full precision and travel with compositions, presets and animation settings.
 Results apply only to the unchanged target revision. Older presets with pending
-mm/point edits convert to pixels without rounding their requested values.
+mm/point edits convert to pixels and then round to whole output pixels.
 
 Large static previews render in one persistent spawned Agg process per Figures
 workspace. The GUI keeps the last image visible while a latest-only coordinator

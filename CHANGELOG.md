@@ -4,6 +4,10 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Rename Figures’ “stretch plots” option to “stretch fit” and enable it for new templates. Use whole-pixel controls and round final text, spacing and line measurements before layout and rendering, so adding subplots keeps displayed values consistent with preview and export without rounding saved design values.
+
+- Give new figure templates whole-pixel defaults with map mode enabled, tighter margins, readable labels, and 1050 × 800 publication, 1920 × 1080 presentation, and 800 × 600 animation canvases. Start new animations at 200 ms per frame while retaining existing saved settings.
+
 - Detect macOS Qt SDK paths by their framework contents so the native renderer uses the selected PySide runtime regardless of SDK folder names.
 
 ## 0.3.0 — Prepared

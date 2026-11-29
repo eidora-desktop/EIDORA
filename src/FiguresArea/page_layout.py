@@ -29,6 +29,7 @@ class PageLayout:
     margins: dict
     bands: dict
     content_bands: dict | None = None
+    figure_elements: dict | None = None
 
 
 def legacy_page_layout(renderer, composition, figure):
@@ -108,6 +109,11 @@ def legacy_page_layout(renderer, composition, figure):
 
 
 def measure_page(renderer, composition, figure):
+    from FiguresArea.measurements import rounded_page
+    return rounded_page(renderer, composition, figure)
+
+
+def _measure_page(renderer, composition, figure, *, preserve_bands=False):
     settings = composition.settings
     if settings.layout_version < 2:
         return legacy_page_layout(renderer, composition, figure)
@@ -154,7 +160,7 @@ def measure_page(renderer, composition, figure):
                                  margin_mm=0.0, subplot_margin_mm=0.0, page_padding_mm=(0.,) * 4, layout_version=1)
     plots, legends, origins = {}, dict(global_legends), {}
     for key, cell in sorted(cells.items()):
-        local_settings = plot_settings(reference_settings, cell)
+        local_settings = plot_settings(reference_settings, cell, preserve_bands=preserve_bands)
         if settings.aspect_ratio == 'snapshot':
             local_settings = snapshot_dimensions(local_settings, cell)
         elements = {name: plot_element(element, local_settings) for name, element in composition.figure_elements.items() if element.source_cell == key}

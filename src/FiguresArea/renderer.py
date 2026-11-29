@@ -37,7 +37,7 @@ from matplotlib.textpath import TextToPath
 
 from FiguresArea.appearance_units import diameter_pixels_to_matplotlib_area, pixels_to_points, signed_percent_to_scale
 from FiguresArea.compact_metadata import CompactMetadata
-from FiguresArea.measurements import output_measurements, plot_element
+from FiguresArea.measurements import output_measurements, plot_element, rounded_figure, whole_pixels
 from FiguresArea.domain import FigureComposition, FigureElement, FigurePlotSettings, PlotCell
 
 
@@ -206,6 +206,7 @@ class FigureMatplotlibRenderer:
             progress_callback("Figure export complete", 100)
 
     def build(self, composition: FigureComposition) -> FigureRenderResult:
+        composition = rounded_figure(composition)
         settings = composition.settings
         self._preview_draw_keys = {}
         cells = composition.plot_cells or {(0, 0): PlotCell(row=0, column=0)}
@@ -224,6 +225,8 @@ class FigureMatplotlibRenderer:
             figure.set_dpi(dpi)
         from FiguresArea.page_layout import measure_page
         page = measure_page(self, composition, figure)
+        if page.figure_elements is not None:
+            composition = replace(composition, figure_elements=page.figure_elements)
         figure_width_in, figure_height_in = page.width, page.height
         legends = page.legends
         cells = {key: cells.get(key, PlotCell(*key)) for key in page.plots}
@@ -332,7 +335,8 @@ class FigureMatplotlibRenderer:
                 pin_anchor_points_px=pin_anchor_points,
                 pin_box_anchor_points_px=pin_box_anchor_points,
                 pin_geometries=pin_geometries,
-                plot_measurements={key: output_measurements(rect[4]) for key, rect in page.plots.items()},
+                plot_measurements={key: output_measurements(rect[4], rounded=settings.layout_version >= 2)
+                                   for key, rect in page.plots.items()},
             ),
         )
 
@@ -543,13 +547,16 @@ class FigureMatplotlibRenderer:
             local_settings = (plot_settings or {}).get(element.source_cell, composition.settings)
             element = plot_element(element, local_settings)
             scale = getattr(local_settings, "content_scale", 1.0)
+            if composition.settings.layout_version >= 2:
+                element = replace(element, font_size=whole_pixels(
+                    element.font_size * figure.dpi / 72 * scale, local_settings, 'subtitle_size') * 72 / figure.dpi / scale)
             reference_width = None
             rect = self._element_rect(element, plot_rects, canvas_size_px, local_settings)
             if scale != 1.0 and element.source_cell in plot_rects:
                 x, y, width, height = plot_rects[element.source_cell]
                 reference_width = (local_settings.width_mm if element.direction in {"top", "bottom"} else local_settings.height_mm) / 25.4 * figure.dpi
                 band = self._element_band_px_for_width(element, local_settings, width_px=round(reference_width)) * scale
-                margin = self._element_margin_px(element, local_settings) * scale
+                margin = self._element_margin_mm(element, local_settings) / 25.4 * figure.dpi * scale
                 rect = {"top": (x, y - margin - band, width, band),
                         "bottom": (x, y + height + margin, width, band),
                         "left": (x - margin - band, y, band, height),
