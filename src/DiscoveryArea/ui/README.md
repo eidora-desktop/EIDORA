@@ -5,12 +5,17 @@
 separate layer-settings windows. Other forms own filters, projections and dialogs.
 
 `new_projection_dialog.ui` owns projection setup and its compact memory assessment.
-It follows Run Clustering's scrollable form, spacing, headerless parameter tables
-and separate action footer. Open at a compact height that fits normal controls
-for all methods. Only expanding Advanced grows the window; collapsing it restores
-the compact height. Cap expansion to the available screen and scroll long lists.
-Method edits, defaults and assessment feedback do not resize the window. Both
-tables fit their rows inside the outer scroll area.
+It follows the transfer/run family: 16-pixel padding, 12-pixel section gaps, a system-size context
+heading, source/filter and method/name grids with labels above controls, and
+headerless label/editor tables under Parameters and Advanced headings in one
+shared scroll area. Start at 600 pixels wide with a 180-pixel parameter viewport;
+fit tables to their rows and let only the shared area scroll vertically. Hide
+empty sections. Its Ignored vertical size policy lets the outer form shrink;
+initial sizing includes its explicit minimum height. Extra window height goes
+to the parameter viewport without stretching descriptions. Defaults resets both
+tables while preserving source/name choices. It sits on the left of the fixed
+footer, outside every scroll area, with Cancel and Create Projection adjacent on
+the right below the outcome and quiet separator.
 Match Run Clustering’s footer spacing: hidden assessment and name-error messages
 reserve no space; visible messages use their content height. Name errors appear
 in the footer above the actions. Long assessment messages scroll within a bounded

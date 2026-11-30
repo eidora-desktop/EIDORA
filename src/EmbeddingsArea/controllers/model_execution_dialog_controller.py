@@ -10,8 +10,8 @@ from EmbeddingsArea.domain import (
 )
 from DiscoveryArea.thumbnails.repository import ThumbnailVariantRepository
 from shared.qt.ui_loader import load_ui
-from shared.qt.widgets import require_child
-from shared.qt.item_views import configure_parameter_checkbox, fit_parameter_table_rows
+from shared.qt.widgets import fit_scrolled_dialog_to_contents, require_child
+from shared.qt.item_views import configure_parameter_checkbox, update_parameter_sections
 
 
 class ModelExecutionDialogController:
@@ -36,16 +36,17 @@ class ModelExecutionDialogController:
         self._model_label = require_child(self.dialog, QtWidgets.QLabel, "label_model_value")
         self._inputs = require_child(self.dialog, QtWidgets.QFormLayout, "form_inputs")
         self._execution = require_child(self.dialog, QtWidgets.QFormLayout, "form_execution")
-        self._parameters = require_child(self.dialog, QtWidgets.QTableWidget, "table_advanced_parameters")
-        self._parameters.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-        self._parameters.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Stretch)
-        self._batch_mode = None
+        self._parameters = require_child(self.dialog, QtWidgets.QTableWidget, "table_basic_parameters")
+        self._advanced_parameters = require_child(self.dialog, QtWidgets.QTableWidget, "table_advanced_parameters")
+        self._parameter_scroll = require_child(self.dialog, QtWidgets.QScrollArea, "scroll_parameters")
+        for table in (self._parameters, self._advanced_parameters):
+            table.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+            table.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self._batch_mode = require_child(self.dialog, QtWidgets.QComboBox, "combo_batch_mode")
         self._preparation_summary = require_child(self.dialog, QtWidgets.QLabel, "label_preparation_summary")
-        self._advanced_button = require_child(self.dialog, QtWidgets.QToolButton, "button_advanced_settings")
-        self._advanced_panel = require_child(self.dialog, QtWidgets.QWidget, "panel_advanced_settings")
-        self._advanced_panel.hide()
-        self._advanced_button.toggled.connect(self._toggle_advanced_settings)
         self._thumbnails = require_child(self.dialog, QtWidgets.QCheckBox, "check_create_thumbnails")
+        note = require_child(self.dialog, QtWidgets.QLabel, "label_thumbnails_note")
+        note.setVisible(bool(note.text()))
         self._error = require_child(self.dialog, QtWidgets.QLabel, "label_error")
         self._error.hide()
         self._run = require_child(self.dialog, QtWidgets.QPushButton, "button_run")
@@ -72,7 +73,7 @@ class ModelExecutionDialogController:
         self._update_availability()
         first_input = next(iter(self._input_combos.values()), self._name)
         first_input.setFocus(QtCore.Qt.FocusReason.OtherFocusReason)
-        self._fit_dialog_height()
+        self._fit_dialog_to_screen()
 
     def exec(self) -> str | None:
         try:
@@ -91,31 +92,9 @@ class ModelExecutionDialogController:
             device.addItem("CUDA (NVIDIA GPU)", "cuda")
         device.setCurrentIndex(device.findData("cuda"))
 
-    def _toggle_advanced_settings(self, expanded: bool) -> None:
-        self._advanced_panel.setVisible(expanded)
-        self._advanced_button.setArrowType(
-            QtCore.Qt.ArrowType.DownArrow if expanded else QtCore.Qt.ArrowType.RightArrow
-        )
-        self._fit_dialog_height()
-
-    def _fit_dialog_height(self) -> None:
-        self.dialog.ensurePolished()
-        form = require_child(self.dialog, QtWidgets.QWidget, "panel_run_form")
-        footer = require_child(self.dialog, QtWidgets.QWidget, "panel_footer")
-        # Refresh dynamic rows before measuring their containing panels.
-        for layout in reversed(form.findChildren(QtWidgets.QLayout)):
-            layout.invalidate()
-            layout.activate()
-        footer.layout().activate()
-        form_height = form.layout().totalHeightForWidth(self.dialog.width())
-        footer_height = footer.layout().totalHeightForWidth(self.dialog.width())
-        height = (form_height if form_height >= 0 else form.sizeHint().height()) + (
-            footer_height if footer_height >= 0 else footer.sizeHint().height()
-        )
-        screen = self.dialog.screen()
-        if screen is not None:
-            height = min(height, max(300, screen.availableGeometry().height() - 80))
-        self.dialog.resize(self.dialog.width(), height)
+    def _fit_dialog_to_screen(self) -> None:
+        scroll = require_child(self.dialog, QtWidgets.QScrollArea, "scroll_run_form")
+        fit_scrolled_dialog_to_contents(self.dialog, scroll)
 
     def _load(self, configuration) -> None:
         self._name.setText(configuration.run.label)
@@ -153,6 +132,7 @@ class ModelExecutionDialogController:
         self._clear_form(self._inputs)
         self._clear_form(self._execution)
         self._parameters.setRowCount(0)
+        self._advanced_parameters.setRowCount(0)
         self._preparation_summary.hide()
         self._input_combos = {}
         self._required_input_ids = set()
@@ -160,6 +140,10 @@ class ModelExecutionDialogController:
         self._parameter_widgets = {}
         self._device_combo = None
         model = self._model
+        require_child(self.dialog, QtWidgets.QPushButton, "button_reset_preparation").setEnabled(False)
+        require_child(self.dialog, QtWidgets.QWidget, "panel_execution_device").hide()
+        self._parameter_scroll.hide()
+        self._batch_mode.clear()
         if model is None:
             return
         saved_bindings = {value.input_id: value.source_id for value in configuration.input_bindings}
@@ -179,7 +163,7 @@ class ModelExecutionDialogController:
             combo.setSizeAdjustPolicy(
                 QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
             )
-            combo.setMinimumContentsLength(24)
+            combo.setMinimumContentsLength(12)
             combo.setToolTip("Process available inputs from a registered file-based Media Source")
             combo.addItem("Select a Media Source" if requirement.required else "Not used", "")
             placeholder = combo.model().item(0)
@@ -215,7 +199,7 @@ class ModelExecutionDialogController:
             combo.setCurrentIndex(index if index >= 0 else 0)
             label = "Media Source" if len(requirements) == 1 else requirement.label
             combo.setAccessibleName(label)
-            self._inputs.addRow(f"{label.rstrip(':')}:", combo)
+            self._inputs.addRow(label.rstrip(":"), combo)
             self._input_combos[requirement.id] = combo
             combo.currentIndexChanged.connect(self._update_availability)
         saved = {(value.scope, value.parameter_id): value.value for value in configuration.parameter_values}
@@ -234,16 +218,16 @@ class ModelExecutionDialogController:
                     item.setEnabled(enabled)
                     item.setToolTip(unavailable_device_reason(key) if not enabled else "")
             device.setCurrentIndex(max(0, device.findData(saved.get(("run", "device"), "auto"))))
-            self._execution.addRow("Execution device:", device)
+            self._execution.addRow("Execution device", device)
             self._parameter_readers[("run", "device")] = lambda widget=device: str(widget.currentData())
         batch_value = saved.get(("run", "batch_size"), "auto").strip().casefold()
         options = ('auto', 'high', 'low', '4', '8', '16', '32', '64')
-        self._batch_mode = QtWidgets.QComboBox(self.dialog)
-        self._batch_mode.setObjectName("combo_batch_mode")
         for value in options:
             self._batch_mode.addItem(value.title(), value)
-        self._add_parameter_row("Batch performance", self._batch_mode,
-            "Auto balances speed and memory use; Low uses smaller batches, High tests larger ones. All modes retain resource limits.")
+        self._batch_mode.setToolTip(
+            "Auto balances speed and memory use; Low uses smaller batches, High tests larger ones. All modes retain resource limits."
+        )
+        require_child(self.dialog, QtWidgets.QWidget, "panel_execution_device").setVisible(self._device_combo is not None)
         # Preserve saved sizes outside today's choices (for example batch one).
         if batch_value not in options:
             self._batch_mode.addItem(batch_value, batch_value)
@@ -261,9 +245,9 @@ class ModelExecutionDialogController:
                       else widget.valueChanged if isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox))
                       else widget.textChanged if isinstance(widget, QtWidgets.QLineEdit) else widget.toggled)
             signal.connect(self._update_parameter_conditions)
-        fit_parameter_table_rows(self._parameters)
+        update_parameter_sections(self._parameter_scroll, (self._parameters, self._advanced_parameters))
+        require_child(self.dialog, QtWidgets.QPushButton, "button_reset_preparation").setEnabled(bool(self._parameters.rowCount()))
         self._update_parameter_conditions()
-        require_child(self.dialog, QtWidgets.QPushButton, "button_reset_preparation").setVisible(bool(self._parameter_widgets))
         self._update_source_summary()
         self._set_tab_order()
 
@@ -288,26 +272,24 @@ class ModelExecutionDialogController:
                 lines.append(f"{count:,} {'input' if count == 1 else 'inputs'} · {summary.source.path}")
         label = require_child(self.dialog, QtWidgets.QLabel, "label_source_summary")
         text = "\n".join(lines) if lines else "Select a registered Media Source."
-        changed = label.text() != text
         label.setText(text)
         label.setToolTip("\n".join(lines))
-        if changed and self.dialog.isVisible():
-            self._fit_dialog_height()
 
     def _set_tab_order(self) -> None:
         controls = [*self._input_combos.values(), require_child(self.dialog, QtWidgets.QLineEdit, "edit_output_name")]
         if self._device_combo is not None:
             controls.append(self._device_combo)
+        controls.append(self._batch_mode)
         controls.extend(require_child(self.dialog, QtWidgets.QWidget, name) for name in (
-            "button_enable_cuda", "check_create_thumbnails", "button_advanced_settings",
-            "button_reset_preparation",
+            "button_enable_cuda", "check_create_thumbnails", "scroll_parameters",
         ))
-        for row in range(self._parameters.rowCount()):
-            widget = self._parameters.cellWidget(row, 1)
-            if widget is not None and widget.focusPolicy() & QtCore.Qt.FocusPolicy.TabFocus:
-                controls.append(widget)
+        for table in (self._parameters, self._advanced_parameters):
+            for row in range(table.rowCount()):
+                widget = table.cellWidget(row, 1)
+                if widget is not None and widget.focusPolicy() & QtCore.Qt.FocusPolicy.TabFocus:
+                    controls.append(widget)
         controls.extend(require_child(self.dialog, QtWidgets.QWidget, name) for name in (
-            "button_cancel", "button_run",
+            "button_reset_preparation", "button_cancel", "button_run",
         ))
         for previous, following in zip(controls, controls[1:]):
             QtWidgets.QWidget.setTabOrder(previous, following)
@@ -481,7 +463,6 @@ class ModelExecutionDialogController:
     def _show_error(self, message: str) -> None:
         self._error.setText(message)
         self._error.setVisible(bool(message))
-        self._fit_dialog_height()
 
     @staticmethod
     def _clear_form(form: QtWidgets.QFormLayout) -> None:

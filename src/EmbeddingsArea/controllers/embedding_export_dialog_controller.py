@@ -16,8 +16,8 @@ from EmbeddingsArea.exchange.formats import (
     COMMON_EXPORT_FORMATS,
     FORMATS,
     FORMAT_STRUCTURES,
-    STRUCTURE_LABELS,
 )
+from shared.qt.table_preview import set_preview_continuation
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
 
@@ -62,6 +62,7 @@ class EmbeddingExportDialogController:
         self.compression_check = self._widget(QtWidgets.QCheckBox, "check_export_compression")
         self.shard_size = self._widget(QtWidgets.QSpinBox, "spin_export_shard_size")
         self.dataset_summary = self._widget(QtWidgets.QLabel, "label_export_dataset_summary")
+        self.dataset_title = self._widget(QtWidgets.QLabel, "label_export_dataset_title")
         self.preview_table = self._widget(QtWidgets.QTableView, "table_export_embedding_preview")
         self.preview_text = self._widget(QtWidgets.QPlainTextEdit, "text_export_embedding_preview")
         self.preview_status = self._widget(QtWidgets.QLabel, "label_export_embedding_preview_status")
@@ -69,6 +70,13 @@ class EmbeddingExportDialogController:
         self.show_button = self._widget(QtWidgets.QPushButton, "button_show_export")
         self.export_button = self._widget(QtWidgets.QPushButton, "button_apply")
         self.cancel_button = self._widget(QtWidgets.QPushButton, "button_close")
+        self.options_button = self._widget(QtWidgets.QToolButton, "button_export_options")
+        self.options_panel = self._widget(QtWidgets.QWidget, "group_export_advanced")
+        self.identifier_status = self._widget(QtWidgets.QLabel, "label_export_identifier_status")
+        self.identifier_status.hide()
+        self.options_panel.hide()
+        self.preview_text.hide()
+        self.show_button.hide()
 
         self.preview_model = QtGui.QStandardItemModel(self.dialog)
         self.preview_table.setModel(self.preview_model)
@@ -85,6 +93,11 @@ class EmbeddingExportDialogController:
         self.executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="embedding-export"
         )
+        self.validation_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="export-identifiers")
+        self.validation_future = None
+        self._validation_cancel = threading.Event()
+        self._validation_key = object()
+        self._identifier_valid = False
         self.future = None
         self.operation = None
         self.export_path = None
@@ -138,11 +151,11 @@ class EmbeddingExportDialogController:
         self.identifier_combo.clear()
         self.identifier_combo.addItem("Loading identifiers…", None)
         self.identifier_combo.blockSignals(False)
-        self.preview_status.setText("Checking available identifier columns…")
+        self.preview_status.setText("Loading identifier fields…")
         self.export_button.setEnabled(False)
         self._submit(
             "identifiers",
-            self.service.exchange.list_export_identifier_columns,
+            self.service.exchange.export_identifier_choices,
             self.run_id,
             cancel_check=self._cancel_event.is_set,
         )
@@ -170,11 +183,53 @@ class EmbeddingExportDialogController:
             'Export requires a unique identifier for every vector. Add or fix an identifier column.'
         )
 
+    def _validate_identifier(self) -> None:
+        key = None if self._format_suffix() == ".npy" else self._metadata_column()
+        if key == self._validation_key:
+            return
+        self._validation_cancel.set()
+        if self.validation_future is not None:
+            self.validation_future.cancel()
+        self._validation_cancel = threading.Event()
+        self._validation_key = key
+        self.validation_future = None
+        self._identifier_valid = key is None
+        self.identifier_status.setText("Checking the selected identifier…" if key is not None else "")
+        self.identifier_status.setVisible(key is not None)
+        if key is not None:
+            self.validation_future = self.validation_executor.submit(
+                self.service.exchange.validate_export_identifier, self.run_id, key,
+                cancel_check=self._validation_cancel.is_set,
+            )
+            self.timer.start()
+
+    def _poll_identifier(self) -> None:
+        if self.validation_future is None or not self.validation_future.done():
+            return
+        future, self.validation_future = self.validation_future, None
+        try:
+            self._identifier_valid = future.result()
+            message = ("" if self._identifier_valid else
+                       "Choose an identifier with a unique, nonempty value for every vector.")
+        except Exception as exc:
+            self._identifier_valid = False
+            message = f"Could not validate identifiers: {exc}"
+        self.identifier_status.setText(message)
+        self.identifier_status.setVisible(bool(message))
+        self._update_export_ready()
+
+    def _update_export_ready(self) -> None:
+        self.export_button.setEnabled(bool(
+            self._identifier_valid and self._last_preview and self._last_preview["total"] > 0
+            and self.future is None and not self._preview_pending
+        ))
+
     def _configure_dtype_items(self) -> None:
         for index, value in enumerate(("preserve", "float32", "float16")):
             self.dtype_combo.setItemData(index, value)
 
     def _connect_signals(self) -> None:
+        self._connect(self.options_button.toggled, self._toggle_options)
         self._connect(self.format_combo.currentIndexChanged, self._format_changed)
         self._connect(self.structure_combo.currentIndexChanged, self._request_preview)
         self._connect(self.identifier_combo.currentIndexChanged, self._request_preview)
@@ -185,13 +240,21 @@ class EmbeddingExportDialogController:
         self._connect(self.cancel_button.clicked, self._cancel_or_close)
         self._connect(self.show_button.clicked, self._show_export_location)
 
+    def _toggle_options(self, expanded: bool) -> None:
+        self.options_panel.setVisible(expanded)
+        self.options_button.setArrowType(
+            QtCore.Qt.ArrowType.DownArrow if expanded else QtCore.Qt.ArrowType.RightArrow
+        )
+
     def _format_changed(self, *_args) -> None:
         suffix = self._format_suffix()
         selected_structure = self.structure_combo.currentData()
         self.structure_combo.blockSignals(True)
         self.structure_combo.clear()
         for structure in FORMAT_STRUCTURES.get(suffix, ()):
-            self.structure_combo.addItem(STRUCTURE_LABELS[structure], structure)
+            label = {"matrix": "Vector matrix", "records": "Identifier + vector",
+                     "wide": "Dimension columns"}[structure]
+            self.structure_combo.addItem(label, structure)
         structure_index = self.structure_combo.findData(selected_structure)
         self.structure_combo.setCurrentIndex(max(0, structure_index))
         self.structure_combo.setEnabled(
@@ -214,9 +277,13 @@ class EmbeddingExportDialogController:
         if not self._identifier_choices and self._format_suffix() != ".npy":
             self._preview_pending = True
             return
+        if self.operation == "export":
+            return
+        self._validate_identifier()
+        self._last_preview = None
+        self.export_button.setEnabled(False)
         if self.future is not None:
-            if self.operation != "export":
-                self._preview_pending = True
+            self._preview_pending = True
             return
         self._preview_pending = False
         self.preview_status.setText("Updating export preview…")
@@ -240,7 +307,7 @@ class EmbeddingExportDialogController:
         tabular = preview["preview_kind"] == "table"
         self.preview_table.setVisible(tabular)
         self.preview_text.setVisible(not tabular)
-        self.preview_text.setPlainText(preview["primary_content"])
+        self.preview_text.setPlainText(preview["primary_content"] + ("\n..." if preview["total"] > preview["shown"] else ""))
         self.preview_model.clear()
         self.preview_model.setHorizontalHeaderLabels(list(preview["columns"]))
         for row in preview["rows"]:
@@ -255,6 +322,7 @@ class EmbeddingExportDialogController:
                     )
                 items.append(item)
             self.preview_model.appendRow(items)
+        set_preview_continuation(self.preview_model, preview["shown"], preview["total"])
         if self.preview_model.columnCount():
             self.preview_table.resizeColumnToContents(0)
         self.preview_table.horizontalHeader().setStretchLastSection(
@@ -265,15 +333,16 @@ class EmbeddingExportDialogController:
         dimension_text = (
             f"{preview['shown_dimensions']:,} of {preview['dimensions']:,} dimensions"
         )
+        self.dataset_title.setText(preview['label'])
         self.dataset_summary.setText(
-            f"{preview['label']} · {preview['total']:,} vectors × "
+            f"{preview['total']:,} vectors × "
             f"{preview['dimensions']:,} dimensions · {preview['dtype']}"
         )
         self.preview_status.setText(
             f"Previewing the first {preview['shown']:,} of {preview['total']:,} vectors "
-            f"and {dimension_text}."
+            f"and {dimension_text}. Vector values are illustrative."
         )
-        self.export_button.setEnabled(preview["total"] > 0)
+        self._update_export_ready()
         self._update_output_plan(estimated_size=estimated_size)
 
     def _update_output_plan(self, *_args, estimated_size=None) -> None:
@@ -299,7 +368,7 @@ class EmbeddingExportDialogController:
         )
 
     def _export_to_file(self, *_args) -> None:
-        if self.future is not None or self._last_preview is None:
+        if not self.export_button.isEnabled():
             return
         suffix = self._format_suffix()
         label = FORMATS[suffix]
@@ -315,7 +384,7 @@ class EmbeddingExportDialogController:
         self._start_export(output)
 
     def _start_export(self, output: Path) -> None:
-        if self._last_preview is None:
+        if not self.export_button.isEnabled():
             return
         self._cancel_event.clear()
         total = int(self._last_preview["total"])
@@ -379,6 +448,9 @@ class EmbeddingExportDialogController:
         self.timer.start()
 
     def _poll(self) -> None:
+        self._poll_identifier()
+        if self.future is None and self.validation_future is None:
+            self.timer.stop()
         if self.operation == "export":
             with self._progress_lock:
                 completed, total = self._progress_value
@@ -393,7 +465,8 @@ class EmbeddingExportDialogController:
         operation = self.operation
         future, self.future = self.future, None
         self.operation = None
-        self.timer.stop()
+        if self.validation_future is None:
+            self.timer.stop()
         try:
             result = future.result()
         except formats.ExportCancelledError:
@@ -467,6 +540,10 @@ class EmbeddingExportDialogController:
         if self._disposed:
             return
         self._disposed = True
+        self._validation_cancel.set()
+        if self.validation_future is not None:
+            self.validation_future.cancel()
+        self.validation_executor.shutdown(wait=wait, cancel_futures=True)
         self.timer.stop()
         self._finish_status_activity()
         for signal, callback in reversed(self.connections):
@@ -486,7 +563,7 @@ class EmbeddingExportDialogController:
         self.structure_combo.setEnabled(self.structure_combo.count() > 1)
         self.dtype_combo.setEnabled(True)
         self.compression_check.setEnabled(suffix in self._COMPRESSIBLE_FORMATS)
-        self.export_button.setEnabled(self._last_preview is not None)
+        self._update_export_ready()
 
     def _set_options_enabled(self, enabled) -> None:
         for widget in (
@@ -516,7 +593,7 @@ class EmbeddingExportDialogController:
     def _update_identifier_option(self) -> None:
         vectors_only = self._format_suffix() == ".npy"
         self.identifier_label.setText(
-            "Identifier (not exported):" if vectors_only else "Identifier:"
+            "Identifier (not exported)" if vectors_only else "Identifier"
         )
         self.identifier_combo.setEnabled(
             bool(self._identifier_choices) and not vectors_only and self.operation != "export"

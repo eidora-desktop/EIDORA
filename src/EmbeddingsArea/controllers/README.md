@@ -47,3 +47,8 @@ the coordinator requests optional thumbnails through the main window. Media owns
 that separate job and its errors; the current workspace stays open and the footer
 tracks the background job. Project changes and shutdown suppress
 the handoff. Existing or pending thumbnails suppress duplicate default jobs.
+
+`reduction_dialog_controller.py` configures one fixed-source reduction, inspects
+its source in a plain-data worker, and submits to the existing execution
+coordinator. The vector-data panel opens it for Reduce Dimensions, Retry and
+Run Again; the destination card owns progress, reports and cancellation.

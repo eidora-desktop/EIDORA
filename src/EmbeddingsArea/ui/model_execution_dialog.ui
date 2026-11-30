@@ -1,116 +1,303 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <ui version="4.0">
  <class>dialog_model_execution</class>
  <widget class="QDialog" name="dialog_model_execution">
   <property name="geometry">
-   <rect><x>0</x><y>0</y><width>560</width><height>450</height></rect>
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>600</width>
+    <height>640</height>
+   </rect>
   </property>
-  <property name="minimumSize"><size><width>420</width><height>0</height></size></property>
-  <property name="windowTitle"><string>Run Embedding Model</string></property>
-  <property name="surfaceRole" stdset="0"><string>panel</string></property>
-  <layout class="QVBoxLayout" name="layout_root" stretch="1,0">
-   <property name="spacing"><number>0</number></property>
-   <property name="leftMargin"><number>0</number></property>
-   <property name="topMargin"><number>0</number></property>
-   <property name="rightMargin"><number>0</number></property>
-   <property name="bottomMargin"><number>0</number></property>
+  <property name="minimumSize">
+   <size>
+    <width>420</width>
+    <height>0</height>
+   </size>
+  </property>
+  <property name="windowTitle">
+   <string>Run Embedding Model</string>
+  </property>
+  <property name="surfaceRole" stdset="0">
+   <string>panel</string>
+  </property>
+  <layout class="QVBoxLayout" name="layout_root" stretch="0,1,0">
+   <item>
+    <layout class="QVBoxLayout" name="layout_model_heading">
+     <property name="spacing">
+      <number>4</number>
+     </property>
+     <item>
+      <widget class="QLabel" name="label_model_value">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="font">
+        <font>
+         <bold>true</bold>
+        </font>
+       </property>
+       <property name="text">
+        <string>Embedding model</string>
+       </property>
+       <property name="textFormat">
+        <enum>Qt::TextFormat::PlainText</enum>
+       </property>
+       <property name="wordWrap">
+        <bool>true</bool>
+       </property>
+       <property name="textInteractionFlags">
+        <set>Qt::TextInteractionFlag::TextSelectableByMouse</set>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="label_model_details">
+       <property name="text">
+        <string>Model details</string>
+       </property>
+       <property name="textFormat">
+        <enum>Qt::TextFormat::PlainText</enum>
+       </property>
+       <property name="wordWrap">
+        <bool>true</bool>
+       </property>
+       <property name="textRole" stdset="0">
+        <string>secondary</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
    <item>
     <widget class="QScrollArea" name="scroll_run_form">
-     <property name="frameShape"><enum>QFrame::Shape::NoFrame</enum></property>
-     <property name="widgetResizable"><bool>true</bool></property>
+     <property name="frameShape">
+      <enum>QFrame::Shape::NoFrame</enum>
+     </property>
+     <property name="widgetResizable">
+      <bool>true</bool>
+     </property>
      <widget class="QWidget" name="panel_run_form">
-      <property name="surfaceRole" stdset="0"><string>panel</string></property>
-      <layout class="QVBoxLayout" name="layout_run_form">
-       <property name="spacing"><number>18</number></property>
-       <property name="leftMargin"><number>22</number></property>
-       <property name="topMargin"><number>22</number></property>
-       <property name="rightMargin"><number>22</number></property>
-       <property name="bottomMargin"><number>22</number></property>
+      <property name="surfaceRole" stdset="0">
+       <string>panel</string>
+      </property>
+      <layout class="QVBoxLayout" name="layout_run_form" stretch="0,0,0,0,1">
        <item>
-        <layout class="QVBoxLayout" name="layout_model_heading">
-         <property name="spacing"><number>4</number></property>
-         <item>
-          <widget class="QLabel" name="label_model_value">
-           <property name="sizePolicy"><sizepolicy hsizetype="Ignored" vsizetype="Preferred"><horstretch>0</horstretch><verstretch>0</verstretch></sizepolicy></property>
-           <property name="font"><font><pointsize>18</pointsize><bold>true</bold></font></property>
-           <property name="text"><string>Embedding model</string></property>
-           <property name="textFormat"><enum>Qt::TextFormat::PlainText</enum></property>
-           <property name="wordWrap"><bool>true</bool></property>
-           <property name="textInteractionFlags"><set>Qt::TextInteractionFlag::TextSelectableByMouse</set></property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QLabel" name="label_model_details">
-           <property name="text"><string>Model details</string></property>
-           <property name="textFormat"><enum>Qt::TextFormat::PlainText</enum></property>
-           <property name="wordWrap"><bool>true</bool></property>
-           <property name="textRole" stdset="0"><string>secondary</string></property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item>
-        <widget class="QWidget" name="panel_inputs">
-         <layout class="QVBoxLayout" name="layout_inputs">
-          <property name="spacing"><number>6</number></property>
-          <property name="leftMargin"><number>0</number></property>
-          <property name="topMargin"><number>0</number></property>
-          <property name="rightMargin"><number>0</number></property>
-          <property name="bottomMargin"><number>0</number></property>
-          <item>
-           <layout class="QFormLayout" name="form_inputs">
-            <property name="fieldGrowthPolicy"><enum>QFormLayout::FieldGrowthPolicy::AllNonFixedFieldsGrow</enum></property>
-            <property name="rowWrapPolicy"><enum>QFormLayout::RowWrapPolicy::DontWrapRows</enum></property>
-            <property name="horizontalSpacing"><number>12</number></property>
-            <property name="verticalSpacing"><number>8</number></property>
-           </layout>
-          </item>
-          <item>
-           <widget class="QLabel" name="label_source_summary">
-            <property name="sizePolicy"><sizepolicy hsizetype="Ignored" vsizetype="Preferred"><horstretch>0</horstretch><verstretch>0</verstretch></sizepolicy></property>
-            <property name="text"><string>Select a registered Media Source.</string></property>
-            <property name="textFormat"><enum>Qt::TextFormat::PlainText</enum></property>
-            <property name="wordWrap"><bool>true</bool></property>
-            <property name="textRole" stdset="0"><string>secondary</string></property>
+        <widget class="QWidget" name="panel_run_fields">
+         <layout class="QGridLayout" name="layout_run_fields" columnstretch="1,1">
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+          <property name="horizontalSpacing">
+           <number>16</number>
+          </property>
+          <item row="0" column="0">
+           <widget class="QWidget" name="panel_inputs">
+            <layout class="QVBoxLayout" name="layout_inputs">
+             <property name="spacing">
+              <number>6</number>
+             </property>
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <item>
+              <layout class="QFormLayout" name="form_inputs">
+               <property name="fieldGrowthPolicy">
+                <enum>QFormLayout::FieldGrowthPolicy::AllNonFixedFieldsGrow</enum>
+               </property>
+               <property name="horizontalSpacing">
+                <number>12</number>
+               </property>
+               <property name="rowWrapPolicy">
+                <enum>QFormLayout::RowWrapPolicy::WrapAllRows</enum>
+               </property>
+               <property name="verticalSpacing">
+                <number>6</number>
+               </property>
+              </layout>
+             </item>
+            </layout>
            </widget>
+          </item>
+          <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignTop">
+           <layout class="QFormLayout" name="layout_output_name">
+            <property name="fieldGrowthPolicy">
+             <enum>QFormLayout::FieldGrowthPolicy::AllNonFixedFieldsGrow</enum>
+            </property>
+            <property name="horizontalSpacing">
+             <number>12</number>
+            </property>
+            <item row="0" column="0">
+             <widget class="QLabel" name="label_output_name">
+              <property name="buddy">
+               <cstring>edit_output_name</cstring>
+              </property>
+              <property name="text">
+               <string>Output name</string>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="1">
+             <widget class="QLineEdit" name="edit_output_name" />
+            </item>
+            <property name="rowWrapPolicy">
+             <enum>QFormLayout::RowWrapPolicy::WrapAllRows</enum>
+            </property>
+            <property name="verticalSpacing">
+             <number>6</number>
+            </property>
+           </layout>
           </item>
          </layout>
         </widget>
        </item>
        <item>
-        <layout class="QFormLayout" name="layout_output_name">
-         <property name="fieldGrowthPolicy"><enum>QFormLayout::FieldGrowthPolicy::AllNonFixedFieldsGrow</enum></property>
-         <property name="horizontalSpacing"><number>12</number></property>
-         <property name="verticalSpacing"><number>8</number></property>
-         <item row="0" column="0">
-          <widget class="QLabel" name="label_output_name">
-           <property name="text"><string>Output name:</string></property>
-           <property name="buddy"><cstring>edit_output_name</cstring></property>
-          </widget>
-         </item>
-         <item row="0" column="1"><widget class="QLineEdit" name="edit_output_name"/></item>
-        </layout>
+        <widget class="QLabel" name="label_source_summary">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="text">
+          <string>Select a registered Media Source.</string>
+         </property>
+         <property name="textFormat">
+          <enum>Qt::TextFormat::PlainText</enum>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+         <property name="textRole" stdset="0">
+          <string>secondary</string>
+         </property>
+        </widget>
        </item>
        <item>
         <widget class="QWidget" name="panel_execution">
          <layout class="QVBoxLayout" name="layout_execution">
-          <property name="spacing"><number>6</number></property>
-          <property name="leftMargin"><number>0</number></property>
-          <property name="topMargin"><number>0</number></property>
-          <property name="rightMargin"><number>0</number></property>
-          <property name="bottomMargin"><number>0</number></property>
+          <property name="spacing">
+           <number>6</number>
+          </property>
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
           <item>
-           <layout class="QFormLayout" name="form_execution">
-            <property name="fieldGrowthPolicy"><enum>QFormLayout::FieldGrowthPolicy::AllNonFixedFieldsGrow</enum></property>
-            <property name="rowWrapPolicy"><enum>QFormLayout::RowWrapPolicy::DontWrapRows</enum></property>
-            <property name="horizontalSpacing"><number>12</number></property>
-            <property name="verticalSpacing"><number>8</number></property>
+           <layout class="QHBoxLayout" name="layout_execution_fields" stretch="1,1">
+            <property name="spacing">
+             <number>16</number>
+            </property>
+            <item>
+             <widget class="QWidget" name="panel_execution_device">
+              <layout class="QFormLayout" name="form_execution">
+               <property name="fieldGrowthPolicy">
+                <enum>QFormLayout::FieldGrowthPolicy::AllNonFixedFieldsGrow</enum>
+               </property>
+               <property name="horizontalSpacing">
+                <number>12</number>
+               </property>
+               <property name="rowWrapPolicy">
+                <enum>QFormLayout::RowWrapPolicy::WrapAllRows</enum>
+               </property>
+               <property name="verticalSpacing">
+                <number>6</number>
+               </property>
+               <property name="leftMargin">
+                <number>0</number>
+               </property>
+               <property name="topMargin">
+                <number>0</number>
+               </property>
+               <property name="rightMargin">
+                <number>0</number>
+               </property>
+               <property name="bottomMargin">
+                <number>0</number>
+               </property>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QWidget" name="panel_execution_batch">
+              <layout class="QFormLayout" name="form_batch_performance">
+               <property name="leftMargin">
+                <number>0</number>
+               </property>
+               <property name="topMargin">
+                <number>0</number>
+               </property>
+               <property name="rightMargin">
+                <number>0</number>
+               </property>
+               <property name="bottomMargin">
+                <number>0</number>
+               </property>
+               <property name="rowWrapPolicy">
+                <enum>QFormLayout::RowWrapPolicy::WrapAllRows</enum>
+               </property>
+               <property name="fieldGrowthPolicy">
+                <enum>QFormLayout::FieldGrowthPolicy::AllNonFixedFieldsGrow</enum>
+               </property>
+               <property name="verticalSpacing">
+                <number>6</number>
+               </property>
+               <item row="0" column="0">
+                <widget class="QLabel" name="label_batch_performance">
+                 <property name="text">
+                  <string>Batch performance</string>
+                 </property>
+                 <property name="buddy">
+                  <cstring>combo_batch_mode</cstring>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QComboBox" name="combo_batch_mode" />
+               </item>
+              </layout>
+             </widget>
+            </item>
            </layout>
           </item>
           <item alignment="Qt::AlignmentFlag::AlignLeft">
            <widget class="QPushButton" name="button_enable_cuda">
-            <property name="text"><string>Enable NVIDIA GPU…</string></property>
-            <property name="autoDefault"><bool>false</bool></property>
+            <property name="text">
+             <string>Enable NVIDIA GPU…</string>
+            </property>
+            <property name="autoDefault">
+             <bool>false</bool>
+            </property>
            </widget>
           </item>
          </layout>
@@ -119,144 +306,523 @@
        <item>
         <widget class="QWidget" name="panel_thumbnails">
          <layout class="QVBoxLayout" name="layout_thumbnails">
-          <property name="spacing"><number>3</number></property>
-          <property name="leftMargin"><number>0</number></property>
-          <property name="topMargin"><number>0</number></property>
-          <property name="rightMargin"><number>0</number></property>
-          <property name="bottomMargin"><number>0</number></property>
+          <property name="spacing">
+           <number>3</number>
+          </property>
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
           <item>
            <widget class="QCheckBox" name="check_create_thumbnails">
-            <property name="text"><string>Create Preview Assets (with default settings)</string></property>
-            <property name="toolTip"><string>Created after the embedding run completes</string></property>
+            <property name="text">
+             <string>Create Preview Assets (with default settings)</string>
+            </property>
+            <property name="toolTip">
+             <string>Created after the embedding run completes</string>
+            </property>
            </widget>
           </item>
           <item>
            <widget class="QLabel" name="label_thumbnails_note">
-            <property name="text"><string></string></property>
-            <property name="indent"><number>22</number></property>
-            <property name="wordWrap"><bool>true</bool></property>
-            <property name="textRole" stdset="0"><string>secondary</string></property>
-           </widget>
-          </item>
-         </layout>
-        </widget>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="layout_parameter_actions">
-         <item>
-          <widget class="QToolButton" name="button_advanced_settings">
-           <property name="text"><string>Advanced settings &amp;&amp; parameters</string></property>
-           <property name="accessibleName"><string>Advanced settings &amp; parameters</string></property>
-           <property name="checkable"><bool>true</bool></property>
-           <property name="toolButtonStyle"><enum>Qt::ToolButtonStyle::ToolButtonTextBesideIcon</enum></property>
-           <property name="autoRaise"><bool>true</bool></property>
-           <property name="arrowType"><enum>Qt::ArrowType::RightArrow</enum></property>
-          </widget>
-         </item>
-         <item><spacer name="spacer_parameter_actions"><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
-         <item>
-          <widget class="QPushButton" name="button_reset_preparation">
-           <property name="text"><string>Restore defaults</string></property>
-           <property name="toolTip"><string>Restore model preparation defaults</string></property>
-           <property name="autoDefault"><bool>false</bool></property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item>
-        <widget class="QWidget" name="panel_advanced_settings">
-         <layout class="QVBoxLayout" name="layout_advanced_settings">
-          <property name="spacing"><number>12</number></property>
-          <property name="leftMargin"><number>0</number></property>
-          <property name="topMargin"><number>0</number></property>
-          <property name="rightMargin"><number>0</number></property>
-          <property name="bottomMargin"><number>0</number></property>
-          <item>
-           <widget class="QLabel" name="label_preparation_summary">
-            <property name="wordWrap"><bool>true</bool></property>
-            <property name="textFormat"><enum>Qt::TextFormat::PlainText</enum></property>
-            <property name="textInteractionFlags"><set>Qt::TextInteractionFlag::TextSelectableByMouse</set></property>
-            <property name="textRole" stdset="0"><string>secondary</string></property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QTableWidget" name="table_advanced_parameters">
-            <property name="columnCount"><number>2</number></property>
-            <property name="wordWrap"><bool>false</bool></property>
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
+            <property name="text">
+             <string />
             </property>
-            <property name="verticalScrollBarPolicy">
-             <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+            <property name="indent">
+             <number>22</number>
             </property>
-            <property name="horizontalScrollBarPolicy">
-             <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
-            </property>
-            <property name="sizeAdjustPolicy">
-             <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustIgnored</enum>
-            </property>
-            <property name="alternatingRowColors">
+            <property name="wordWrap">
              <bool>true</bool>
             </property>
-            <property name="showGrid">
-             <bool>false</bool>
+            <property name="textRole" stdset="0">
+             <string>secondary</string>
             </property>
-            <property name="gridRole" stdset="0">
-             <string>subtle</string>
-            </property>
-            <attribute name="horizontalHeaderVisible">
-             <bool>false</bool>
-            </attribute>
-            <attribute name="verticalHeaderVisible">
-             <bool>false</bool>
-            </attribute>
-            <property name="focusPolicy"><enum>Qt::FocusPolicy::NoFocus</enum></property>
-            <property name="selectionMode"><enum>QAbstractItemView::SelectionMode::NoSelection</enum></property>
-            <property name="editTriggers"><set>QAbstractItemView::EditTrigger::NoEditTriggers</set></property>
            </widget>
-
           </item>
          </layout>
         </widget>
        </item>
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QScrollArea" name="scroll_parameters">
+         <property name="widgetResizable">
+          <bool>true</bool>
+         </property>
+         <property name="frameShape">
+          <enum>QFrame::Shape::NoFrame</enum>
+         </property>
+         <property name="horizontalScrollBarPolicy">
+          <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+         </property>
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>180</height>
+          </size>
+         </property>
+         <widget class="QWidget" name="panel_parameters">
+          <property name="surfaceRole" stdset="0">
+           <string>panel</string>
+          </property>
+          <layout class="QVBoxLayout" name="layout_parameter_sections">
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <item>
+            <widget class="QWidget" name="panel_basic_parameters">
+             <layout class="QVBoxLayout" name="layout_panel_basic_parameters">
+              <item>
+               <layout class="QHBoxLayout" name="layout_parameters_heading" stretch="0,1">
+                <item>
+                 <widget class="QLabel" name="label_parameters_title">
+                  <property name="text">
+                   <string>Parameters</string>
+                  </property>
+                  <property name="font">
+                   <font>
+                    <bold>true</bold>
+                   </font>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QWidget" name="line_parameters_heading">
+                  <property name="minimumSize">
+                   <size>
+                    <width>0</width>
+                    <height>1</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>16777215</width>
+                    <height>1</height>
+                   </size>
+                  </property>
+                  <property name="surfaceRole" stdset="0">
+                   <string>group</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="QLabel" name="label_preparation_summary">
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+                <property name="textFormat">
+                 <enum>Qt::TextFormat::PlainText</enum>
+                </property>
+                <property name="textInteractionFlags">
+                 <set>Qt::TextInteractionFlag::TextSelectableByMouse</set>
+                </property>
+                <property name="textRole" stdset="0">
+                 <string>secondary</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QTableWidget" name="table_basic_parameters">
+                <property name="columnCount">
+                 <number>2</number>
+                </property>
+                <property name="wordWrap">
+                 <bool>false</bool>
+                </property>
+                <property name="sizeAdjustPolicy">
+                 <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustIgnored</enum>
+                </property>
+                <property name="alternatingRowColors">
+                 <bool>true</bool>
+                </property>
+                <property name="showGrid">
+                 <bool>false</bool>
+                </property>
+                <property name="gridRole" stdset="0">
+                 <string>subtle</string>
+                </property>
+                <attribute name="horizontalHeaderVisible">
+                 <bool>false</bool>
+                </attribute>
+                <attribute name="verticalHeaderVisible">
+                 <bool>false</bool>
+                </attribute>
+                <property name="focusPolicy">
+                 <enum>Qt::FocusPolicy::NoFocus</enum>
+                </property>
+                <property name="selectionMode">
+                 <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+                </property>
+                <property name="editTriggers">
+                 <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
+                </property>
+                <property name="horizontalScrollBarPolicy">
+                 <enum>Qt::ScrollBarPolicy::ScrollBarAsNeeded</enum>
+                </property>
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>1</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="verticalScrollBarPolicy">
+                 <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+                </property>
+               </widget>
+              </item>
+              <property name="spacing">
+               <number>6</number>
+              </property>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QWidget" name="panel_advanced_parameters">
+             <layout class="QVBoxLayout" name="layout_panel_advanced_parameters">
+              <item>
+               <layout class="QHBoxLayout" name="layout_advanced_heading" stretch="0,1">
+                <item>
+                 <widget class="QLabel" name="label_advanced_parameters_title">
+                  <property name="text">
+                   <string>Advanced</string>
+                  </property>
+                  <property name="font">
+                   <font>
+                    <bold>true</bold>
+                   </font>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QWidget" name="line_advanced_heading">
+                  <property name="minimumSize">
+                   <size>
+                    <width>0</width>
+                    <height>1</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>16777215</width>
+                    <height>1</height>
+                   </size>
+                  </property>
+                  <property name="surfaceRole" stdset="0">
+                   <string>group</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>0</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="QTableWidget" name="table_advanced_parameters">
+                <property name="columnCount">
+                 <number>2</number>
+                </property>
+                <property name="wordWrap">
+                 <bool>false</bool>
+                </property>
+                <property name="sizeAdjustPolicy">
+                 <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustIgnored</enum>
+                </property>
+                <property name="alternatingRowColors">
+                 <bool>true</bool>
+                </property>
+                <property name="showGrid">
+                 <bool>false</bool>
+                </property>
+                <property name="gridRole" stdset="0">
+                 <string>subtle</string>
+                </property>
+                <attribute name="horizontalHeaderVisible">
+                 <bool>false</bool>
+                </attribute>
+                <attribute name="verticalHeaderVisible">
+                 <bool>false</bool>
+                </attribute>
+                <property name="focusPolicy">
+                 <enum>Qt::FocusPolicy::NoFocus</enum>
+                </property>
+                <property name="selectionMode">
+                 <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+                </property>
+                <property name="editTriggers">
+                 <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
+                </property>
+                <property name="horizontalScrollBarPolicy">
+                 <enum>Qt::ScrollBarPolicy::ScrollBarAsNeeded</enum>
+                </property>
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>1</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="verticalScrollBarPolicy">
+                 <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+                </property>
+               </widget>
+              </item>
+              <property name="spacing">
+               <number>6</number>
+              </property>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <spacer name="spacer_parameter_sections">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>0</width>
+               <height>0</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Ignored">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+        </widget>
+       </item>
+       <property name="spacing">
+        <number>12</number>
+       </property>
       </layout>
      </widget>
+     <property name="horizontalScrollBarPolicy">
+      <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+     </property>
     </widget>
    </item>
    <item>
     <widget class="QWidget" name="panel_footer">
-     <property name="surfaceRole" stdset="0"><string>area</string></property>
      <layout class="QVBoxLayout" name="layout_footer">
-      <property name="spacing"><number>8</number></property>
-      <property name="leftMargin"><number>22</number></property>
-      <property name="topMargin"><number>12</number></property>
-      <property name="rightMargin"><number>22</number></property>
-      <property name="bottomMargin"><number>12</number></property>
+      <item>
+       <widget class="QLabel" name="label_run_outcome">
+        <property name="text">
+         <string>Creates embeddings from the selected Media Sources. Progress appears in Embeddings.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="textFormat">
+         <enum>Qt::TextFormat::PlainText</enum>
+        </property>
+        <property name="textRole" stdset="0">
+         <string>secondary</string>
+        </property>
+       </widget>
+      </item>
       <item>
        <widget class="QLabel" name="label_error">
-        <property name="text"><string/></property>
-        <property name="wordWrap"><bool>true</bool></property>
-        <property name="textFormat"><enum>Qt::TextFormat::PlainText</enum></property>
-        <property name="textRole" stdset="0"><string>error</string></property>
+        <property name="text">
+         <string />
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="textFormat">
+         <enum>Qt::TextFormat::PlainText</enum>
+        </property>
+        <property name="textRole" stdset="0">
+         <string>error</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QWidget" name="line_run_footer">
+        <property name="surfaceRole" stdset="0">
+         <string>group</string>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>1</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>16777215</width>
+          <height>1</height>
+         </size>
+        </property>
        </widget>
       </item>
       <item>
        <layout class="QHBoxLayout" name="layout_buttons">
-        <property name="spacing"><number>8</number></property>
-        <item><spacer name="button_spacer"><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property></spacer></item>
-        <item><widget class="QPushButton" name="button_cancel"><property name="text"><string>Cancel</string></property><property name="autoDefault"><bool>false</bool></property></widget></item>
-        <item><widget class="QPushButton" name="button_run"><property name="text"><string>Run Model</string></property><property name="default"><bool>true</bool></property></widget></item>
+        <property name="spacing">
+         <number>8</number>
+        </property>
+        <item>
+         <widget class="QPushButton" name="button_reset_preparation">
+          <property name="toolTip">
+           <string>Restore model preparation defaults</string>
+          </property>
+          <property name="autoDefault">
+           <bool>false</bool>
+          </property>
+          <property name="text">
+           <string>Defaults</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="button_spacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>20</width>
+            <height>0</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+        <item>
+         <widget class="QPushButton" name="button_cancel">
+          <property name="text">
+           <string>Cancel</string>
+          </property>
+          <property name="autoDefault">
+           <bool>false</bool>
+          </property>
+          <property name="minimumSize">
+           <size>
+            <width>96</width>
+            <height>0</height>
+           </size>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="button_run">
+          <property name="text">
+           <string>Run Model</string>
+          </property>
+          <property name="default">
+           <bool>true</bool>
+          </property>
+          <property name="minimumSize">
+           <size>
+            <width>96</width>
+            <height>0</height>
+           </size>
+          </property>
+         </widget>
+        </item>
        </layout>
       </item>
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <property name="spacing">
+       <number>8</number>
+      </property>
      </layout>
+     <property name="surfaceRole" stdset="0">
+      <string>panel</string>
+     </property>
     </widget>
    </item>
+   <property name="leftMargin">
+    <number>16</number>
+   </property>
+   <property name="topMargin">
+    <number>16</number>
+   </property>
+   <property name="rightMargin">
+    <number>16</number>
+   </property>
+   <property name="bottomMargin">
+    <number>16</number>
+   </property>
+   <property name="spacing">
+    <number>12</number>
+   </property>
   </layout>
  </widget>
- <tabstops><tabstop>edit_output_name</tabstop><tabstop>check_create_thumbnails</tabstop><tabstop>button_advanced_settings</tabstop><tabstop>button_reset_preparation</tabstop><tabstop>button_cancel</tabstop><tabstop>button_run</tabstop></tabstops>
- <resources/>
- <connections/>
+ <tabstops>
+  <tabstop>edit_output_name</tabstop>
+  <tabstop>check_create_thumbnails</tabstop>
+  <tabstop>scroll_parameters</tabstop>
+  <tabstop>button_reset_preparation</tabstop>
+  <tabstop>button_cancel</tabstop>
+  <tabstop>button_run</tabstop>
+ </tabstops>
+ <resources />
+ <connections />
 </ui>

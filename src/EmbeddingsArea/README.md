@@ -118,33 +118,33 @@ ONNX configs require top-level `bibtex` with self-contained model references.
 text in artifact provenance. Citation reports prefer this frozen BibTeX and
 retain metadata-based fallbacks for older saved runs.
 
-Vector Data’s **Reduction** tab creates reusable analysis vectors with PCA,
+Vector Data’s **Reduce Dimensions…** card-menu action opens a dedicated
+**Dimensionality Reduction** dialog to create reusable analysis vectors with PCA,
 Incremental PCA, UMAP or Metric MDS. Discovery Projections remain separate 2D
 views; clustering uses the selected vector dataset, never display coordinates.
-PCA is the default, with an Incremental checkbox for batch fitting. UMAP exposes
-neighbors, input distance and minimum distance; Metric MDS fits distance magnitudes
-and reports normalized stress. Compact parameter tables show only relevant rows;
-UMAP minimum distance is in the main table. Restore defaults restores the visible
-settings; the random seed (42), MDS initializations (1), iteration limit (300) and
-tolerance (1e-6) use internal request defaults recorded in the saved provenance
-and shown under Technical details. There is no advanced-parameters section.
-The parameter area uses the clustering dialog’s `panel` surface and full-width
-editors; its separate bottom action area uses the card’s `group` surface.
-Method explanations are tooltips, with only
-a vector-size estimate beside Restore defaults and actual errors below the controls.
-Metric MDS checks available RAM only after Reduce dimensions is clicked;
-insufficient RAM produces a warning popup. The worker checks again before fitting. The Name field names the new vector dataset.
-`embedding_run_row.ui` owns the tables and editors; the controller moves the
-Designer-defined editors into table cells and hides their staging panel. All
-tab pages are measured explicitly, including wrapped text, to reserve one shared
-height independently of the active tab. Scrollable pages contribute their minimum
-heights rather than their preferred viewport sizes, keeping the Reduction form
-compact. The reset row has 7 px bottom padding and 6 px spacing above it, with no
-expanding spacer.
+The fixed source heading shows its label, vector count and dimensions. Method
+and Output name stay above one shared parameter scroll area. Parameters contains
+target dimensions and the method's distance/neighborhood controls; Advanced
+contains Incremental PCA and is hidden for other methods. The fixed footer holds
+the vector-size estimate, outcome, inline validation, Defaults, Cancel and
+**Create Reduced Vector Data**. Defaults preserves the name and method; changing
+methods loads their normal defaults. Source inspection runs off the GUI thread.
+
+`reduction_dialog.ui` owns the form and parameter editors, which the controller
+moves into table cells. The dialog follows the run-dialog sizing, theme and
+scrolling conventions. PCA is the default. The random seed (42), MDS
+initializations (1), iteration limit (300) and tolerance (1e-6) use internal request
+defaults recorded in provenance and shown under Technical details. Metric MDS
+checks available RAM only after creation is requested; submission errors remain
+inline with the configuration preserved. The worker checks again before fitting.
+The dialog closes after submission and the new card owns job progress.
 
 Reduction always creates a new vector dataset with its own ID and artifact.
 The original vectors and their record, bindings and caches remain unchanged; users
-can delete them separately. The output name is editable; duplicates receive `_2`,
+can delete them separately. The suggested output name uses the source embedding's
+current label followed by the reduction method and dimensions, including when the
+source is itself reduced. Clustering names likewise use the embedding label rather
+than its model name. The output name is editable; duplicates receive `_2`,
 `_3`, and so on automatically, including names reserved by pending reductions.
 An empty name falls back to “Reduced embeddings”. Publication rejects existing destination IDs transactionally.
 Vector payload estimates exclude metadata and fitted transforms. 64-bit inputs use
@@ -154,9 +154,8 @@ seed and library versions. PCA saves retained variance and its fitted mean/compo
 UMAP and MDS save coordinates and the recipe, without a reusable fitted transform.
 Retained variance and MDS stress describe the representation, not cluster quality.
 UMAP changes neighborhood geometry, density and separation; compare downstream
-clusters with those from original vectors. MDS uses dense pairwise matrices; the UI
-shows the cost of one matrix and the worker checks this necessary allocation against
-available memory before fitting. Actual fitting requires more memory.
+clusters with those from original vectors. MDS uses dense pairwise matrices; submission and the worker check this necessary
+allocation against available memory before fitting. Actual fitting requires more memory.
 
 Saved reduction and per-run clustering preprocessing share PCA fitting in
 `reduction/pca.py`. Clustering's optional **PCA for this run** remains off by default
@@ -168,9 +167,11 @@ Creating a reduced copy immediately creates its destination card and opens its
 bar and cancellation; the original card retains its existing status and history.
 The destination identity stays the same when its saved artifact is published.
 Failed or cancelled unpublished copies remain visible until dismissed or the
-project is closed. Their Reduction tab can start a new reduction from the original
-saved vectors while that source is available; the failed attempt remains separate
-from the new result. Unavailable-data placeholders are omitted from the form.
+project is closed. Their **Retry…** menu action reopens the dialog with the original
+source and recorded settings; the failed attempt remains separate from the new
+result. Completed reductions offer **Run Again…** against their original source,
+while **Reduce Dimensions…** uses the selected reduced dataset as a new source.
+If the original source was removed, repetition reports that it is unavailable.
 Reduction uses the same progress bar and Cancel button as
 embedding generation. These controls remain available with details collapsed;
 Pause is disabled because PCA does not support resumable fitting.

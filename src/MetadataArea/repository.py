@@ -482,6 +482,23 @@ class MetadataRepository:
     def column_values_by_id(self, column_name: str) -> dict[int, MetadataValue]:
         return dict(self.column_items(column_name))
 
+    def column_values_for_ids(self, column_name: str, metadata_ids) -> dict[int, MetadataValue]:
+        """Read one field for specific canonical items, without scanning the table."""
+        self._validate_column_name(column_name)
+        ids = list(dict.fromkeys(int(value) for value in metadata_ids if value is not None))
+        values = {}
+        with closing(self._connect()) as connection:
+            for offset in range(0, len(ids), 500):
+                batch = ids[offset:offset + 500]
+                placeholders = ','.join('?' for _ in batch)
+                rows = connection.execute(
+                    f"SELECT id, {self._quote_identifier(column_name)} FROM {self.sql_table} "
+                    f"WHERE id IN ({placeholders})", batch,
+                )
+                values.update((int(row[0]), decode_value(row[1]) if isinstance(row[1], bytes)
+                               else display_value(row[1]).strip()) for row in rows)
+        return values
+
     def column_has_lists(self, column_name: str) -> bool:
         self._validate_column_name(column_name)
         with closing(self._connect()) as connection:

@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from shared.naming import name_error, name_key
+from shared.qt.overlay_shadow import OverlayShadow
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
 
@@ -38,12 +39,7 @@ class NameDialogController(QtCore.QObject):
         # retain their opaque themed backgrounds.
         self.dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground)
         self._box = require_child(self.dialog, QtWidgets.QFrame, "frame_name_box")
-        self._shadow = QtWidgets.QGraphicsDropShadowEffect(self._box)
-        self._shadow.setBlurRadius(18)
-        self._shadow.setOffset(0, 2)
-        self._box.setGraphicsEffect(self._shadow)
-        self._update_shadow_color()
-        self._box.installEventFilter(self)
+        self._shadow = OverlayShadow(self._box)
         self.dialog.setAccessibleName(title)
         self._requested_anchor = anchor
         self._anchor = QtCore.QPoint()
@@ -166,13 +162,7 @@ class NameDialogController(QtCore.QObject):
         y = max(vertical.top(), min(y, vertical.bottom() - height + 1))
         self.dialog.move(x, y)
 
-    def _update_shadow_color(self) -> None:
-        dark = self._box.palette().color(QtGui.QPalette.ColorRole.Window).lightness() < 128
-        self._shadow.setColor(QtGui.QColor(0, 0, 0, 130 if dark else 75))
-
     def eventFilter(self, watched, event) -> bool:
-        if watched is self._box and event.type() == QtCore.QEvent.Type.PaletteChange:
-            self._update_shadow_color()
         if watched is self.dialog:
             if event.type() == QtCore.QEvent.Type.Show:
                 self._position()

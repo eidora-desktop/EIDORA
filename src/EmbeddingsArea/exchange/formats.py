@@ -129,8 +129,8 @@ def render_preview(
     provenance: dict | None = None,
     include_provenance: bool = True,
 ) -> str:
-    """Render every sampled vector in the logical structure of its output format."""
-    matrix, identifiers = validate(matrix, identifiers)
+    """Illustrate sample rows; full identifier validation is a separate operation."""
+    matrix, _ = validate(matrix)
     suffix = ALIASES.get(format_suffix.lower(), format_suffix.lower())
     structures = FORMAT_STRUCTURES.get(suffix, ())
     structure = str(structure or (structures[0] if structures else ""))

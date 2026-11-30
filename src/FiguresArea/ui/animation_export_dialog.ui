@@ -1,7 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <ui version="4.0">
  <class>dialog_animation_export</class>
- <widget class="QDialog" name="dialog_animation_export"><property name="surfaceRole" stdset="0"><string>panel</string></property>
+ <widget class="QDialog" name="dialog_animation_export">
+  <property name="surfaceRole" stdset="0">
+   <string>panel</string>
+  </property>
   <property name="geometry">
    <rect>
     <x>0</x>
@@ -51,7 +54,7 @@
        <number>0</number>
       </property>
       <item alignment="Qt::AlignmentFlag::AlignTop">
-       <widget class="QWidget" name="widget" native="true">
+       <widget class="QWidget" name="panel_animation_export_0" native="true">
         <property name="minimumSize">
          <size>
           <width>0</width>
@@ -63,7 +66,7 @@
           <number>0</number>
          </property>
          <item row="0" column="1">
-          <widget class="QWidget" name="widget" native="true">
+          <widget class="QWidget" name="panel_animation_export_1" native="true">
            <property name="sizePolicy">
             <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
              <horstretch>0</horstretch>
@@ -99,7 +102,7 @@
             <item>
              <widget class="QPushButton" name="button_browse_animation_export_destination">
               <property name="text">
-               <string>browse…</string>
+               <string>Browse…</string>
               </property>
              </widget>
             </item>
@@ -114,7 +117,7 @@
           </widget>
          </item>
          <item row="1" column="1" alignment="Qt::AlignmentFlag::AlignLeft">
-          <widget class="QWidget" name="widget" native="true">
+          <widget class="QWidget" name="panel_animation_export_2" native="true">
            <layout class="QHBoxLayout" name="horizontalLayout_3">
             <property name="spacing">
              <number>12</number>
@@ -132,7 +135,7 @@
              <number>0</number>
             </property>
             <item>
-             <widget class="QWidget" name="widget" native="true">
+             <widget class="QWidget" name="panel_animation_export_3" native="true">
               <layout class="QHBoxLayout" name="horizontalLayout_2">
                <property name="spacing">
                 <number>3</number>
@@ -224,7 +227,7 @@
                   <string>Keep width and height proportional when changing export size</string>
                  </property>
                  <property name="text">
-                  <string/>
+                  <string />
                  </property>
                  <property name="icon">
                   <iconset>
@@ -271,7 +274,7 @@
           </widget>
          </item>
          <item row="2" column="1" alignment="Qt::AlignmentFlag::AlignLeft">
-          <widget class="QWidget" name="widget" native="true">
+          <widget class="QWidget" name="panel_animation_export_4" native="true">
            <layout class="QHBoxLayout" name="horizontalLayout_4">
             <property name="spacing">
              <number>6</number>
@@ -327,7 +330,7 @@
                <string>Smooth gradients when colors are reduced</string>
               </property>
               <property name="text">
-               <string>use dithering</string>
+               <string>Use dithering</string>
               </property>
               <property name="checked">
                <bool>true</bool>
@@ -348,7 +351,7 @@
        </widget>
       </item>
       <item>
-       <widget class="QWidget" name="widget" native="true">
+       <widget class="QWidget" name="panel_animation_export_5" native="true">
         <layout class="QHBoxLayout" name="layout_animation_export_configuration_buttons">
          <property name="spacing">
           <number>12</number>
@@ -385,7 +388,7 @@
          <item>
           <widget class="QPushButton" name="button_start_animation_export">
            <property name="text">
-            <string>Save GIF</string>
+            <string>Export GIF</string>
            </property>
            <property name="default">
             <bool>true</bool>
@@ -398,6 +401,18 @@
      </layout>
     </widget>
    </item>
+   <property name="leftMargin">
+    <number>12</number>
+   </property>
+   <property name="topMargin">
+    <number>12</number>
+   </property>
+   <property name="rightMargin">
+    <number>12</number>
+   </property>
+   <property name="bottomMargin">
+    <number>12</number>
+   </property>
   </layout>
  </widget>
  <tabstops>
@@ -407,6 +422,6 @@
   <tabstop>button_cancel_animation_export</tabstop>
   <tabstop>button_start_animation_export</tabstop>
  </tabstops>
- <resources/>
- <connections/>
+ <resources />
+ <connections />
 </ui>

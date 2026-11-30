@@ -14,6 +14,7 @@ class ThemeColors:
     area: str
     panel: str
     group: str
+    card: str
     overlay: str
     inset_shadow: str
     inset_highlight: str
@@ -32,6 +33,7 @@ THEMES = {
         area="#1D1C1D",
         panel="#2C2B2C",
         group="#3D3C3E",
+        card="#3D3C3E",
         overlay="#4B4A4C",
         inset_shadow="#0B0A0B",
         inset_highlight="#4F4E50",
@@ -44,30 +46,77 @@ THEMES = {
         error_text="#FF8A80",
     ),
     "light": ThemeColors(
-        window="#D9DADB",
-        area="#E3E4E5",
-        panel="#ECEDEE",
-        group="#F5F5F6",
-        overlay="#ECEDEE",
+        window="#CFCFCF",
+        area="#E2E2E2",
+        panel="#F1F1F1",
+        group="#F6F6F6",
+        card="#FFFFFF",
+        overlay="#FAFAFB",
         inset_shadow="#C2C3C5",
         inset_highlight="#FFFFFF",
         grid_line="#D8D9DB",
         header_background="#D4D5D7",
         text="#202023",
-        secondary_text="#5C5E64",
+        secondary_text="#56585E",
         selection_background="#BFC2C7",
         control_border="#5F6268",
-        error_text="#B3261E",
+        error_text="#A8241C",
     ),
 }
-SURFACE_ROLES = ("window", "area", "panel", "group", "overlay", "view")
+SURFACE_ROLES = ("window", "area", "panel", "group", "card", "overlay", "view")
 INTERACTION_STYLE = """
+QMenu {{
+    background-color: {overlay};
+    color: {text};
+}}
+QMenu::item {{ background-color: transparent; }}
+QMenu::item:selected:enabled {{
+    background-color: {selection_background};
+    color: {text};
+}}
+QMenu::item:disabled {{ color: {secondary_text}; }}
+QMenu::separator {{
+    background-color: {grid_line};
+    height: 1px;
+    margin: 4px 6px;
+}}
+QComboBox QAbstractItemView {{
+    background-color: {overlay};
+    color: {text};
+}}
+QComboBox QAbstractItemView:disabled,
+QComboBox QAbstractItemView::item:disabled {{ color: {secondary_text}; }}
+QTabBar[documentMode="true"] {{
+    background-color: transparent;
+    qproperty-drawBase: 0;
+}}
+QTabBar[documentMode="true"]::tab {{
+    background-color: {group};
+    color: {text};
+    border: 1px solid {grid_line};
+    padding: 4px 16px;
+}}
+QTabBar[documentMode="true"]::tab:hover:enabled,
+QTabBar[documentMode="true"]::tab:selected {{
+    background-color: {selection_background};
+    border-color: {control_border};
+}}
+QTabBar[documentMode="true"]::tab:disabled {{ color: {secondary_text}; }}
 QWidget[surfaceRole="window"] {{ background-color: {window}; }}
 QWidget[surfaceRole="area"] {{ background-color: {area}; }}
 QWidget[surfaceRole="panel"] {{ background-color: {panel}; }}
 QWidget[surfaceRole="group"] {{ background-color: {group}; }}
+QWidget[surfaceRole="card"] {{ background-color: {card}; }}
+QFrame[surfaceRole="card"] {{
+    border: 1px solid {grid_line};
+    border-radius: 4px;
+}}
 QWidget[surfaceRole="overlay"] {{ background-color: {overlay}; }}
 QWidget[surfaceRole="view"] {{ background-color: {view_background}; }}
+QFrame#frame_layer_settings QGroupBox {{
+    border: 1px solid {control_border};
+    border-radius: 4px;
+}}
 QPushButton, QToolButton {{
     background-color: {group};
     color: {text};
@@ -331,7 +380,9 @@ class ThemeController(QtCore.QObject):
                 surface_color,
             )
             widget.setPalette(palette)
-            widget.setAutoFillBackground(True)
+            # Rounded frames paint their own background; a rectangular
+            # palette fill would leak past the styled corners.
+            widget.setAutoFillBackground(role != "card" and not isinstance(widget, QtWidgets.QGroupBox))
             widget.update()
 
 
@@ -409,6 +460,7 @@ def _apply_interaction_style(app: QtWidgets.QApplication, colors: ThemeColors) -
         header_background=colors.header_background,
         grid_line=colors.grid_line,
         group=colors.group,
+        card=colors.card,
         window=colors.window,
         area=colors.area,
         panel=colors.panel,

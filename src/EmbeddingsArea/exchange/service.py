@@ -37,7 +37,7 @@ from EmbeddingsArea.exchange.importer import (
     source_fingerprint,
 )
 from EmbeddingsArea.runtime.artifacts import ArtifactStore
-from EmbeddingsArea.runtime.readers import load_embeddings_payload_with_ids
+from EmbeddingsArea.runtime.readers import load_embeddings_payload_with_ids, read_embedding_format
 
 
 LOGGER = logging.getLogger(__name__)
@@ -803,6 +803,32 @@ class EmbeddingExchangeService:
             "shard_count": len(destinations),
         }
 
+    def export_identifier_choices(self, run_id, *, cancel_check=None):
+        """List candidates from schema; validation belongs to the selected field."""
+        self._check_export_cancelled(cancel_check)
+        return (("Source identifier", ""), *(
+            (column.label, column.name) for column in self.metadata.list_columns()
+        ))
+
+    def validate_export_identifier(self, run_id, metadata_column="", *, cancel_check=None):
+        """Validate only the chosen identifier, in cancellable input batches."""
+        total = self.runs.count_run_inputs(run_id)
+        seen = set()
+        for offset in range(0, total, 5000):
+            self._check_export_cancelled(cancel_check)
+            inputs = self.runs.fetch_run_inputs(run_id, limit=5000, offset=offset)
+            values = (self.metadata.column_values_for_ids(
+                metadata_column, (item.metadata_row_id for item in inputs)
+            ) if metadata_column else {})
+            for item in inputs:
+                value = str(values.get(item.metadata_row_id, "") if metadata_column
+                            else item.source_key).strip()
+                if not value or value in seen:
+                    return False
+                seen.add(value)
+        self._check_export_cancelled(cancel_check)
+        return total > 0 and len(seen) == total
+
     def list_export_identifier_columns(
         self,
         run_id: str,
@@ -863,50 +889,29 @@ class EmbeddingExchangeService:
         limit = max(0, min(int(limit), 25))
         dimension_limit = max(1, min(int(dimension_limit), 50))
         run_dir = self.project.paths.embeddings / ".runs" / run_id
-        object_ids = []
-        vector_parts = []
-        source_identifiers = []
-        remaining = limit
-        for chunk_ids, chunk_vectors, chunk_names in ArtifactStore(
-            run_dir
-        ).iter_chunks_with_names():
-            self._check_export_cancelled(cancel_check)
-            take = min(remaining, len(chunk_vectors))
-            if take:
-                object_ids.extend(int(value) for value in chunk_ids[:take])
-                vector_parts.append(np.asarray(chunk_vectors[:take]))
-                source_identifiers.extend(str(value) for value in chunk_names[:take])
-                remaining -= take
-            if remaining == 0:
-                break
-        if vector_parts:
-            matrix = np.concatenate(vector_parts, axis=0)
-        else:
-            matrix, source_identifiers, artifact_ids, _provenance = (
-                load_embeddings_payload_with_ids(Path(run.artifact_path))
-            )
-            matrix = matrix[:limit]
-            source_identifiers = source_identifiers[:limit]
-            object_ids = [int(value) for value in artifact_ids[:limit]]
+        self._check_export_cancelled(cancel_check)
+        header_path = (run_dir if (run_dir / "chunks" / "emb_000000.npy").exists()
+                       else Path(run.artifact_path))
+        dimensions, source_dtype = read_embedding_format(header_path)
+        output_dtype = np.dtype(source_dtype if dtype == "preserve" else dtype)
+        inputs = self.runs.fetch_run_inputs(run_id, limit=limit)
+        # Illustrate the output structure without opening vector payloads.
+        matrix = np.full((len(inputs), min(dimensions, dimension_limit)),
+                         0.125 if output_dtype.kind == "f" else 1, dtype=output_dtype)
+        self._check_export_cancelled(cancel_check)
         format_suffix = formats.ALIASES.get(format_suffix, format_suffix)
         structures = formats.FORMAT_STRUCTURES.get(format_suffix, ())
         structure = structure or (structures[0] if structures else "")
         if structure not in structures:
             raise ValueError("Choose a supported export structure.")
-        if dtype != "preserve":
-            matrix = matrix.astype(dtype, copy=False)
         if metadata_column:
-            values = self.metadata.column_values_by_id(metadata_column)
-            _known_ordinals, metadata_id_by_ordinal = (
-                self.runs.input_metadata_ids_by_ordinal(run_id)
+            values = self.metadata.column_values_for_ids(
+                metadata_column, (item.metadata_row_id for item in inputs)
             )
-            identifiers = [
-                values.get(metadata_id_by_ordinal.get(ordinal), "")
-                for ordinal in object_ids
-            ]
+            identifiers = [values.get(item.metadata_row_id, "") for item in inputs]
         else:
-            identifiers = source_identifiers
-        dimensions = int(matrix.shape[1]) if matrix.ndim == 2 else 0
+            identifiers = [item.source_key for item in inputs]
+        self._check_export_cancelled(cancel_check)
         formats.validate_export_options(
             format_suffix,
             identifiers,
@@ -942,6 +947,7 @@ class EmbeddingExchangeService:
             "total": total,
             "dimensions": dimensions,
             "shown_dimensions": int(preview_matrix.shape[1]),
+            "illustrative_vectors": True,
             "dtype": str(matrix.dtype),
             "estimated_bytes": total * dimensions * item_size,
             "columns": preview_columns,

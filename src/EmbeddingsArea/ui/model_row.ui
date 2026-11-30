@@ -12,7 +12,7 @@
    <enum>QFrame::Shape::NoFrame</enum>
   </property>
   <property name="surfaceRole" stdset="0">
-   <string>view</string>
+   <string>panel</string>
   </property>
   <layout class="QVBoxLayout" name="layout_row_container">
    <property name="leftMargin">
@@ -36,7 +36,7 @@
       <enum>QFrame::Shape::StyledPanel</enum>
      </property>
      <property name="surfaceRole" stdset="0">
-      <string>group</string>
+      <string>card</string>
      </property>
      <layout class="QVBoxLayout" name="layout_card_root">
       <property name="leftMargin">

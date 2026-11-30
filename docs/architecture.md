@@ -293,10 +293,17 @@ enabled state; Qt still dims disabled icons. Contrast tests cover theme-owned
 text on surfaces (4.5:1) and active-control outlines (3:1).
 
 Designer surfaces declare a dynamic string property (`stdset="0"`):
-`surfaceRole` is `window`, `area`, `panel`, `group`, `overlay`, or `view`. The main shell
-uses `window`, area pages use `area`, visible panels/dialogs/cards use `panel`,
-and control groups use `group`. The shared naming box uses `overlay`: a lighter
-surface in dark mode, matching the existing panel color in light mode.
+`surfaceRole` is `window`, `area`, `panel`, `group`, `card`, `overlay`, or `view`. The main shell
+uses `window`, area pages use `area`, visible panels/dialogs use `panel`,
+and control groups use `group`. Media Source, Preview Asset, Model and Vector Data rows use `card`:
+white in light mode and the existing group gray in dark mode, with a thin rounded
+grid-line outline. Their frameless lists and row gaps use `panel`, so cards sit
+directly on the panel background; embedded data tables retain native view
+backgrounds and frames. The shared naming box uses `overlay`: a lighter surface
+in dark mode and near-white in light mode. Discovery layer settings use `group`
+for the outer box and `panel` for the inner groups, with thin rounded outlines.
+Both popup types place opaque Designer frames inside transparent margins with
+a shared theme-aware shadow.
 The derived `view` role uses the native
 `QPalette.Base` color so a surface can match list, tree, and table backgrounds.
 On Linux, the controller supplies a complete fallback palette only when the

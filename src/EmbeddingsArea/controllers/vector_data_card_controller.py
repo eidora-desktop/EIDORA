@@ -105,10 +105,6 @@ class VectorDataCardController(QtCore.QObject):
         self.cluster_tree = require_child(self.widget, QtWidgets.QTreeWidget, "tree_clustering_runs")
         self.add_clustering = require_child(self.widget, QtWidgets.QPushButton, "button_add_clustering")
 
-        from EmbeddingsArea.controllers.reduction_panel_controller import ReductionPanelController
-        self.reduction_tab = require_child(self.widget, QtWidgets.QWidget, "tab_reduction")
-        self.reduction = ReductionPanelController(self.reduction_tab, run_id, coordinator)
-
         # Match the standard table-row baseline used by Metadata's Group Panel.
         detail_row_height = self.info.style().pixelMetric(
             QtWidgets.QStyle.PixelMetric.PM_HeaderDefaultSectionSizeVertical, None, self.info
@@ -141,7 +137,7 @@ class VectorDataCardController(QtCore.QObject):
     def dataset(self):
         return self._dataset
 
-    def update(self, run, dataset, records, model_label: str, info_loader, *, reduction_source=None) -> None:
+    def update(self, run, dataset, records, model_label: str, info_loader) -> None:
         self._execution_note = dataset.execution_note if dataset else ""
         self._run, self._dataset = run, dataset
         self._info_loader = info_loader
@@ -173,10 +169,6 @@ class VectorDataCardController(QtCore.QObject):
             "Cluster this vector data"
             if dataset is not None else "Complete or import vector data before clustering"
         )
-        # An unpublished retry uses its original vectors only in Reduction;
-        # the card itself still represents the failed or cancelled attempt.
-        source_run, source_dataset = reduction_source or (run, dataset)
-        self.reduction.update(source_run, source_dataset, model_label)
         self._update_status()
         self._update_progress_report()
         self._pending_records = list(records)
@@ -682,7 +674,7 @@ class VectorDataCardController(QtCore.QObject):
         try:
             # Measure every page so switching tabs cannot change the height.
             # Scrollable views contribute only their minimums; their preferred
-            # viewport sizes otherwise add empty space around the reduction form.
+            # viewport sizes otherwise add empty space around the card details.
             frame = self.tabs.style().pixelMetric(QtWidgets.QStyle.PixelMetric.PM_DefaultFrameWidth, None, self.tabs)
             page_width = max(1, self.tabs.contentsRect().width() - 2 * frame)
             page_height = 0
@@ -693,8 +685,6 @@ class VectorDataCardController(QtCore.QObject):
                 if layout is not None:
                     layout.activate()
                 preferred = max(page.minimumSizeHint().height(), page.minimumHeight())
-                if page is self.reduction_tab:
-                    preferred = max(preferred, page.sizeHint().height())
                 if layout is not None and layout.hasHeightForWidth():
                     preferred = max(preferred, layout.totalHeightForWidth(page_width))
                 page_height = max(page_height, preferred)

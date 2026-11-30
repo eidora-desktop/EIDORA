@@ -97,7 +97,6 @@ class VectorDataPanelController(UiPanelController):
                 if run.state != EmbeddingRunState.DRAFT or self._coordinator.state("embedding", run.id)
             ]
             saved_ids = {run.id for run in runs}
-            saved_runs = {run.id: run for run in runs}
             runs.extend(run for run in self._coordinator.reduction_card_runs() if run.id not in saved_ids)
             runs.sort(key=lambda run: self._sort_key(run, datasets.get(run.id)))
             details = {}
@@ -126,15 +125,7 @@ class VectorDataPanelController(UiPanelController):
             self._items[run.id].setData(0, QtCore.Qt.ItemDataRole.AccessibleTextRole, run.label)
             dataset = datasets.get(run.id)
             records, model_label = details[run.id]
-            reduction_source = None
-            state = self._coordinator.reduction_state(run.id)
-            if dataset is None and state is not None and state.state in {"failed", "cancelled"}:
-                source_run = saved_runs.get(state.source_run_id)
-                source_dataset = datasets.get(state.source_run_id)
-                if source_run is not None and source_dataset is not None:
-                    reduction_source = (source_run, source_dataset)
-            card.update(run, dataset, records, model_label, self._info_loader(run, dataset, model_label),
-                        reduction_source=reduction_source)
+            card.update(run, dataset, records, model_label, self._info_loader(run, dataset, model_label))
             live = self._coordinator.state("embedding", run.id)
             if live is not None and live.state == "running":
                 running_ids.add(run.id)
@@ -202,6 +193,27 @@ class VectorDataPanelController(UiPanelController):
                 pass
         self.refresh()
 
+    def open_reduction(self, run_id, *, recipe=None):
+        if self._session is None:
+            return
+        from EmbeddingsArea.controllers.reduction_dialog_controller import ReductionDialogController
+        try:
+            dataset = next((value for value in self._session.datasets.list_datasets()
+                            if value.run_id == run_id), None)
+            if dataset is None:
+                raise ValueError("The original source vector data is no longer available. Choose another source to reduce.")
+            run = self._session.runs.require_run(run_id)
+            controller = ReductionDialogController(self._coordinator, run, dataset, recipe=recipe)
+        except Exception as exc:
+            self._show_status(str(exc))
+            return
+        self._dialogs.add(controller)
+        try:
+            controller.widget.exec()
+        finally:
+            controller.dispose()
+            self._dialogs.discard(controller)
+
     def refresh_clustering_groups(self): self.refresh()
 
     def _create_card(self, run_id):
@@ -233,6 +245,7 @@ class VectorDataPanelController(UiPanelController):
         elif action == "pause": self._coordinator.pause_embedding(run_id)
         elif action == "cancel": self._coordinator.cancel("embedding", run_id)
         elif action == "cluster": self.open_clustering(run_id)
+        elif action == "reduce": self.open_reduction(run_id)
         elif action == "menu": self._run_menu(run_id, payload)
 
     def _run_menu(self, run_id, anchor):
@@ -243,25 +256,41 @@ class VectorDataPanelController(UiPanelController):
         reduction = self._coordinator.reduction_state(run_id)
         if reduction is not None and reduction.display_run is not None and reduction.state in {"failed", "cancelled"}:
             menu = QtWidgets.QMenu(anchor)
+            retry = menu.addAction("Retry…")
+            menu.addSeparator()
             dismiss = menu.addAction("Dismiss")
-            if menu.exec(anchor.mapToGlobal(QtCore.QPoint(0, anchor.height()))) == dismiss:
+            selected = menu.exec(anchor.mapToGlobal(QtCore.QPoint(0, anchor.height())))
+            if selected == retry:
+                self.open_reduction(reduction.source_run_id, recipe=reduction.operation)
+            elif selected == dismiss:
                 QtCore.QTimer.singleShot(0, self.widget, lambda: self._coordinator.dismiss_reduction(run_id))
             return
         run = self._session.runs.require_run(run_id)
         dataset = next((v for v in self._session.datasets.list_datasets() if v.run_id == run_id), None)
         live = self._coordinator.state("embedding", run_id); active = live is not None and live.state in _ACTIVE
         clustering_active = self._run_has_active_clustering(run_id)
+        card = self._cards.get(run_id)
+        recipe = None
+        summary_error = ""
+        if dataset and card is not None:
+            try:
+                recipe = (card._artifact_summary().get("provenance") or {}).get("reduction")
+            except (OSError, ValueError) as exc:
+                summary_error = f"Cannot read vector data: {exc}"
         checkpoint = self._session.runs.inspect_run_checkpoint(run_id)
         menu = QtWidgets.QMenu(anchor)
-        model_run = bool(run.selected_model_id)
+        model_run = bool(run.selected_model_id) and not recipe and not summary_error
         resume = menu.addAction("Resume") if model_run and run.state in _RECOVERABLE and checkpoint.get("resumable") else None
         retry = menu.addAction("Retry…") if model_run and dataset is None and not active and resume is None else None
         again = menu.addAction("Run Again…") if dataset else None
         if again is not None:
-            again.setEnabled(model_run and run.state == EmbeddingRunState.COMPLETED and not active)
+            again.setEnabled(bool(recipe or model_run) and run.state == EmbeddingRunState.COMPLETED and not active)
             if not again.isEnabled():
-                again.setToolTip("Complete a model run successfully before using Run Again")
-        if any(action is not None for action in (resume, retry, again)):
+                again.setToolTip(summary_error or "Complete a model run successfully before using Run Again")
+        reduce = menu.addAction("Reduce Dimensions…") if dataset else None
+        if reduce is not None:
+            reduce.setEnabled(not self._coordinator.reduction_source_busy(run_id))
+        if any(action is not None for action in (resume, retry, again, reduce)):
             menu.addSeparator()
         rename = menu.addAction("Rename…"); export = menu.addAction("Export Data…") if dataset else None
         cite = menu.addAction("Methods && Citations…") if dataset else None
@@ -281,6 +310,9 @@ class VectorDataPanelController(UiPanelController):
         if selected is None or not selected.isEnabled():
             return
         if selected == resume: self._submit_embedding(run_id)
+        elif selected == reduce: self.open_reduction(run_id)
+        elif selected == again and recipe:
+            self.open_reduction(recipe.get("source_run_id", ""), recipe=recipe)
         elif selected in {retry, again} and self._run_again_callback: self._run_again_callback(run_id)
         elif selected == rename: self._rename_dataset(run_id)
         elif selected == cite and cite is not None: self._cite_run(run_id)

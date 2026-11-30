@@ -216,6 +216,19 @@ def _check_vector_header(shape, dtype):
         raise ValueError("Embedding vectors must be a numeric two-dimensional array.")
 
 
+def read_embedding_format(path: Path) -> tuple[int, str]:
+    """Read only the first vector array header for a format illustration."""
+    path = Path(path)
+    if path.is_file():
+        with zipfile.ZipFile(path) as archive, archive.open("embeddings.npy") as handle:
+            shape, dtype = _array_header(handle)
+    else:
+        with (resolve_run_dir(path) / "chunks" / "emb_000000.npy").open("rb") as handle:
+            shape, dtype = _array_header(handle)
+    _check_vector_header(shape, dtype)
+    return int(shape[1]), dtype.name
+
+
 def load_embedding_summary(path: Path) -> dict[str, Any]:
     if path.exists() and path.is_file():
         with np.load(path, allow_pickle=False, mmap_mode="r") as data:

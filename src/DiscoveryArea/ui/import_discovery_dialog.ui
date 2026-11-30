@@ -1,7 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <ui version="4.0">
  <class>dialog_import_discovery</class>
- <widget class="QDialog" name="dialog_import_discovery"><property name="surfaceRole" stdset="0"><string>panel</string></property>
+ <widget class="QDialog" name="dialog_import_discovery">
+  <property name="surfaceRole" stdset="0">
+   <string>panel</string>
+  </property>
   <property name="geometry">
    <rect>
     <x>0</x>
@@ -19,42 +22,50 @@
      <item row="0" column="0">
       <widget class="QLabel" name="label_import_file">
        <property name="text">
-        <string>file:</string>
+        <string>File:</string>
        </property>
       </widget>
      </item>
      <item row="0" column="1">
-      <widget class="QLineEdit" name="edit_import_file"/>
+      <widget class="QLineEdit" name="edit_import_file" />
      </item>
      <item row="0" column="2">
       <widget class="QPushButton" name="button_browse_import_file">
        <property name="text">
-        <string>browse...</string>
+        <string>Browse…</string>
        </property>
       </widget>
      </item>
      <item row="1" column="0">
       <widget class="QLabel" name="label_import_name">
        <property name="text">
-        <string>name:</string>
+        <string>Name:</string>
        </property>
       </widget>
      </item>
      <item row="1" column="1" colspan="2">
-      <widget class="QLineEdit" name="edit_import_discovery_name"/>
+      <widget class="QLineEdit" name="edit_import_discovery_name" />
      </item>
      <item row="2" column="1" colspan="2">
       <widget class="QLabel" name="label_name_error">
-        <property name="text"><string>This name already exists.</string></property>
-        <property name="textRole" stdset="0"><string>error</string></property>
-        <property name="textFormat"><enum>Qt::PlainText</enum></property>
-        <property name="wordWrap"><bool>true</bool></property>
-       </widget>
+       <property name="text">
+        <string>This name already exists.</string>
+       </property>
+       <property name="textRole" stdset="0">
+        <string>error</string>
+       </property>
+       <property name="textFormat">
+        <enum>Qt::PlainText</enum>
+       </property>
+       <property name="wordWrap">
+        <bool>true</bool>
+       </property>
+      </widget>
      </item>
      <item row="3" column="0">
       <widget class="QLabel" name="label_import_id_column">
        <property name="text">
-        <string>import id:</string>
+        <string>Identifier in file:</string>
        </property>
       </widget>
      </item>
@@ -65,7 +76,7 @@
      <item row="4" column="0">
       <widget class="QLabel" name="label_import_metadata_column">
        <property name="text">
-        <string>metadata column:</string>
+        <string>Identifier in Items:</string>
        </property>
       </widget>
      </item>
@@ -79,7 +90,7 @@
      <item row="5" column="0">
       <widget class="QLabel" name="label_import_x_column">
        <property name="text">
-        <string>x:</string>
+        <string>X:</string>
        </property>
       </widget>
      </item>
@@ -90,7 +101,7 @@
      <item row="6" column="0">
       <widget class="QLabel" name="label_import_y_column">
        <property name="text">
-        <string>y:</string>
+        <string>Y:</string>
        </property>
       </widget>
      </item>
@@ -101,7 +112,10 @@
     </layout>
    </item>
    <item>
-    <widget class="QTableWidget" name="table_import_preview"><property name="gridRole" stdset="0"><string>subtle</string></property>
+    <widget class="QTableWidget" name="table_import_preview">
+     <property name="gridRole" stdset="0">
+      <string>subtle</string>
+     </property>
      <property name="alternatingRowColors">
       <bool>true</bool>
      </property>
@@ -109,11 +123,13 @@
    </item>
    <item>
     <widget class="QLabel" name="label_preview_count">
-     <property name="text"><string>Preview: 0/0 rows</string></property>
+     <property name="text">
+      <string>Preview: 0/0 rows</string>
+     </property>
     </widget>
    </item>
    <item>
-    <widget class="QTextBrowser" name="text_import_validation"/>
+    <widget class="QTextBrowser" name="text_import_validation" />
    </item>
    <item>
     <widget class="QDialogButtonBox" name="button_box_import_discovery">
@@ -122,8 +138,23 @@
      </property>
     </widget>
    </item>
+   <property name="leftMargin">
+    <number>12</number>
+   </property>
+   <property name="topMargin">
+    <number>12</number>
+   </property>
+   <property name="rightMargin">
+    <number>12</number>
+   </property>
+   <property name="bottomMargin">
+    <number>12</number>
+   </property>
+   <property name="spacing">
+    <number>12</number>
+   </property>
   </layout>
  </widget>
- <resources/>
- <connections/>
+ <resources />
+ <connections />
 </ui>

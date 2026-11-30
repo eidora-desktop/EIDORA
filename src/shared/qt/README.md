@@ -22,6 +22,13 @@ Named `surfaceRole` backgrounds use that same stylesheet, including detached
 settings windows and embedded cards, so native palette repolishing cannot leave
 their painted backgrounds in the previous mode. Palettes retain the same surface
 colors for custom painting; forms need no cached background styles.
+Document-mode tabs have transparent strips without a base line in both themes.
+Their colors match the custom button tabs: group surfaces and grid borders for
+inactive tabs, selection surfaces and stronger control borders on hover/selection.
+The naming box and Discovery layer settings share `overlay_shadow.OverlayShadow`,
+with opaque bordered frames inside transparent 22 px margins. The naming box
+uses `surfaceRole="overlay"`; Discovery uses `group` for the outer box and `panel`
+for the inner groups. The shadow follows live palette changes.
 Theme tokens have explicit names; headers, selection, and combo boxes share one
 primary text color. Active controls use a stronger border than decorative grids.
 Designer labels can declare `textRole="primary"`, `textRole="secondary"`, or
@@ -44,6 +51,11 @@ busy indicators; `deferred.py` defers actions.
 Keep feature computation and persistence out of these helpers.
 
 ## Pop-up menus
+
+Pop-up menus use the same overlay background as the naming box in both themes,
+with neutral selection, secondary disabled text, and subtle grid-colored separators.
+Combo-box drop-down lists use this overlay background too; their closed controls
+retain the existing styling.
 
 Keep menu construction explicit in the owning controller. Use the same relative
 order when an action appears in both a panel menu and an object context menu:
@@ -203,3 +215,12 @@ box and leaves save errors visible until corrected or cancelled.
 expandable details. Short validation messages remain visible. `confirm_action`
 names the action, defaults to Cancel, and preserves existing confirmation return
 codes. Error and confirmation dialogs are unparented and application-modal.
+
+`widgets.fit_scrolled_dialog_to_contents` fits the initial run/creation dialog to
+its visible form and available screen. Call it only on opening; parameter viewport stretch and
+scrollbars handle later edits and user resizing without stretching descriptions.
+
+`item_views.update_parameter_sections` sizes stacked parameter tables to their
+visible rows and hides empty sections inside one Designer-owned scroll area.
+Its viewport uses an Ignored vertical size policy and explicit minimum height;
+initial dialog fitting includes that minimum without adopting full content height.

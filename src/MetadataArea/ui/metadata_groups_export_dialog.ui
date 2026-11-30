@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <ui version="4.0">
  <class>dialog_metadata_groups_export</class>
  <widget class="QDialog" name="dialog_metadata_groups_export">
@@ -8,22 +8,53 @@
   <property name="sizeGripEnabled">
    <bool>true</bool>
   </property>
-  <layout class="QVBoxLayout" name="layout_metadata_groups_export" stretch="1,1,0,0">
-   <property name="leftMargin">
-    <number>12</number>
-   </property>
-   <property name="topMargin">
-    <number>12</number>
-   </property>
-   <property name="rightMargin">
-    <number>12</number>
-   </property>
-   <property name="bottomMargin">
-    <number>12</number>
-   </property>
-   <property name="spacing">
-    <number>6</number>
-   </property>
+  <layout class="QVBoxLayout" name="layout_metadata_groups_export" stretch="0,2,3,0,0,0,0">
+   <item>
+    <widget class="QWidget" name="panel_export_context">
+     <layout class="QVBoxLayout" name="layout_export_context">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <property name="spacing">
+       <number>4</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="label_export_context_title">
+        <property name="text">
+         <string>Groups in this project</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="font">
+         <font>
+          <bold>true</bold>
+         </font>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="label_export_group_selection_count">
+        <property name="text">
+         <string>0 groups selected</string>
+        </property>
+        <property name="textRole" stdset="0">
+         <string>secondary</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
    <item>
     <widget class="QWidget" name="panel_export_top">
      <layout class="QHBoxLayout" name="layout_export_top" stretch="1,1">
@@ -38,9 +69,6 @@
       </property>
       <property name="bottomMargin">
        <number>0</number>
-      </property>
-      <property name="spacing">
-       <number>6</number>
       </property>
       <item>
        <widget class="QWidget" name="panel_export_group_selection">
@@ -277,6 +305,18 @@
              </item>
             </layout>
            </widget>
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Expanding" vsizetype="Ignored">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="minimumSize">
+            <size>
+             <width>0</width>
+             <height>160</height>
+            </size>
+           </property>
           </widget>
          </item>
         </layout>
@@ -308,7 +348,7 @@
          </property>
          <item>
           <widget class="QWidget" name="panel_export_settings">
-           <layout class="QGridLayout" name="layout_export_settings" columnstretch="0,1">
+           <layout class="QGridLayout" name="layout_export_settings" columnstretch="1,1">
             <property name="leftMargin">
              <number>0</number>
             </property>
@@ -322,55 +362,20 @@
              <number>0</number>
             </property>
             <property name="spacing">
-             <number>6</number>
+             <number>8</number>
             </property>
-            <item row="1" column="0">
-             <widget class="QLabel" name="label_export_memberships">
-              <property name="text">
-               <string>Memberships:</string>
-              </property>
-             </widget>
-            </item>
-            <item row="1" column="1">
-             <widget class="QComboBox" name="combo_export_memberships">
-              <property name="sizeAdjustPolicy">
-               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
-              </property>
-              <property name="minimumContentsLength">
-               <number>12</number>
-              </property>
-              <item>
-               <property name="text">
-                <string>Lists</string>
-               </property>
-              </item>
-              <item>
-               <property name="text">
-                <string>True/false columns</string>
-               </property>
-              </item>
-              <item>
-               <property name="text">
-                <string>Cluster numbers</string>
-               </property>
-              </item>
-             </widget>
-            </item>
-            <item row="2" column="0">
+            <item row="0" column="0">
              <widget class="QLabel" name="label_export_format">
               <property name="text">
-               <string>Format:</string>
+               <string>Format</string>
+              </property>
+              <property name="buddy">
+               <cstring>combo_export_format</cstring>
               </property>
              </widget>
             </item>
-            <item row="2" column="1">
+            <item row="1" column="0">
              <widget class="QComboBox" name="combo_export_format">
-              <property name="sizeAdjustPolicy">
-               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
-              </property>
-              <property name="minimumContentsLength">
-               <number>12</number>
-              </property>
               <item>
                <property name="text">
                 <string>CSV</string>
@@ -391,20 +396,94 @@
                 <string>XML</string>
                </property>
               </item>
-             </widget>
-            </item>
-            <item row="3" column="0">
-             <widget class="QLabel" name="label_export_identifier_column">
-              <property name="text">
-               <string>Identifier:</string>
+              <property name="sizeAdjustPolicy">
+               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+              </property>
+              <property name="minimumContentsLength">
+               <number>12</number>
               </property>
              </widget>
             </item>
-            <item row="3" column="1">
+            <item row="0" column="1">
+             <widget class="QLabel" name="label_export_identifier_column">
+              <property name="text">
+               <string>Identifier</string>
+              </property>
+              <property name="buddy">
+               <cstring>combo_export_group_identifier</cstring>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="1">
              <widget class="QComboBox" name="combo_export_group_identifier">
               <item>
                <property name="text">
                 <string>Internal metadata ID</string>
+               </property>
+              </item>
+              <property name="sizeAdjustPolicy">
+               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+              </property>
+              <property name="minimumContentsLength">
+               <number>12</number>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="0">
+             <widget class="QLabel" name="label_export_organize">
+              <property name="text">
+               <string>Organize by</string>
+              </property>
+              <property name="buddy">
+               <cstring>combo_export_organize</cstring>
+              </property>
+             </widget>
+            </item>
+            <item row="3" column="0">
+             <widget class="QComboBox" name="combo_export_organize">
+              <item>
+               <property name="text">
+                <string>Items</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>Groups</string>
+               </property>
+              </item>
+              <property name="sizeAdjustPolicy">
+               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+              </property>
+              <property name="minimumContentsLength">
+               <number>12</number>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="1">
+             <widget class="QLabel" name="label_export_memberships">
+              <property name="text">
+               <string>Memberships</string>
+              </property>
+              <property name="buddy">
+               <cstring>combo_export_memberships</cstring>
+              </property>
+             </widget>
+            </item>
+            <item row="3" column="1">
+             <widget class="QComboBox" name="combo_export_memberships">
+              <item>
+               <property name="text">
+                <string>Lists</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>True/false columns</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>Cluster numbers</string>
                </property>
               </item>
               <property name="sizeAdjustPolicy">
@@ -429,36 +508,9 @@
                 <height>60</height>
                </size>
               </property>
-              <property name="maximumSize">
-               <size>
-                <width>16777215</width>
-                <height>60</height>
-               </size>
+              <property name="textRole" stdset="0">
+               <string>secondary</string>
               </property>
-             </widget>
-            </item>
-            <item row="0" column="0">
-             <widget class="QLabel" name="label_export_organize">
-              <property name="text">
-               <string>Organize by:</string>
-              </property>
-             </widget>
-            </item>
-            <item row="0" column="1">
-             <widget class="QComboBox" name="combo_export_organize">
-              <property name="sizeAdjustPolicy">
-               <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
-              </property>
-              <item>
-               <property name="text">
-                <string>Items</string>
-               </property>
-              </item>
-              <item>
-               <property name="text">
-                <string>Groups</string>
-               </property>
-              </item>
              </widget>
             </item>
            </layout>
@@ -480,6 +532,9 @@
         </layout>
        </widget>
       </item>
+      <property name="spacing">
+       <number>20</number>
+      </property>
      </layout>
     </widget>
    </item>
@@ -505,6 +560,11 @@
        <widget class="QLabel" name="label_export_preview_title">
         <property name="text">
          <string>Preview</string>
+        </property>
+        <property name="font">
+         <font>
+          <bold>true</bold>
+         </font>
         </property>
        </widget>
       </item>
@@ -590,12 +650,6 @@
        <height>44</height>
       </size>
      </property>
-     <property name="maximumSize">
-      <size>
-       <width>16777215</width>
-       <height>44</height>
-      </size>
-     </property>
      <property name="text">
       <string>Preview: 0/0 rows</string>
      </property>
@@ -608,10 +662,46 @@
      <property name="alignment">
       <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
      </property>
+     <property name="textRole" stdset="0">
+      <string>secondary</string>
+     </property>
     </widget>
    </item>
    <item>
-    <layout class="QHBoxLayout" name="layout_export_dialog_actions" stretch="1,0,0">
+    <widget class="QLabel" name="label_export_output_summary">
+     <property name="text">
+      <string>1 CSV file · organized by items</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="line_export_footer">
+     <property name="surfaceRole" stdset="0">
+      <string>group</string>
+     </property>
+     <property name="minimumSize">
+      <size>
+       <width>0</width>
+       <height>1</height>
+      </size>
+     </property>
+     <property name="maximumSize">
+      <size>
+       <width>16777215</width>
+       <height>1</height>
+      </size>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="layout_export_dialog_actions">
+     <item>
+      <spacer name="spacer_export_footer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </spacer>
+     </item>
      <property name="leftMargin">
       <number>0</number>
      </property>
@@ -628,19 +718,18 @@
       <number>6</number>
      </property>
      <item>
-      <widget class="QLabel" name="label_export_group_selection_count">
-       <property name="text">
-        <string>0 groups selected</string>
-       </property>
-      </widget>
-     </item>
-     <item>
       <widget class="QPushButton" name="button_cancel_group_export">
        <property name="text">
         <string>Cancel</string>
        </property>
        <property name="autoDefault">
         <bool>false</bool>
+       </property>
+       <property name="minimumSize">
+        <size>
+         <width>80</width>
+         <height>0</height>
+        </size>
        </property>
       </widget>
      </item>
@@ -655,10 +744,31 @@
        <property name="text">
         <string>Export…</string>
        </property>
+       <property name="minimumSize">
+        <size>
+         <width>80</width>
+         <height>0</height>
+        </size>
+       </property>
       </widget>
      </item>
     </layout>
    </item>
+   <property name="leftMargin">
+    <number>16</number>
+   </property>
+   <property name="topMargin">
+    <number>16</number>
+   </property>
+   <property name="rightMargin">
+    <number>16</number>
+   </property>
+   <property name="bottomMargin">
+    <number>16</number>
+   </property>
+   <property name="spacing">
+    <number>16</number>
+   </property>
   </layout>
   <property name="windowTitle">
    <string>Export Groups</string>

@@ -20,7 +20,7 @@
    <enum>QFrame::Shape::NoFrame</enum>
   </property>
   <property name="surfaceRole" stdset="0">
-   <string>view</string>
+   <string>panel</string>
   </property>
   <layout class="QVBoxLayout" name="layout_row_container">
    <property name="spacing">
@@ -44,7 +44,7 @@
       <enum>QFrame::Shape::StyledPanel</enum>
      </property>
      <property name="surfaceRole" stdset="0">
-      <string>group</string>
+      <string>card</string>
      </property>
      <layout class="QVBoxLayout" name="layout_card_root">
       <property name="spacing">
@@ -317,11 +317,8 @@
           <property name="focusPolicy">
            <enum>Qt::FocusPolicy::NoFocus</enum>
           </property>
-          <property name="styleSheet">
-           <string>QTableWidget::item:hover, QTableWidget::item:selected { background: transparent; }</string>
-          </property>
-          <property name="frameShape">
-           <enum>QFrame::Shape::NoFrame</enum>
+          <property name="sizeAdjustPolicy">
+           <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustIgnored</enum>
           </property>
           <property name="verticalScrollBarPolicy">
            <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
@@ -344,6 +341,9 @@
           <property name="wordWrap">
            <bool>true</bool>
           </property>
+          <property name="gridRole" stdset="0">
+           <string>subtle</string>
+          </property>
           <attribute name="horizontalHeaderVisible">
            <bool>false</bool>
           </attribute>
@@ -352,7 +352,7 @@
           </attribute>
           <column>
            <property name="text">
-            <string>Detail</string>
+            <string>Parameter</string>
            </property>
           </column>
           <column>

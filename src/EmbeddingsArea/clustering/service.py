@@ -106,12 +106,7 @@ class ClusterService:
         run = self._runs.get_run(run_id)
         label = "Embeddings"
         if run is not None:
-            model = self._model_catalog.get_model(run.selected_model_id) if self._model_catalog is not None else None
-            label = model.label if model is not None else run.selected_model_id or run.label or label
-        label = re.sub(r"\s*\([^)]*\)\s*", " ", str(label)).strip()
-        label = re.sub(r"^EIDORA/", "", label, flags=re.IGNORECASE)
-        label = re.sub(r"(?:[_\s-](?:IN1k|ImageNet(?:-?1K)?))$", "", label, flags=re.IGNORECASE)
-        label = re.sub(r"\s+Embeddings(?:\s+\d+)?$", "", label, flags=re.IGNORECASE)
+            label = run.label or label
         label = "-".join(label.split())
         return label or "Embeddings"
 

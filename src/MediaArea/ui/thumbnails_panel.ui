@@ -135,6 +135,12 @@
       </property>
       <item>
        <widget class="QTreeWidget" name="tree_thumbnails">
+        <property name="frameShape">
+         <enum>QFrame::Shape::NoFrame</enum>
+        </property>
+        <property name="surfaceRole" stdset="0">
+         <string>panel</string>
+        </property>
         <property name="selectionBehavior">
          <enum>QAbstractItemView::SelectionBehavior::SelectRows</enum>
         </property>

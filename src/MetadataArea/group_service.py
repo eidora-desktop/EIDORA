@@ -202,9 +202,10 @@ class MetadataGroupService:
     def clear(self) -> None:
         self._repository.clear()
 
-    def preview_export(self, request: MetadataGroupExportRequest, *, limit: int = 100,
+    def preview_export(self, request: MetadataGroupExportRequest, *, limit: int = 25,
                        project=None) -> MetadataGroupExportPreview:
         plan = self._prepare_export(request, project)
+        limit = max(0, min(int(limit), 25))
         rows = plan.rows[:limit]
         if request.layout == MetadataGroupExportLayout.GROUPS_WITH_MEMBERS:
             rows = [{**row, "members": row["members"][:limit]} for row in rows]

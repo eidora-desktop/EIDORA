@@ -10,6 +10,7 @@ from shared.qt import name_dialog
 from DiscoveryArea.canvas.viewport import VIEWPORT_ASPECT_PRESETS, normalize_viewport_aspect_preset
 from DiscoveryArea.presets_repository import PresetEntry, PresetRepository
 from shared.qt.dialog_windows import mark_ephemeral_window
+from shared.qt.overlay_shadow import OverlayShadow
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
@@ -106,11 +107,8 @@ class CanvasLayersPanelController(UiPanelController):
         self._load_camera_callback: Callable[[Path], bool] | None = None
         self._default_camera_callback: Callable[[], None] | None = None
         self._camera_entries: list[PresetEntry] = []
-        camera_options = require_child(self._widget, QtWidgets.QPushButton, "button_add_camera_preset")
-        camera_options.setToolTip("Choose or manage camera presets")
-        camera_menu = QtWidgets.QMenu(camera_options)
-        camera_menu.addAction("Save as Preset…").triggered.connect(self._save_camera_preset)
-        camera_options.setMenu(camera_menu)
+        camera_save = require_child(self._widget, QtWidgets.QPushButton, "button_add_camera_preset")
+        camera_save.clicked.connect(self._save_camera_preset)
         self._camera_combo.setToolTip("Apply camera preset; settings are copied into the current view")
         self._viewport_aspect_callback: Callable[[str], None] | None = None
         self._active_viewport_aspect_preset = "free"
@@ -245,8 +243,12 @@ class CanvasLayersPanelController(UiPanelController):
             popup.setParent(
                 self._widget.window(),
                 QtCore.Qt.WindowType.Tool
-                | QtCore.Qt.WindowType.FramelessWindowHint,
+                | QtCore.Qt.WindowType.FramelessWindowHint
+                | QtCore.Qt.WindowType.NoDropShadowWindowHint,
             )
+            popup.setAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground)
+            box = require_child(popup, QtWidgets.QFrame, "frame_layer_settings")
+            OverlayShadow(box)
             popup.setWindowModality(QtCore.Qt.WindowModality.NonModal)
             popup.setAttribute(QtCore.Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
             mark_ephemeral_window(popup)
@@ -307,6 +309,9 @@ class CanvasLayersPanelController(UiPanelController):
     def _position_layer_settings_popup(self, layer: str, popup: QtWidgets.QWidget) -> None:
         anchor = self._layer_settings_checkboxes[layer]
         anchor_bottom = anchor.mapToGlobal(QtCore.QPoint(0, anchor.height()))
+        # Anchor the opaque box, keeping room for its shadow on every side.
+        margins = popup.layout().contentsMargins()
+        anchor_bottom -= QtCore.QPoint(margins.left(), margins.top())
         hint = popup.minimumSizeHint()
         if not hint.isValid():
             hint = popup.sizeHint()
@@ -339,13 +344,14 @@ class CanvasLayersPanelController(UiPanelController):
         if popup is None or not popup.isVisible():
             return
         position = event.globalPosition().toPoint()
-        if popup.rect().contains(popup.mapFromGlobal(position)):
+        box = require_child(popup, QtWidgets.QFrame, "frame_layer_settings")
+        if box.rect().contains(box.mapFromGlobal(position)):
             return
         # A dropdown is a separate window. Its event target remains owned by
         # the settings even when Qt no longer reports an active popup.
         if isinstance(receiver, QtWidgets.QWidget) and popup.isAncestorOf(receiver):
             window = receiver.window()
-            if window.rect().contains(window.mapFromGlobal(position)):
+            if window is not popup and window.rect().contains(window.mapFromGlobal(position)):
                 return
         for combo in popup.findChildren(QtWidgets.QComboBox):
             dropdown = combo.view().window()
@@ -439,19 +445,32 @@ class CanvasLayersPanelController(UiPanelController):
     def _save_camera_preset(self) -> None:
         if self._save_camera_callback is None:
             return
-        name, ok = name_dialog.prompt_name(
+        selected = next((entry.label for entry in self._camera_entries
+                         if str(entry.path) == self._camera_combo.currentData()), "")
+
+        def save(label: str) -> str | None:
+            try:
+                if not self._save_camera_callback(label):
+                    return "Could not save camera preset."
+            except (ValueError, OSError) as exc:
+                return str(exc)
+            self._show_status(f"Saved camera preset: {label}")
+            for entry in self._camera_entries:
+                if PresetRepository.label_key(entry.label) == PresetRepository.label_key(label):
+                    with QtCore.QSignalBlocker(self._camera_combo):
+                        self._camera_combo.setCurrentIndex(self._camera_combo.findData(str(entry.path)))
+                    break
+            return None
+
+        prompt = name_dialog.NameDialogController(
             "Save Camera Preset",
-            accept_text='Save',
+            text=selected,
             existing_names=lambda: [entry.label for entry in self._camera_entries],
             normalize=PresetRepository.label_key,
+            overwrite_existing=True,
+            on_accept=save,
         )
-        if not ok:
-            return
-        label = str(name).strip()
-        if not label:
-            return
-        if self._save_camera_callback(label):
-            self._show_status(f"Saved camera preset: {label}")
+        prompt.exec()
 
     def _on_camera_combo_activated(self, index: int) -> None:
         self._camera_combo.setCurrentIndex(index)

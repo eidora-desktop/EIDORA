@@ -123,6 +123,12 @@
       </property>
       <item>
        <widget class="QTreeWidget" name="tree_vector_data_runs">
+        <property name="frameShape">
+         <enum>QFrame::Shape::NoFrame</enum>
+        </property>
+        <property name="surfaceRole" stdset="0">
+         <string>panel</string>
+        </property>
         <property name="horizontalScrollBarPolicy">
          <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
         </property>
