@@ -21,11 +21,11 @@ from DiscoveryArea.controllers.methods_citations_dialog_controller import Method
 from DiscoveryArea.controllers.projection_assessment_controller import ProjectionAssessmentController
 from DiscoveryArea.controllers.projection_parameter_editor import bind_pca_mode, create_parameter_editor, parameter_value
 from DiscoveryArea.provenance import MethodsReport, PROVENANCE_SCHEMA_VERSION
-from shared.qt.item_views import clear_list_items, configure_panel_item_view, fit_parameter_table_rows
+from shared.qt.item_views import clear_list_items, configure_panel_item_view, update_parameter_sections
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.ui_loader import load_ui
 from shared.qt.table_preview import set_preview_continuation
-from shared.qt.widgets import require_child
+from shared.qt.widgets import fit_scrolled_dialog_to_contents, require_child
 
 RUN_ID_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
 SAVED_TOOLTIP_ROLE = QtCore.Qt.ItemDataRole.UserRole + 2
@@ -391,7 +391,6 @@ class DiscoveryPanelController(UiPanelController):
             self._show_status("New projection dialog is unavailable.")
             return
         self._dialog = dialog
-        self._projection_compact_height = None
         dialog.setWindowTitle("New Projection")
         dialog.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
         combo_method = dialog.findChild(QtWidgets.QComboBox, "combo_discovery_method")
@@ -401,13 +400,10 @@ class DiscoveryPanelController(UiPanelController):
         cancel_button = dialog.findChild(QtWidgets.QPushButton, "button_cancel")
         run_button = dialog.findChild(QtWidgets.QPushButton, "button_run")
         table_parameters = dialog.findChild(QtWidgets.QTableWidget, "table_discovery_parameters")
-        advanced = dialog.findChild(QtWidgets.QToolButton, "button_advanced_settings")
-        if advanced is not None:
-            advanced.toggled.connect(self._set_advanced_parameters_visible)
         reset_button = dialog.findChild(QtWidgets.QPushButton, "button_reset_parameters")
         if reset_button is not None:
             reset_button.clicked.connect(
-                lambda: self._populate_parameter_table(combo_method, table_parameters, reset_expansion=False)
+                lambda: self._populate_parameter_table(combo_method, table_parameters, reset_scroll=False)
             )
         if combo_method is not None:
             combo_method.currentIndexChanged.connect(
@@ -443,7 +439,7 @@ class DiscoveryPanelController(UiPanelController):
         )
         self._reset_discovery_dialog(dialog)
         self._assessment.activate(self._project)
-        self._fit_projection_height(expanded=False, initialize=True)
+        self._fit_projection_to_screen()
         dialog.show()
 
     def _reset_discovery_dialog(self, dialog: QtWidgets.QWidget) -> None:
@@ -453,9 +449,6 @@ class DiscoveryPanelController(UiPanelController):
         edit_name = dialog.findChild(QtWidgets.QLineEdit, "edit_run_name")
         table_parameters = dialog.findChild(QtWidgets.QTableWidget, "table_discovery_parameters")
         self._configure_parameter_table(table_parameters)
-        advanced = dialog.findChild(QtWidgets.QToolButton, "button_advanced_settings")
-        if advanced is not None:
-            advanced.setChecked(False)
 
         if combo_method is not None:
             with QtCore.QSignalBlocker(combo_method):
@@ -922,6 +915,7 @@ class DiscoveryPanelController(UiPanelController):
         table_preview.setAlternatingRowColors(True)
         ok_button = button_box.button(QtWidgets.QDialogButtonBox.StandardButton.Ok)
         if ok_button is not None:
+            ok_button.setText("Import")
             ok_button.setEnabled(False)
 
         preview_valid = False
@@ -1228,7 +1222,7 @@ class DiscoveryPanelController(UiPanelController):
         combo_method: QtWidgets.QComboBox | None,
         table: QtWidgets.QTableWidget | None,
         *,
-        reset_expansion: bool = True,
+        reset_scroll: bool = True,
     ) -> None:
         if combo_method is None or table is None:
             return
@@ -1266,75 +1260,24 @@ class DiscoveryPanelController(UiPanelController):
                 target.setItem(row, 0, key_item)
                 target.setCellWidget(row, 1, self._parameter_editor(spec, tooltip))
             target.resizeColumnToContents(0)
-            fit_parameter_table_rows(target)
         if method_id == "pca":
             bind_pca_mode((table, advanced_table))
-        table.setVisible(table.rowCount() > 0)
-        advanced = (
-            self._dialog.findChild(QtWidgets.QToolButton, "button_advanced_settings")
-            if self._dialog is not None else None
-        )
-        if advanced is not None:
-            if reset_expansion:
-                with QtCore.QSignalBlocker(advanced):
-                    advanced.setChecked(False)
-            advanced.setVisible(advanced_table is not None and advanced_table.rowCount() > 0)
         if self._dialog is not None:
+            scroll = require_child(self._dialog, QtWidgets.QScrollArea, "scroll_parameters")
+            update_parameter_sections(scroll, tuple(t for t in (table, advanced_table) if t is not None))
+            if reset_scroll:
+                scroll.verticalScrollBar().setValue(0)
             reset_button = self._dialog.findChild(QtWidgets.QPushButton, "button_reset_parameters")
             if reset_button is not None:
                 reset_button.setEnabled(bool(visible_parameters))
-        self._set_advanced_parameters_visible(advanced is not None and advanced.isChecked())
         if self._assessment is not None:
             self._assessment.bind_parameter_editors()
 
-    def _set_advanced_parameters_visible(self, expanded: bool) -> None:
+    def _fit_projection_to_screen(self) -> None:
         if self._dialog is None:
             return
-        button = self._dialog.findChild(QtWidgets.QToolButton, "button_advanced_settings")
-        table = self._dialog.findChild(QtWidgets.QTableWidget, "table_advanced_parameters")
-        if button is None or table is None:
-            return
-        visible = expanded and not button.isHidden()
-        visibility_changed = visible != (not table.isHidden())
-        table.setVisible(visible)
-        button.setArrowType(QtCore.Qt.ArrowType.DownArrow if expanded else QtCore.Qt.ArrowType.RightArrow)
-        if visibility_changed:
-            self._fit_projection_height(expanded=visible)
-
-    def _fit_projection_height(self, *, expanded: bool, initialize: bool = False) -> None:
-        dialog = self._dialog
-        if dialog is None or (not initialize and self._projection_compact_height is None):
-            return
-        dialog.ensurePolished()
-        screen = dialog.screen()
-        available = screen.availableGeometry() if screen is not None else None
-        width = min(dialog.width(), available.width() - 40) if available is not None else dialog.width()
-        height = 0
-        for name in ("panel_projection_form", "panel_projection_footer"):
-            panel = require_child(dialog, QtWidgets.QWidget, name)
-            for layout in reversed(panel.findChildren(QtWidgets.QLayout)):
-                layout.invalidate()
-                layout.activate()
-            preferred = panel.layout().totalHeightForWidth(width)
-            height += preferred if preferred >= 0 else panel.sizeHint().height()
-        if initialize:
-            # Fit the normal controls for every method without growing on method
-            # changes (the initial method may have no parameters at all).
-            basic = require_child(dialog, QtWidgets.QTableWidget, "table_discovery_parameters")
-            rows = max((sum(spec.get("ui") != "hidden" and not spec.get("advanced", False)
-                            for spec in method.parameters.values())
-                        for method in self._method_definitions), default=0)
-            row_height = max([basic.verticalHeader().defaultSectionSize(),
-                              *(basic.rowHeight(row) for row in range(basic.rowCount()))])
-            normal_height = rows * row_height + 2 * basic.frameWidth()
-            height += max(0, normal_height - (0 if basic.isHidden() else basic.height()))
-            if rows and basic.isHidden():
-                height += require_child(dialog, QtWidgets.QWidget, "panel_projection_form").layout().spacing()
-            self._projection_compact_height = height
-        height = max(height, self._projection_compact_height) if expanded else self._projection_compact_height
-        if available is not None:
-            height = min(height, max(300, available.height() - 80))
-        dialog.resize(width, height)
+        scroll = require_child(self._dialog, QtWidgets.QScrollArea, "scroll_projection_form")
+        fit_scrolled_dialog_to_contents(self._dialog, scroll)
 
     @staticmethod
     def _parameter_editor(spec: dict[str, object], tooltip: str) -> QtWidgets.QWidget:

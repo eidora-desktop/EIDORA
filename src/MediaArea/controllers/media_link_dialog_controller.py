@@ -38,7 +38,8 @@ class MediaLinkDialogController:
         self.apply_button = self._child(QtWidgets.QPushButton, "button_link")
         self.options_button = self._child(QtWidgets.QToolButton, "button_link_options")
         self.options_panel = self._child(QtWidgets.QWidget, "panel_link_options")
-        self._child(QtWidgets.QLabel, "label_source_name").setText(source.label)
+        self.options_panel.hide()
+        self._child(QtWidgets.QLabel, "label_link_context").setText(f"{source.label} → Items")
         self.replace_existing = self._child(QtWidgets.QCheckBox, "check_replace_existing_links")
         # Replacing links is an explicit choice for this visit, not a restored preference.
         self.replace_existing.setChecked(False)
@@ -157,15 +158,15 @@ class MediaLinkDialogController:
         self.relationship.setToolTip("\n".join(
             checkbox.text() for checkbox in self._column_checks.values() if checkbox.isChecked()))
         self.relationship.setText(
-            f"{self.source_field.currentText()} ({self._source.label}) → "
-            f"{self._column_label()} (Items)\n{self.comparison_combo.currentText()}"
+            f"{self.source_field.currentText()} → {self._column_label()} · "
+            f"{self.comparison_combo.currentText()}"
         )
 
     def _configuration_changed(self, *_):
         self._invalidate()
         if self.source_field.currentIndex() < 0 or not self._selected_columns():
             self.coverage.setText("No matching setting selected")
-            self.relationship.setText("Choose a source field and item columns in Link options.")
+            self.relationship.setText("Choose a source field and item columns above.")
             self.summary.setText("Use Find best match to check the available values.")
             self.preview_count.clear()
             self.options_button.setChecked(True)

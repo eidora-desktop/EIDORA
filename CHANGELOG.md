@@ -9,6 +9,33 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 First public release. Earlier versions were development prototypes; compatibility
 with projects saved by those versions is not guaranteed.
 
+- Move dimensionality reduction from the Vector Data card tab to **Reduce Dimensions…** in its menu. The dedicated dialog follows the shared run-dialog layout, creates a new vector-data entry, and restores original-source settings for Retry and Run Again.
+
+- Align embedding, clustering, projection and Preview Asset setup with the transfer dialog family: Parameters and Advanced tables in one scrollable area, compact 600-pixel-wide windows, tighter field spacing, and a fixed Defaults/Cancel/action footer. Empty sections are hidden; extra window height expands the parameter viewport instead of creating gaps around descriptions.
+
+- Match pop-up menus and combo-box drop-down backgrounds to the naming box's overlay surface in both themes, with neutral selection and readable disabled entries.
+
+- Remove the background strip behind document-style tabs and match their inactive, hover, and selected colors to the custom button tabs in both themes.
+
+- Base suggested reduction and clustering names on the source embedding’s label, preserving renamed labels and prior reduction suffixes instead of substituting the model name.
+
+- Save camera presets directly from the canvas toolbar’s Save icon, with the shared naming box offering overwrite for an existing name.
+
+- Make embedding export previews use illustrative vector values without loading vector payloads; cap data previews at 25 rows with continuation markers.
+- Show embedding format previews independently of identifier validation; fetch only sampled metadata values and validate the selected identifier in the background before enabling Export.
+- Align import, export, and linking dialogs with flat sections, visible matching choices, adjacent actions, and optional embedding export settings.
+- Redesign media-source and metadata-table linking with source/target headers, compact matching controls, larger previews, and consistent outcome/action footers.
+
+- Give Media Source, Preview Asset, Model and Vector Data rows a dedicated card surface: white cards directly on the panel background in light mode, retaining their gray fill in dark mode, with thin rounded outlines and frameless lists.
+
+- Match the top spacing of all four Pins settings groups to Tooltip settings, using the same Designer-owned header layout.
+
+- Match Preview Assets card details to Vector Data’s parameter tables, with the standard table frame, alternating rows, and parameter labels; retain wrapping for long values and errors.
+
+- Distinguish Discovery’s Tooltip, Pins, and Previews settings with a group-colored outer box, panel-colored inner groups, subtle outlines and the naming box’s theme-aware shadow; use a near-white overlay for the naming box in light mode.
+
+- Give Discovery Fill and Borders color groups consistent bottom padding in Single, palette, gradient, and conditional modes, including native macOS footer insets.
+
 - Open New Projection at a compact height for normal controls, expand only for Advanced parameters, and restore the compact height when Advanced is collapsed.
 
 - Match New Projection’s reserved spaces to Run Clustering: show name errors in the footer, reserve no hidden feedback space, and fit short assessment messages to their text.

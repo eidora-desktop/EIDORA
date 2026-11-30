@@ -4,7 +4,14 @@
 streams external data. `service.py` validates, stages, and publishes imports and
 exports; `domain.py` carries inspection and mapping data.
 
-Preview at most 25 vectors by 50 dimensions. Translate imported identifiers
+Export format previews show at most 25 identifiers by 50 dimensions, using
+illustrative vector values. Read only an array header for dimensions and dtype;
+never decode vector chunks or the complete artifact for a format preview. Actual
+exports retain the real vector data. Identifier candidates come from column schema;
+the dialog renders the bounded sample independently of full validation of the
+selected identifier. Fetch sample metadata by Item ID. Keep Export disabled
+until that validation succeeds (NPY exports no identifiers), and discard stale
+validation results after a selection change. Translate imported identifiers
 through run ordinals to canonical metadata IDs. Stage the full data/sidecar set
 before publication and restore the previous set if publication fails.
 

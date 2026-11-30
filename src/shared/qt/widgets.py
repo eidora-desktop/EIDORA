@@ -27,6 +27,32 @@ def require_child(parent: QtWidgets.QWidget, widget_type: type, object_name: str
     return widget
 
 
+def fit_scrolled_dialog_to_contents(dialog: QtWidgets.QDialog, scroll: QtWidgets.QScrollArea) -> None:
+    """Fit the initial form to the screen; later edits preserve the user's size."""
+    dialog.ensurePolished()
+    for layout in reversed(dialog.findChildren(QtWidgets.QLayout)):
+        layout.invalidate()
+        layout.activate()
+    dialog.layout().activate()
+    margins = dialog.layout().contentsMargins()
+    content_width = dialog.width() - margins.left() - margins.right() - 2 * scroll.frameWidth()
+    form_height = scroll.widget().layout().totalHeightForWidth(content_width)
+    if form_height < 0:
+        form_height = scroll.widget().sizeHint().height()
+    # Ignored viewport size hints must still respect explicit minimum heights,
+    # including wrapped controls at the current width.
+    form_height = max(form_height, scroll.widget().layout().minimumHeightForWidth(content_width))
+    window_height = dialog.layout().totalHeightForWidth(dialog.width())
+    if window_height < 0:
+        window_height = dialog.sizeHint().height()
+    height = window_height + form_height - scroll.sizeHint().height()
+    dialog.resize(dialog.width(), height)
+    if (screen := dialog.screen()) is not None:
+        available = screen.availableGeometry()
+        dialog.resize(min(dialog.width(), available.width() - 40),
+                      min(dialog.height(), available.height() - 80))
+
+
 def initialize_equal_splitter(splitter: QtWidgets.QSplitter) -> None:
     """Set equal defaults before restoring preferences, even while hidden."""
     panels = [splitter.widget(index) for index in range(splitter.count())]

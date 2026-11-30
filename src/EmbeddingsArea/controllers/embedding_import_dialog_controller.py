@@ -42,6 +42,9 @@ class EmbeddingImportDialogController(QtCore.QObject):
         self.source_paths = tuple(Path(path) for path in source_path) if isinstance(source_path, (list, tuple)) else (Path(source_path),)
         self.source_path = self.source_paths[0]
         self.dialog = load_ui("EmbeddingsArea", "ui/embedding_import_dialog.ui")
+        # Designer keeps conditional fields editable; initialize their runtime state.
+        for name in ('label_name_error', 'label_import_linking_mode', 'combo_conflict_policy', 'label_import_embedding_preview_status'):
+            self._widget(QtWidgets.QWidget, name).hide()
         self.dialog.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
 
         self.file_label = self._widget(QtWidgets.QLabel, "label_import_file_value")
@@ -69,6 +72,7 @@ class EmbeddingImportDialogController(QtCore.QObject):
         )
         self.options_button = self._widget(QtWidgets.QToolButton, "button_import_options")
         self.options_panel = self._widget(QtWidgets.QWidget, "panel_import_options")
+        self.options_panel.hide()
         self.preview_stack = self._widget(QtWidgets.QStackedWidget, "stack_preview")
         self.preview_error = self._widget(QtWidgets.QLabel, "label_preview_error")
         self.preview_count = self._widget(QtWidgets.QLabel, "label_preview_count")

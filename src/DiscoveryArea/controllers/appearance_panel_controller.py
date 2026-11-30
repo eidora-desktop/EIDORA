@@ -2064,6 +2064,15 @@ class AppearancePanelController(UiPanelController):
     }
 
     def _wire_palette_pickers(self) -> None:
+        for target in ('point', 'border'):
+            footer = require_child(self._widget, QtWidgets.QHBoxLayout, f'layout_{target}_opacity')
+            # Native macOS layout insets inflate the nested footer margins. Use
+            # actual control bounds and discard the previously cached size hints.
+            for control in footer.parentWidget().findChildren(QtWidgets.QWidget):
+                control.setAttribute(QtCore.Qt.WidgetAttribute.WA_LayoutUsesWidgetRect, True)
+                control.updateGeometry()
+            for layout in footer.parentWidget().findChildren(QtWidgets.QLayout):
+                layout.invalidate()
         self._refresh_custom_palettes()
         for table_name, button_name in self._PALETTE_SAVE_BUTTONS.items():
             target = 'point' if table_name in ('table_point_colors', 'table_fill_color_conditions') else 'border'

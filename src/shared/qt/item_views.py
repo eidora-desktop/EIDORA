@@ -10,7 +10,7 @@ from shared.qt.tooltip_style import InterfaceTooltipStyle
 PANEL_ITEM_ROW_HEIGHT = 36
 
 
-def fit_parameter_table_rows(table: QtWidgets.QTableWidget) -> None:
+def fit_parameter_table_rows(table: QtWidgets.QTableWidget, *, fit_height: bool = True) -> None:
     """Use normal table rows, growing only to fit a cell editor's size hint."""
     height = 2 * table.frameWidth()
     if not table.horizontalHeader().isHidden():
@@ -25,7 +25,51 @@ def fit_parameter_table_rows(table: QtWidgets.QTableWidget) -> None:
         )
         table.setRowHeight(row, row_height)
         height += table.rowHeight(row)
-    table.setFixedHeight(height)
+    if fit_height:
+        table.setFixedHeight(height)
+
+
+class _ParameterScrollEvents(QtCore.QObject):
+    """Scroll the shared viewport over tables/editors without changing values."""
+    def __init__(self, scroll: QtWidgets.QScrollArea):
+        super().__init__(scroll)
+        self._scroll = scroll
+
+    def eventFilter(self, watched, event):
+        if event.type() == QtCore.QEvent.Type.Wheel:
+            QtWidgets.QApplication.sendEvent(self._scroll.viewport(), event)
+            return True
+        if event.type() == QtCore.QEvent.Type.FocusIn and isinstance(
+                watched, (QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox,
+                          QtWidgets.QAbstractButton, QtWidgets.QLineEdit)):
+            self._scroll.ensureWidgetVisible(watched, 0, 8)
+        return False
+
+
+def update_parameter_sections(scroll: QtWidgets.QScrollArea, tables: tuple[QtWidgets.QTableWidget, ...]) -> None:
+    """Stack full-height parameter tables inside one shared scrolling viewport."""
+    events = getattr(scroll, "_parameter_scroll_events", None)
+    if events is None:
+        events = _ParameterScrollEvents(scroll)
+        scroll._parameter_scroll_events = events
+    populated = False
+    for table in tables:
+        table.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
+        table.setTabKeyNavigation(False)
+        for widget in (table, *table.findChildren(QtWidgets.QWidget)):
+            widget.installEventFilter(events)
+        visible = any(not table.isRowHidden(row) for row in range(table.rowCount()))
+        table.parentWidget().setVisible(visible)
+        table.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        fit_parameter_table_rows(table)
+        populated = populated or visible
+    scroll.setVisible(populated)
+    # Without parameters, keep the remaining form fields at their natural height.
+    form = scroll.parentWidget()
+    policy = form.sizePolicy()
+    policy.setVerticalPolicy(QtWidgets.QSizePolicy.Policy.Expanding if populated
+                             else QtWidgets.QSizePolicy.Policy.Maximum)
+    form.setSizePolicy(policy)
 
 
 def configure_checkable_item_view(view: QtWidgets.QAbstractItemView) -> None:

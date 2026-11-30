@@ -10,6 +10,7 @@ def set_preview_continuation(
     identifier_column: int = 0,
 ) -> None:
     """Replace any previous marker without adding it to the underlying data."""
+    shown = max(0, min(int(shown), 25))
     table.setRowCount(shown)
     if total <= shown or table.columnCount() == 0:
         return

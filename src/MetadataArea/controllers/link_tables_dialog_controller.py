@@ -40,8 +40,10 @@ class LinkTablesDialogController:
         self.accept_multiple = require_child(self.dialog, QtWidgets.QCheckBox, 'check_accept_multiple')
         self.options_button = require_child(self.dialog, QtWidgets.QToolButton, 'button_link_options')
         self.options_panel = require_child(self.dialog, QtWidgets.QWidget, 'panel_link_options')
+        self.options_panel.hide()
         self.detect_button = require_child(self.dialog, QtWidgets.QPushButton, 'button_detect_match')
         self.match_summary = require_child(self.dialog, QtWidgets.QLabel, 'label_match_summary')
+        self.context = require_child(self.dialog, QtWidgets.QLabel, 'label_link_context')
         self.coverage = require_child(self.dialog, QtWidgets.QLabel, 'label_match_coverage')
         self.preview_filter = require_child(self.dialog, QtWidgets.QComboBox, 'combo_preview_filter')
         self.preview = None
@@ -87,6 +89,7 @@ class LinkTablesDialogController:
         self.status.setVisible(bool(text))
 
     def _show_match(self):
+        self.context.setText(f'{self.source_table.currentText()} → {self.target_table.currentText()}')
         self.match_summary.setText(
             f'{self.source_column.currentText()} → {self.target_column.currentText()}'
         )
@@ -140,7 +143,7 @@ class LinkTablesDialogController:
             self._future = None
         self.preview = None
         self.link_button.setEnabled(False)
-        self.link_button.setText("Link records")
+        self.link_button.setText("Link Records")
         self.preview_table.setRowCount(0)
         self.preview_count.setText('Updating preview…')
         self.coverage.setText("Checking matches…")
@@ -198,7 +201,7 @@ class LinkTablesDialogController:
                 self.preview_count.clear()
                 self.coverage.clear()
                 self.match_summary.clear()
-                self._set_status('No exact match found. Choose matching columns in Link options.' if self.target_table.count()
+                self._set_status('No exact match found. Choose the matching columns above.' if self.target_table.count()
                                  else 'Add a second metadata table before linking.')
                 self.options_button.setChecked(True)
                 return
@@ -237,7 +240,7 @@ class LinkTablesDialogController:
         self.preview_count.setText(f'Preview: {len(preview.rows):,}/{filtered_total:,} rows')
         self._set_status('')
         already_linked = preview.existing_count > 0 and preview.linkable_count == 0
-        self.link_button.setText('Already linked' if already_linked else 'Link records')
+        self.link_button.setText('Already linked' if already_linked else 'Link Records')
         self.preview_table.setRowCount(len(preview.rows))
         for row_index, row in enumerate(preview.rows):
             for column_index, value in enumerate(row):

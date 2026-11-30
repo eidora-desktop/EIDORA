@@ -72,7 +72,7 @@ class PreviewAssetRowController(QtCore.QObject):
         self.details.setRowCount(len(_DETAIL_LABELS))
         self.detail_values = {}
         for row, (key, title) in enumerate(_DETAIL_LABELS.items()):
-            self.details.setItem(row, 0, QtWidgets.QTableWidgetItem(title))
+            self.details.setItem(row, 0, QtWidgets.QTableWidgetItem(f"{title}:"))
             value = QtWidgets.QTableWidgetItem()
             self.details.setItem(row, 1, value)
             self.detail_values[key] = value

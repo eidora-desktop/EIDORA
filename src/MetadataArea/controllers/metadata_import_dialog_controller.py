@@ -78,10 +78,14 @@ class MetadataImportDialogController(QtCore.QObject):
         self._process_manager = process_manager
         self._publication_reserved = False
         self.dialog = load_ui("MetadataArea", "ui/metadata_import_dialog.ui", None)
+        # Designer keeps conditional fields editable; initialize their runtime state.
+        for name in ('combo_conflict_policy', 'label_matching_summary'):
+            self._widget(QtWidgets.QWidget, name).hide()
         self.dialog.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
 
         self.options_button = self._widget(QtWidgets.QToolButton, "button_import_options")
         self.options_panel = self._widget(QtWidgets.QWidget, "panel_import_options")
+        self.options_panel.hide()
         self.reading_panel = self._widget(QtWidgets.QWidget, "panel_reading_settings")
         self.preview_count = self._widget(QtWidgets.QLabel, "label_preview_count")
         self.matching_summary = self._widget(QtWidgets.QLabel, "label_matching_summary")

@@ -4,8 +4,8 @@ from PySide6 import QtCore, QtWidgets
 from EmbeddingsArea.clustering.parameters import PREPROCESSING
 from EmbeddingsArea.clustering.guidance import clustering_guidance
 from shared.qt.ui_loader import load_ui
-from shared.qt.widgets import require_child
-from shared.qt.item_views import configure_parameter_checkbox, fit_parameter_table_rows
+from shared.qt.widgets import fit_scrolled_dialog_to_contents, require_child
+from shared.qt.item_views import configure_parameter_checkbox, update_parameter_sections
 
 
 class _DecimalSpinBox(QtWidgets.QDoubleSpinBox):
@@ -19,15 +19,14 @@ class ClusteringDialogController:
         self.widget.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
         self.jobs, self.service, self.record = jobs, jobs.service, record
         self._input_shape = (dataset.item_count, dataset.dimensions) if dataset is not None else (0, 0)
+        self.find(QtWidgets.QLabel, "label_clusters_title").setText(
+            getattr(dataset, "name", "Vector data")
+        )
         count, dimensions = self._input_shape
         summary = self.find(QtWidgets.QLabel, "label_input_summary")
         summary.setText(f"{count:,} vectors · {dimensions:,} dimensions" if count and dimensions else "")
         summary.setVisible(bool(summary.text()))
         self._connections = []
-        self._advanced_button = self.find(QtWidgets.QToolButton, "button_advanced_settings")
-        self._advanced_panel = self.find(QtWidgets.QWidget, "panel_advanced_settings")
-        self._advanced_panel.hide()
-        self._bind(self._advanced_button.toggled, self._toggle_advanced_settings)
         self.editors = {}
         self._building = True
         self.name = self.find(QtWidgets.QLineEdit, "edit_name")
@@ -62,34 +61,14 @@ class ClusteringDialogController:
         self._bind(jobs.changed, self.update_run)
         self.validate_name(self.name.text())
         self.update_run()
-        self._fit_dialog_height()
+        self._fit_dialog_to_screen()
 
     def find(self, kind, name):
         return require_child(self.widget, kind, name)
 
-    def _toggle_advanced_settings(self, expanded):
-        self._advanced_panel.setVisible(expanded)
-        self._advanced_button.setArrowType(
-            QtCore.Qt.ArrowType.DownArrow if expanded else QtCore.Qt.ArrowType.RightArrow
-        )
-        self._fit_dialog_height()
-
-    def _fit_dialog_height(self):
-        self.widget.ensurePolished()
-        form = self.find(QtWidgets.QWidget, "panel_clusters_form")
-        footer = self.find(QtWidgets.QWidget, "panel_footer")
-        for layout in reversed(form.findChildren(QtWidgets.QLayout)):
-            layout.invalidate()
-            layout.activate()
-        footer.layout().activate()
-        height = 0
-        for panel in (form, footer):
-            preferred = panel.layout().totalHeightForWidth(self.widget.width())
-            height += preferred if preferred >= 0 else panel.sizeHint().height()
-        screen = self.widget.screen()
-        if screen is not None:
-            height = min(height, max(300, screen.availableGeometry().height() - 80))
-        self.widget.resize(self.widget.width(), height)
+    def _fit_dialog_to_screen(self) -> None:
+        scroll = require_child(self.widget, QtWidgets.QScrollArea, "scroll_clusters_form")
+        fit_scrolled_dialog_to_contents(self.widget, scroll)
 
     def update_cpu_usage(self):
         percentage, budget, available = self.service.cpu_allocation()
@@ -145,8 +124,12 @@ class ClusteringDialogController:
 
     def update_run(self):
         button = self.find(QtWidgets.QPushButton, "button_run")
-        base_text = "Run" if self.record["state"] == "draft" else "Retry"
+        base_text = "Run Clustering" if self.record["state"] == "draft" else "Retry"
         button.setText("Add to queue" if self.jobs.busy else base_text)
+        self.find(QtWidgets.QLabel, "label_run_outcome").setText(
+            "Another clustering job is running. This result will be added to the queue."
+            if self.jobs.busy else "Creates a clustering result. Progress appears in Embeddings."
+        )
         button.setEnabled(
             not self._name_warning
             and not self.jobs.initializing
@@ -175,14 +158,14 @@ class ClusteringDialogController:
             table = self.find(QtWidgets.QTableWidget, name)
             table.setRowCount(0)
             table.setColumnCount(2)
-            table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            table.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+            table.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
             table.setSizeAdjustPolicy(
                 QtWidgets.QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored
             )
             table.setSizePolicy(
                 QtWidgets.QSizePolicy.Policy.Expanding,
-                QtWidgets.QSizePolicy.Policy.Fixed,
+                QtWidgets.QSizePolicy.Policy.Expanding,
             )
             table.setMinimumHeight(0)
             table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
@@ -207,15 +190,13 @@ class ClusteringDialogController:
                 table.setItem(row, 0, label)
                 table.setCellWidget(row, 1, editor)
                 self.editors[(scope, parameter.id)] = (editor, read, parameter)
-        for name in ("table_basic", "table_advanced"):
-            table = self.find(QtWidgets.QTableWidget, name)
-            fit_parameter_table_rows(table)
-        self.find(QtWidgets.QTableWidget, "table_advanced").show()
+        update_parameter_sections(self.find(QtWidgets.QScrollArea, "scroll_parameters"), (
+            self.find(QtWidgets.QTableWidget, "table_basic"),
+            self.find(QtWidgets.QTableWidget, "table_advanced"),
+        ))
         self._building = previous_building
         self.update_constraints()
         self.update_guidance()
-        if not self._building:
-            self._fit_dialog_height()
 
     def editor(self, parameter, value, scope):
         changed = lambda *_: self.changed(scope)
@@ -285,7 +266,6 @@ class ClusteringDialogController:
             self._preprocessing_custom = True
         self.update_constraints()
         self.update_guidance()
-        self._fit_dialog_height()
 
     def update_guidance(self):
         note = clustering_guidance(self.method.id, *self._input_shape, self.values("preprocessing"))

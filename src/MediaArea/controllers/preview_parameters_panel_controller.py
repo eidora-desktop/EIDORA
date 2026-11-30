@@ -6,7 +6,7 @@ from MediaArea.clip_options import LOOP_MODES, POSITIONS, clip_parameters, compr
 from MediaArea.thumbnail_options import image_parameters
 from MediaArea.text_options import text_parameters, text_description
 from shared.qt.widgets import require_child
-from shared.qt.item_views import configure_parameter_checkbox, fit_parameter_table_rows
+from shared.qt.item_views import configure_parameter_checkbox, update_parameter_sections
 
 # key, label, object name, default, choices or numeric range, explanation
 BASIC = (
@@ -35,7 +35,6 @@ ADVANCED = (
 
 class PreviewParametersPanelController(QtCore.QObject):
     changed = QtCore.Signal()
-    geometry_changed = QtCore.Signal()
 
     def __init__(self, dialog):
         super().__init__(dialog)
@@ -43,7 +42,7 @@ class PreviewParametersPanelController(QtCore.QObject):
         self._editors, self._rows, self._connections = {}, {}, []
         self._basic = require_child(dialog, QtWidgets.QTableWidget, "table_basic_parameters")
         self._advanced = require_child(dialog, QtWidgets.QTableWidget, "table_advanced_parameters")
-        self._toggle = require_child(dialog, QtWidgets.QToolButton, "button_advanced_settings")
+        self._scroll = require_child(dialog, QtWidgets.QScrollArea, "scroll_parameters")
         self._reset = require_child(dialog, QtWidgets.QPushButton, "button_reset_parameters")
         self._summary = require_child(dialog, QtWidgets.QLabel, "label_parameter_summary")
         for table, specs in ((self._basic, BASIC), (self._advanced, ADVANCED)):
@@ -51,8 +50,8 @@ class PreviewParametersPanelController(QtCore.QObject):
             table.setHorizontalHeaderLabels(["Parameter", "Value"])
             table.setRowCount(len(specs))
             table.horizontalHeader().setStretchLastSection(True)
-            table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            table.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+            table.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
             table.setColumnWidth(0, 210)
             for row, (key, label, name, default, choices, tip) in enumerate(specs):
                 item = QtWidgets.QTableWidgetItem(label)
@@ -81,7 +80,6 @@ class PreviewParametersPanelController(QtCore.QObject):
                 self._rows[key] = (table, row)
                 self._set_value(editor, default)
                 self._connect(signal, self._changed)
-        self._connect(self._toggle.toggled, self._expand)
         self._connect(self._reset.clicked, self.reset)
 
     def _connect(self, signal, slot):
@@ -101,14 +99,13 @@ class PreviewParametersPanelController(QtCore.QObject):
         parameters["mute_video"] = not bool(parameters.get("include_audio", True))
         for key, _label, _name, default, _choices, _tip in (*BASIC, *ADVANCED):
             self._set_value(self._editors[key], parameters.get(key, default))
-        with QtCore.QSignalBlocker(self._toggle):
-            self._toggle.setChecked(False)
+        self._scroll.verticalScrollBar().setValue(0)
         self._changed()
 
     def reset(self):
-        expanded = self._toggle.isChecked()
+        position = self._scroll.verticalScrollBar().value()
         self.configure(self._kind, self._media)
-        self._toggle.setChecked(expanded)
+        self._scroll.verticalScrollBar().setValue(position)
 
     @staticmethod
     def _set_value(editor, value):
@@ -172,12 +169,5 @@ class PreviewParametersPanelController(QtCore.QObject):
         if parameters.get("loop") == "ping_pong":
             summary += "\nPing-Pong plays forward and backward, then repeats."
         self._summary.setText(summary)
-        self._expand(self._toggle.isChecked())
+        update_parameter_sections(self._scroll, (self._basic, self._advanced))
         self.changed.emit()
-
-    def _expand(self, expanded):
-        self._advanced.setVisible(expanded)
-        self._toggle.setArrowType(QtCore.Qt.ArrowType.DownArrow if expanded else QtCore.Qt.ArrowType.RightArrow)
-        for table in (self._basic, self._advanced):
-            fit_parameter_table_rows(table)
-        self.geometry_changed.emit()

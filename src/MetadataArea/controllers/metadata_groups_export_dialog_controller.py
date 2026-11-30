@@ -72,6 +72,7 @@ class MetadataGroupsExportDialogController:
         if self._nested_preview is not None:
             self._nested_preview.setFont(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.SystemFont.FixedFont))
         self._status = require_child(dialog, QtWidgets.QLabel, "label_export_preview_count")
+        self._output_summary = dialog.findChild(QtWidgets.QLabel, "label_export_output_summary")
         self._export_button = require_child(dialog, QtWidgets.QPushButton, "button_export_groups")
         self._identifier = None if metadata else require_child(dialog, QtWidgets.QComboBox, "combo_export_group_identifier")
         if self._identifier is not None:
@@ -131,6 +132,12 @@ class MetadataGroupsExportDialogController:
         if metadata:
             help_text += " Existing columns are kept; conflicting names receive a suffix."
         self._layout_help.setText(help_text)
+        if self._output_summary is not None:
+            organization = "groups" if grouped else "items"
+            self._output_summary.setText(
+                f"1 {self._format.currentText()} file · organized by {organization}"
+                if self._selected_group_ids() else "Select groups to define the output."
+            )
         self._preview_stack.setCurrentIndex(1 if nested else 0)
         if not self._selected_group_ids():
             self._preview_model.clear()
@@ -147,9 +154,9 @@ class MetadataGroupsExportDialogController:
             destination_path = str(Path.home() / suggested_name)
         preview = self._service.preview_export(self._request(
             self._destination, destination_path=destination_path, export_format=export_format,
-        ), limit=6, project=self._project)
+        ), limit=25, project=self._project)
         if nested:
-            self._nested_preview.setPlainText(preview.text)
+            self._nested_preview.setPlainText(preview.text + ("\n..." if preview.output_row_count > len(preview.rows) else ""))
         else:
             self._preview_model.clear()
             self._preview_model.setHorizontalHeaderLabels(list(preview.output_columns))
@@ -165,7 +172,7 @@ class MetadataGroupsExportDialogController:
         unit = "groups" if layout == MetadataGroupExportLayout.GROUPS_WITH_MEMBERS else "items" if nested else "rows"
         status = f"Preview: {len(preview.rows):,}/{preview.output_row_count:,} {unit} · {preview.distinct_member_count:,} unique items"
         if layout == MetadataGroupExportLayout.GROUPS_WITH_MEMBERS:
-            status += " · Up to 6 identifiers per group"
+            status += " · Up to 25 identifiers per group"
         self._status.setText("\n".join((status, *preview.messages)))
         self._status.setToolTip("\n".join(preview.messages))
         self._export_button.setEnabled(preview.valid)

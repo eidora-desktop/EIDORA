@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <ui version="4.0">
  <class>dialog_embedding_import</class>
  <widget class="QDialog" name="dialog_embedding_import">
@@ -18,7 +18,7 @@
   </property>
   <layout class="QVBoxLayout" name="layout_import">
    <property name="spacing">
-    <number>10</number>
+    <number>12</number>
    </property>
    <property name="leftMargin">
     <number>12</number>
@@ -111,9 +111,6 @@
       </item>
       <item>
        <widget class="QLabel" name="label_name_error">
-        <property name="visible">
-         <bool>false</bool>
-        </property>
         <property name="text">
          <string />
         </property>
@@ -205,9 +202,6 @@
    </item>
    <item>
     <widget class="QLabel" name="label_import_linking_mode">
-     <property name="visible">
-      <bool>false</bool>
-     </property>
      <property name="text">
       <string />
      </property>
@@ -237,9 +231,6 @@
    </item>
    <item>
     <widget class="QWidget" name="panel_import_options">
-     <property name="visible">
-      <bool>false</bool>
-     </property>
      <layout class="QFormLayout" name="layout_matching">
       <item row="0" column="0">
        <widget class="QLabel" name="label_combo_vector_source">
@@ -249,8 +240,10 @@
        </widget>
       </item>
       <item row="0" column="1">
-       <widget class="QComboBox" name="combo_vector_source" >
-        <property name="toolTip"><string>Choose the field containing the vectors to import</string></property>
+       <widget class="QComboBox" name="combo_vector_source">
+        <property name="toolTip">
+         <string>Choose the field containing the vectors to import</string>
+        </property>
        </widget>
       </item>
       <item row="1" column="0">
@@ -261,8 +254,10 @@
        </widget>
       </item>
       <item row="1" column="1">
-       <widget class="QComboBox" name="combo_identifier_source" >
-        <property name="toolTip"><string>Choose the identifiers used to link imported vectors to Items</string></property>
+       <widget class="QComboBox" name="combo_identifier_source">
+        <property name="toolTip">
+         <string>Choose the identifiers used to link imported vectors to Items</string>
+        </property>
        </widget>
       </item>
       <item row="2" column="0">
@@ -298,8 +293,10 @@
        </widget>
       </item>
       <item row="3" column="1">
-       <widget class="QComboBox" name="combo_identifier_file_key" >
-        <property name="toolTip"><string>Choose the identifier field; its values must correspond to the imported vectors</string></property>
+       <widget class="QComboBox" name="combo_identifier_file_key">
+        <property name="toolTip">
+         <string>Choose the identifier field; its values must correspond to the imported vectors</string>
+        </property>
        </widget>
       </item>
       <item row="4" column="0">
@@ -344,9 +341,6 @@
       </property>
       <item row="5" column="1">
        <widget class="QComboBox" name="combo_conflict_policy">
-        <property name="visible">
-         <bool>false</bool>
-        </property>
         <property name="toolTip">
          <string>Choose how to resolve existing metadata values</string>
         </property>
@@ -381,9 +375,6 @@
         <property name="wordWrap">
          <bool>true</bool>
         </property>
-        <property name="visible">
-         <bool>false</bool>
-        </property>
        </widget>
       </item>
       <item>
@@ -409,13 +400,6 @@
           <number>0</number>
          </property>
          <item>
-          <widget class="QPushButton" name="button_close">
-           <property name="text">
-            <string>Cancel</string>
-           </property>
-          </widget>
-         </item>
-         <item>
           <spacer name="spacer_import_dialog_actions">
            <property name="orientation">
             <enum>Qt::Orientation::Horizontal</enum>
@@ -427,6 +411,13 @@
             </size>
            </property>
           </spacer>
+         </item>
+         <item>
+          <widget class="QPushButton" name="button_close">
+           <property name="text">
+            <string>Cancel</string>
+           </property>
+          </widget>
          </item>
          <item>
           <widget class="QPushButton" name="button_apply">

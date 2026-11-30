@@ -196,12 +196,12 @@ is owned by its preview controllers.
 
 ## Preview parameters
 
-Creation follows the projection dialog's parameter/value table layout. Basic
-parameters remain visible; **Advanced parameters** starts collapsed, and
-**Restore defaults** resets both sections without changing the output name.
-Collapsing preserves edits. Changing processing type loads its defaults;
-**Run Again** restores the saved basic and advanced settings. The summary shows
-effective settings even while Advanced is collapsed.
+Creation follows the projection dialog's parameter/value tables, with
+**Parameters** followed by **Advanced** in one scrollable area. **Defaults** stays
+in the fixed footer and resets both sections without changing the source or
+output name. Scrolling preserves edits. Changing processing type loads its
+defaults; **Run Again** restores saved settings. The summary shows effective
+settings regardless of the current scroll position.
 
 - Image thumbnails: image sizing is basic; WebP quality (1–100, default 85) is
   advanced. Output sizes remain 32/64/128/256 px.

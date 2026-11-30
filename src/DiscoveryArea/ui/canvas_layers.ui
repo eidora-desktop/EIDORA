@@ -399,7 +399,7 @@ QCheckBox::indicator {
          <item>
           <widget class="QPushButton" name="button_add_camera_preset">
            <property name="styleSheet">
-            <string>QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }</string>
+            <string>QPushButton { text-align: center; }</string>
            </property>
            <property name="sizePolicy">
             <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -414,13 +414,20 @@ QCheckBox::indicator {
             </size>
            </property>
            <property name="toolTip">
-            <string>Choose or manage camera presets</string>
+            <string>Save camera preset</string>
            </property>
            <property name="accessibleName">
-            <string>Camera presets</string>
+            <string>Save camera preset</string>
            </property>
            <property name="text">
-            <string>...</string>
+            <string/>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>../../shared/icons/material/save.svg</normaloff>../../shared/icons/material/save.svg</iconset>
+           </property>
+           <property name="iconName" stdset="0">
+            <string>save</string>
            </property>
           </widget>
          </item>

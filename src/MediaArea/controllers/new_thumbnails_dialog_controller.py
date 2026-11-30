@@ -14,7 +14,7 @@ from MediaArea.clip_options import PREVIEW_KINDS
 from MediaArea.controllers.preview_parameters_panel_controller import PreviewParametersPanelController
 from shared.qt.ui_loader import load_ui
 from shared.naming import name_error
-from shared.qt.widgets import require_child
+from shared.qt.widgets import fit_scrolled_dialog_to_contents, require_child
 
 
 class NewThumbnailsDialogController:
@@ -70,7 +70,8 @@ class NewThumbnailsDialogController:
         self._populate()
         self._connect()
         self._refresh()
-        self._fit_dialog_height()
+        scroll = require_child(self.dialog, QtWidgets.QScrollArea, "scroll_preview_form")
+        fit_scrolled_dialog_to_contents(self.dialog, scroll)
 
     def exec(self) -> ProcessRequest | None:
         try:
@@ -141,7 +142,6 @@ class NewThumbnailsDialogController:
             (self._input.currentIndexChanged, self._input_changed),
             (self._name.textChanged, self._refresh),
             (self._parameter_panel.changed, self._refresh),
-            (self._parameter_panel.geometry_changed, self._fit_dialog_height),
             (self._start.clicked, self.dialog.accept),
             (self._cancel.clicked, self.dialog.reject),
         ]
@@ -163,7 +163,6 @@ class NewThumbnailsDialogController:
         self._populate_processing()
         self._set_default_name()
         self._refresh()
-        self._fit_dialog_height()
 
     def _set_default_name(self) -> None:
         selected = self._selected_input()
@@ -172,21 +171,6 @@ class NewThumbnailsDialogController:
         self._name.setText(default_preview_name(
             selected.label, selected.media_type, preview_kind=str(self._kind.currentData()), existing_names=self._existing_names,
         ))
-
-    def _fit_dialog_height(self) -> None:
-        self.dialog.ensurePolished()
-        form = require_child(self.dialog, QtWidgets.QWidget, "panel_preview_form")
-        footer = require_child(self.dialog, QtWidgets.QWidget, "panel_footer")
-        for layout in reversed(form.findChildren(QtWidgets.QLayout)):
-            layout.invalidate()
-            layout.activate()
-        footer.layout().activate()
-        form_height = form.layout().totalHeightForWidth(self.dialog.width())
-        height = (form_height if form_height >= 0 else form.sizeHint().height()) + footer.sizeHint().height()
-        screen = self.dialog.screen()
-        if screen is not None:
-            height = min(height, max(300, screen.availableGeometry().height() - 80))
-        self.dialog.resize(self.dialog.width(), height)
 
     def _refresh(self, *_args: object) -> None:
         selected = self._selected_input()
@@ -236,7 +220,6 @@ class NewThumbnailsDialogController:
         self._parameter_panel.configure(self._kind.currentData(), selected.media_type if selected else "image")
         self._set_default_name()
         self._refresh()
-        self._fit_dialog_height()
 
     def _request_parameters(self):
         return self._parameter_panel.parameters()
