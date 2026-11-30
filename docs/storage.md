@@ -77,11 +77,18 @@ the project and are not included in application-cache cleanup.
 
 ## MET example
 
-The release includes the MET archive, but startup no longer extracts it
-automatically. Choose **Create MET Example…** to see its extracted size and
-destination before creating a project. Repeating this action creates a separate
-copy without replacing an edited example. Once extracted, MET is treated as an
-ordinary project and survives application removal.
+The app includes only the MET manifest. An empty Project Chooser shows
+**Download MET Example**, with the approximate project size. The option stays available whenever the
+project list is empty. Startup shows the chooser without an example pop-up.
+**Create MET Example…** in More Options remains available for additional copies.
+
+The ZIP is downloaded from EIDORA's public GitHub release, verified, extracted,
+and deleted. Cancelled or failed setup also removes the temporary download.
+Each new copy downloads again and preserves existing projects. The current
+collection downloads about 193 MiB, needs about 398 MiB during setup, and leaves
+only the 205 MiB project. Deleting the project leaves no cached MET archive.
+
+The example is an ordinary project and survives application removal.
 
 ## Problem reports
 
@@ -135,7 +142,7 @@ default model storage and preferences. Projects are outside that storage.
 Model folders explicitly relocated outside package-managed storage can survive
 removal and should be cleaned up explicitly if no longer wanted.
 
-The bundled MET archive is removed with the application. Extracted projects,
+MET downloads are temporary. Extracted projects,
 external media, and original folders retained after relocation are preserved.
 Reinstalling after preferences have been removed may require opening a project
 from its chosen folder again.

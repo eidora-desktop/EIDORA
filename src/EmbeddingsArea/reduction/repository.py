@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 import json
 import os
-import shutil
 import time
 import zipfile
 
@@ -115,6 +114,10 @@ def write_result(path, values, ids, names, summary, recipe, estimator, *, starte
     previous = previous if isinstance(previous, list) else [previous]
     provenance = dict(summary.get("provenance") or {})
     provenance["reduction"] = recipe
+    transform = {}
+    if estimator is not None:
+        transform = dict(pca_mean=estimator.mean_, pca_components=estimator.components_,
+                         pca_explained_variance=estimator.explained_variance_)
     np.savez(path, artifact_schema_version=EMBEDDING_ARTIFACT_SCHEMA_VERSION,
              embeddings=values, object_ids=ids, filenames=names,
              model_id=summary.get("model_id") or "", model_name=summary.get("model_name") or "",
@@ -123,18 +126,18 @@ def write_result(path, values, ids, names, summary, recipe, estimator, *, starte
              preprocess=json.dumps(summary.get("preprocess") or {}),
              raw_dimensions=summary.get("raw_dimensions") or recipe["source_dimensions"],
              l2_normalized=False, input_count=len(values), dimensions=values.shape[1],
-             pca_mean=estimator.mean_, pca_components=estimator.components_,
-             pca_explained_variance=estimator.explained_variance_)
+             **transform)
     recipe["duration_seconds"] = time.monotonic() - started
     with zipfile.ZipFile(path, "a") as archive:
-        for key, value in (("provenance", provenance), ("postprocess", [*previous, {"id": "pca", **recipe}])):
+        step_id = "pca" if recipe["method"] in {"pca", "incremental_pca"} else recipe["method"]
+        for key, value in (("provenance", provenance), ("postprocess", [*previous, {"id": step_id, **recipe}])):
             with archive.open(key + ".npy", "w", force_zip64=True) as handle:
                 np.lib.format.write_array(handle, np.asarray(json.dumps(value)), allow_pickle=False)
 
 
 
 def publish(project, runs, source, output_id, staging, request, expected_fingerprint):
-    """Publish a fresh artifact identity, then transactionally switch the run pointer."""
+    """Publish a new vector dataset and copy its source identity bindings."""
     from uuid import uuid4
     root = project.paths.embeddings
     # Keep the run-ID filename contract used by Discovery's identity resolver.
@@ -142,7 +145,7 @@ def publish(project, runs, source, output_id, staging, request, expected_fingerp
     now = datetime.now(timezone.utc).isoformat()
     run = replace(source, id=output_id, label=request.label,
                   state=EmbeddingRunState.COMPLETED, progress=100, error_message="",
-                  created_at=source.created_at if request.replace_original else now,
+                  created_at=now,
                   updated_at=now, artifact_path=str(destination))
     if fingerprint(source.artifact_path) != expected_fingerprint:
         raise ValueError("Source vector data changed during reduction. Try again.")
@@ -154,30 +157,4 @@ def publish(project, runs, source, output_id, staging, request, expected_fingerp
         destination.unlink(missing_ok=True)
         destination.parent.rmdir()
         raise
-    warning = ""
-    try:
-        if request.replace_original:
-            warning = _remove_original(root, runs, source)
-    except Exception as exc:
-        warning = f"Reduction saved, but original-file cleanup failed: {exc}"
-    return run, warning
-
-
-def _remove_original(root, runs, source):
-    warning = ""
-    # Only remove owned files; a committed result must survive cleanup failure.
-    old = Path(source.artifact_path)
-    shared = any(value.id != source.id and value.artifact_path == source.artifact_path for value in runs.list_runs())
-    if not shared:
-        paths = {old, resolve_run_dir(old), root / ".runs" / source.id}
-        for path in paths:
-            if not path.resolve().is_relative_to(root.resolve()) or path.resolve() == root.resolve():
-                continue
-            try:
-                if path.is_dir():
-                    shutil.rmtree(path)
-                else:
-                    path.unlink(missing_ok=True)
-            except OSError as exc:
-                warning = f"Reduction saved, but some original files could not be removed: {exc}"
-    return warning
+    return run

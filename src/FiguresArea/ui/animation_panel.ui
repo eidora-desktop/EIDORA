@@ -119,7 +119,7 @@
                 <string notr="true">font: italic;</string>
                </property>
                <property name="text">
-                <string>waiting for snapshot to create sequence from Slicer preset</string>
+                <string>Add a snapshot to create a sequence from a Slicer preset.</string>
                </property>
               </widget>
              </item>
@@ -135,9 +135,6 @@
             <width>150</width>
             <height>30</height>
            </rect>
-          </property>
-          <property name="toolTip">
-           <string>apply current plot changes to all frames</string>
           </property>
           <property name="text">
            <string>apply changes to all frames</string>
@@ -334,10 +331,10 @@
          <number>6</number>
         </property>
         <property name="leftMargin">
-         <number>6</number>
+         <number>4</number>
         </property>
         <property name="rightMargin">
-         <number>6</number>
+         <number>4</number>
         </property>
         <item>
          <widget class="QLabel" name="label_timeline_icon">
@@ -417,7 +414,7 @@
         <item>
          <widget class="QToolButton" name="button_timeline_options">
           <property name="toolTip">
-           <string>Timeline options</string>
+           <string>Open timeline options</string>
           </property>
           <property name="minimumSize">
            <size>
@@ -445,7 +442,7 @@
           <number>0</number>
          </property>
          <property name="leftMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="topMargin">
           <number>0</number>
@@ -515,13 +512,13 @@
           <number>0</number>
          </property>
          <property name="leftMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="topMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="rightMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="bottomMargin">
           <number>6</number>
@@ -608,7 +605,7 @@
                <item alignment="Qt::AlignmentFlag::AlignVCenter">
                 <widget class="QLabel" name="label_animation_drop_hint">
                  <property name="text">
-                  <string>drop snapshots here to create a sequence</string>
+                  <string>Drop snapshots here to create a sequence.</string>
                  </property>
                  <property name="alignment">
                   <set>Qt::AlignmentFlag::AlignCenter</set>
@@ -674,7 +671,7 @@
                      </size>
                     </property>
                     <property name="toolTip">
-                     <string>import preset</string>
+                     <string>Apply a saved slicer preset</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -713,13 +710,13 @@
           <number>0</number>
          </property>
          <property name="leftMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="topMargin">
           <number>0</number>
          </property>
          <property name="rightMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="bottomMargin">
           <number>0</number>
@@ -745,7 +742,7 @@
             <item>
              <widget class="QToolButton" name="button_animation_play">
               <property name="toolTip">
-               <string>Play or pause preview</string>
+               <string>Play the animation preview</string>
               </property>
               <property name="maximumSize">
                <size>
@@ -798,7 +795,7 @@
                   </sizepolicy>
                  </property>
                  <property name="toolTip">
-                  <string>speed interval</string>
+                  <string>Time between animation frames</string>
                  </property>
                  <property name="text">
                   <string/>
@@ -879,7 +876,7 @@
                   </sizepolicy>
                  </property>
                  <property name="toolTip">
-                  <string>repeat mode</string>
+                  <string>Animation repeat mode</string>
                  </property>
                  <property name="text">
                   <string/>
@@ -949,7 +946,7 @@
                </size>
               </property>
               <property name="toolTip">
-               <string>select previous</string>
+               <string>Select the previous frame</string>
               </property>
               <property name="text">
                <string/>
@@ -969,7 +966,7 @@
                </size>
               </property>
               <property name="toolTip">
-               <string>select next</string>
+               <string>Select the next frame</string>
               </property>
               <property name="text">
                <string/>

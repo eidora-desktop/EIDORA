@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 from PySide6 import QtCore, QtWidgets
 
+from shared.qt import name_dialog
+
 from FiguresArea.controllers.figure_settings_panel_controller import FigureSettingsPanelController
 from FiguresArea.controllers.preview_memory import PreviewMemoryBudget
 from FiguresArea.controllers.saved_tabs_controller import SavedFigureTabsController
@@ -400,19 +402,22 @@ class FiguresAreaController:
         page = tabs.widget(index)
         if self._disposed or not self._is_figure_page(page):
             return
-        dialog = QtWidgets.QInputDialog()
-        dialog.setWindowTitle("Rename Figure")
-        dialog.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
-        dialog.setLabelText("Figure name:")
-        dialog.setTextValue(tabs.tabText(index))
-        dialog.setOkButtonText("Rename")
-        if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+        title, accepted = name_dialog.prompt_name(
+            "Rename Figure",
+            text=tabs.tabText(index),
+            accept_text="Rename",
+            existing_names=[
+                tabs.tabText(i) for i in range(tabs.count())
+                if tabs.widget(i) is not page and self._is_figure_page(tabs.widget(i))
+            ],
+        )
+        if not accepted:
             return
         if self._disposed or not self._is_figure_page(page):
             return
-        title = dialog.textValue().strip()
+        title = title.strip()
         if not title:
-            self._show_status("Figure name cannot be empty.")
+            self._show_status('Enter a figure name.')
             return
         index = tabs.indexOf(page)
         if title == tabs.tabText(index):
@@ -530,7 +535,7 @@ class FiguresAreaController:
                 self._save_poll_timer.start()
         except Exception as error:
             self.save_state.failed("Figures", error)
-            self._show_status("Failed to save figure tabs.")
+            self._show_status('Could not save figure tabs.')
 
     def _check_save_result(self) -> None:
         if self._save_future is None:
@@ -668,7 +673,7 @@ class FiguresAreaController:
                 else:
                     button = tab_bar.tabButton(index, side)
                     if button is not None:
-                        button.setToolTip("Delete Figure…")
+                        button.setToolTip("Delete this figure")
                         button.setAccessibleName(f"Delete Figure: {tabs.tabText(index)}")
 
     def _next_figure_number(self, tabs: QtWidgets.QTabWidget) -> int:
@@ -721,17 +726,20 @@ class FiguresAreaController:
             plot.refresh_preset_menus()
 
     def required_preset_paths(self):
-        from FiguresArea.controllers.snapshot_animation_tab_controller import AnimationTabController
+        from FiguresArea.animation_service import AnimationSequenceService
         from project.portable_paths import ProjectPaths
 
-        paths = [path for plot in self._plot_tabs.values() if isinstance(plot, AnimationTabController)
-                 for path in plot.required_preset_paths()]
+        # Loaded slicer frames already own their selections. Protect incomplete
+        # saved records until they can be inspected without dropping their source.
+        paths = []
         if self._project is not None:
             portable = ProjectPaths(self._project.root)
             for record in self._saved_tabs.records.values():
                 settings = record.get("settings") or {}
                 animation = settings.get("animation", settings.get("snapshot_animation", {}))
                 for frame in animation.get("frames", []):
+                    if AnimationSequenceService.has_captured_slicer_selection(frame):
+                        continue
                     path = frame.get("slicer_preset_path", frame.get("slicer_path"))
                     if path:
                         paths.append(portable.decode(path))
@@ -747,7 +755,7 @@ class FiguresAreaController:
                 allow_overwrite=True,
             )
         except (OSError, ValueError):
-            self._show_status("Failed to save figure settings preset.")
+            self._show_status('Could not save the figure settings preset.')
             return False
         self._refresh_figure_settings_preset_menu()
         return True

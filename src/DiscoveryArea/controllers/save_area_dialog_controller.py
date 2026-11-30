@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import numpy as np
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtWidgets
 
 from DiscoveryArea.domain import DiscoveryDataset
 from DiscoveryArea.service import DiscoveryService
 from shared.qt.background_tasks import BackgroundTasks
+from shared.qt.name_dialog import NameDialogController
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
 
@@ -17,21 +20,26 @@ class SaveAreaDialogController:
         polygon_points: list[list[float]],
         dataset: DiscoveryDataset,
         visibility: np.ndarray | None,
+        existing_names: Iterable[str] = (),
     ) -> tuple[str, list[int]] | None:
-        dialog = load_ui("DiscoveryArea", "ui/save_area_dialog.ui", None)
-        dialog.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
-        name = require_child(dialog, QtWidgets.QLineEdit, "edit_area_name")
-        count = require_child(dialog, QtWidgets.QLabel, "label_area_count")
-        include = require_child(dialog, QtWidgets.QCheckBox, "checkbox_include_filtered")
-        buttons = require_child(dialog, QtWidgets.QDialogButtonBox, "button_box_save_area")
-        save = buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Save)
+        options = load_ui("DiscoveryArea", "ui/save_group_options.ui", None)
+        count = require_child(options, QtWidgets.QLabel, "label_area_count")
+        include = require_child(options, QtWidgets.QCheckBox, "checkbox_include_filtered")
         selected: list[int] = []
         filtered: list[int] = []
         ready = False
         count.setText("Counting points…")
         include.setChecked(False)
         include.hide()
-        save.setEnabled(False)
+
+        def name_error(_name):
+            if not ready:
+                return "Wait for the point count."
+            if not selected and not (include.isChecked() and filtered):
+                return "The group must contain at least one point."
+            return ""
+
+        prompt = NameDialogController("Save Group", options=options, validate=name_error, existing_names=existing_names)
 
         # Freeze the inputs before entering the dialog's nested event loop.
         snapshot = DiscoveryDataset(dataset.coordinates.copy(), dataset.metadata_ids.copy())
@@ -48,7 +56,7 @@ class SaveAreaDialogController:
                 return
             selected_count = len(selected) + (len(filtered) if include.isChecked() else 0)
             count.setText(f"{selected_count:,} points")
-            save.setEnabled(bool(name.text().strip()) and selected_count > 0)
+            prompt.validate()
 
         def completed(_revision, result):
             nonlocal selected, filtered, ready
@@ -60,28 +68,23 @@ class SaveAreaDialogController:
         def failed(_revision, message):
             from shared.diagnostics.service import LOGGER
 
-            LOGGER.warning("Save Area selection failed: %s", message)
+            LOGGER.warning("Save Group selection failed: %s", message)
             count.setText("Could not count points. Try again.")
 
-        def accept():
-            if save.isEnabled():
-                dialog.accept()
-
-        runner = BackgroundTasks(dialog)
+        runner = BackgroundTasks(prompt.dialog)
         connections = [
             (runner.finished, completed), (runner.failed, failed),
-            (name.textChanged, update), (include.toggled, update),
-            (buttons.accepted, accept), (buttons.rejected, dialog.reject),
+            (include.toggled, update),
         ]
         for signal, slot in connections:
             signal.connect(slot)
         runner.submit(0, calculate)
-        name.setFocus()
         try:
-            if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+            name, accepted = prompt.exec()
+            if not accepted:
                 return None
             members = selected + filtered if include.isChecked() else selected
-            return name.text().strip(), members
+            return name, members
         finally:
             runner.shutdown()
             for signal, slot in connections:

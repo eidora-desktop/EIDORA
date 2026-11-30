@@ -3,6 +3,8 @@ from __future__ import annotations
 from EmbeddingsArea.clustering.base import ClusteringMethod, ClusteringMethodDescriptor, descriptor_for
 from EmbeddingsArea.clustering.methods.kmeans.method import KMeansClusteringMethod
 from EmbeddingsArea.clustering.methods.minibatch_kmeans.method import MiniBatchKMeansClusteringMethod
+from EmbeddingsArea.clustering.methods.bisecting_kmeans.method import BisectingKMeansClusteringMethod
+from EmbeddingsArea.clustering.methods.spectral.method import SpectralClusteringMethod
 from EmbeddingsArea.clustering.methods.hdbscan.method import HDBSCANClusteringMethod
 from EmbeddingsArea.clustering.methods.agglomerative.method import AgglomerativeClusteringMethod
 from EmbeddingsArea.clustering.methods.dbscan.method import DBSCANClusteringMethod
@@ -17,6 +19,8 @@ class ClusteringRegistry:
             methods = (
                 KMeansClusteringMethod(),
                 MiniBatchKMeansClusteringMethod(),
+                BisectingKMeansClusteringMethod(),
+                SpectralClusteringMethod(),
                 HDBSCANClusteringMethod(),
                 AgglomerativeClusteringMethod(),
                 DBSCANClusteringMethod(),

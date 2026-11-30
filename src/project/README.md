@@ -34,9 +34,13 @@ context and infer it for canonical EIDORA database locations. Existing absolute
 external-media paths remain supported. Source IDs and item identities never
 change when a portable project moves.
 
+`starter_download.py` downloads the pinned public GitHub asset into a temporary workspace
+folder, verifies its size/checksum, and deletes the ZIP after extraction or failure.
 `starter_collection.py` owns checksum verification, safe extraction, validation,
 atomic publication, and the once-per-workspace receipt. The chooser creates the
 example only on request; explicit repeat creation allocates a separate project.
+The empty Project Chooser offers the download without startup prompts or offer
+markers. Additional copies download again.
 OS-owned file locks
 prevent concurrent installation and survive crashes without stale lock ownership.
 A publication journal recovers a completed rename if registration/receipt writing

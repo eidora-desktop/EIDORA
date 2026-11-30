@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 import sys
 
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -13,6 +14,7 @@ class ThemeColors:
     area: str
     panel: str
     group: str
+    overlay: str
     inset_shadow: str
     inset_highlight: str
     grid_line: str
@@ -30,6 +32,7 @@ THEMES = {
         area="#1D1C1D",
         panel="#2C2B2C",
         group="#3D3C3E",
+        overlay="#4B4A4C",
         inset_shadow="#0B0A0B",
         inset_highlight="#4F4E50",
         grid_line="#5F5E60",
@@ -45,6 +48,7 @@ THEMES = {
         area="#E3E4E5",
         panel="#ECEDEE",
         group="#F5F5F6",
+        overlay="#ECEDEE",
         inset_shadow="#C2C3C5",
         inset_highlight="#FFFFFF",
         grid_line="#D8D9DB",
@@ -56,12 +60,13 @@ THEMES = {
         error_text="#B3261E",
     ),
 }
-SURFACE_ROLES = ("window", "area", "panel", "group", "view")
+SURFACE_ROLES = ("window", "area", "panel", "group", "overlay", "view")
 INTERACTION_STYLE = """
 QWidget[surfaceRole="window"] {{ background-color: {window}; }}
 QWidget[surfaceRole="area"] {{ background-color: {area}; }}
 QWidget[surfaceRole="panel"] {{ background-color: {panel}; }}
 QWidget[surfaceRole="group"] {{ background-color: {group}; }}
+QWidget[surfaceRole="overlay"] {{ background-color: {overlay}; }}
 QWidget[surfaceRole="view"] {{ background-color: {view_background}; }}
 QPushButton, QToolButton {{
     background-color: {group};
@@ -87,6 +92,10 @@ QToolButton:hover:enabled, QToolButton:pressed:enabled, QToolButton:checked:enab
 QPushButton[keyboardFocus="true"]:focus:enabled, QToolButton[keyboardFocus="true"]:focus:enabled {{
     border-color: {text};
     border-style: solid;
+}}
+QPushButton[actionRole="destructive"]:enabled {{
+    color: {error_text};
+    border-color: {error_text};
 }}
 QPushButton[appearance="settingsArrow"] {{
     background-color: transparent;
@@ -123,6 +132,56 @@ QLabel[textRole="secondary"] {{ color: {secondary_text}; }}
 QLabel[textRole="error"] {{ color: {error_text}; }}
 """
 
+SPLITTER_STYLE = """
+QWidget[surfaceRole="area"] QSplitter::handle {{ background-color: {area}; }}
+"""
+
+# Let the stylesheet own sizing; native sizing would add the old button width too.
+# Qt reserves the styled button column itself, so padding contains only text insets.
+SPINBOX_STYLE = """
+QSpinBox, QDoubleSpinBox {{
+    -qt-style-features: none;
+    background-color: {view_background};
+    color: {text};
+    border: 1px solid {grid_line};
+    border-radius: 3px;
+    padding: 2px 3px;
+}}
+QSpinBox:focus, QDoubleSpinBox:focus {{ border-color: {control_border}; }}
+QSpinBox:disabled, QDoubleSpinBox:disabled {{ color: {secondary_text}; }}
+QSpinBox::up-button, QDoubleSpinBox::up-button {{
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 16px;
+    border-left: 1px solid {grid_line};
+    border-top-right-radius: 3px;
+}}
+QSpinBox::down-button, QDoubleSpinBox::down-button {{
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 16px;
+    border-left: 1px solid {grid_line};
+    border-bottom-right-radius: 3px;
+}}
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover,
+QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed,
+QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed {{
+    background-color: {selection_background};
+}}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow,
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{
+    width: 16px;
+    height: 16px;
+}}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url("{spin_up}"); }}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image: url("{spin_down}"); }}
+QSpinBox::up-arrow:disabled, QDoubleSpinBox::up-arrow:disabled,
+QSpinBox::up-arrow:off, QDoubleSpinBox::up-arrow:off {{ image: url("{spin_up_disabled}"); }}
+QSpinBox::down-arrow:disabled, QDoubleSpinBox::down-arrow:disabled,
+QSpinBox::down-arrow:off, QDoubleSpinBox::down-arrow:off {{ image: url("{spin_down_disabled}"); }}
+"""
+
 
 def prepare_surface_widgets(root: QtWidgets.QWidget) -> None:
     """Apply the current background theme to a newly loaded widget tree."""
@@ -138,6 +197,7 @@ class ThemeController(QtCore.QObject):
     def __init__(self, app: QtWidgets.QApplication) -> None:
         super().__init__(app)
         self._app = app
+        app.installEventFilter(self)
         self.preference = "system"
         self._platform_palette = QtGui.QPalette(app.palette())
         self._setting_palette = False
@@ -152,6 +212,11 @@ class ThemeController(QtCore.QObject):
             style_hints.colorSchemeChanged.connect(self._system_changed)
         app.paletteChanged.connect(self._application_palette_changed)
         self._system_changed(style_hints.colorScheme())
+
+    def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
+        if event.type() == QtCore.QEvent.Type.Polish:
+            _prepare_spinbox_editor(watched)
+        return False
 
     def _system_changed(self, scheme: QtCore.Qt.ColorScheme) -> None:
         self._color_scheme = scheme
@@ -219,6 +284,7 @@ class ThemeController(QtCore.QObject):
         # Set them explicitly, including on inputs and checked buttons.
         _apply_selection_colors(root, colors)
         for widget in widgets:
+            _prepare_spinbox_editor(widget)
             if widget is not root and isinstance(widget, (
                 QtWidgets.QAbstractItemView,
                 QtWidgets.QAbstractButton,
@@ -328,7 +394,13 @@ def install_theme(app: QtWidgets.QApplication) -> ThemeController:
 def _apply_interaction_style(app: QtWidgets.QApplication, colors: ThemeColors) -> None:
     """Install shared state colors once; Designer rules keep their precedence."""
     previous_style = app.property("_eidoraInteractionStyle") or ""
-    interaction_style = INTERACTION_STYLE.format(
+    # Keep Cocoa's native steppers and splitter painting.
+    style_template = INTERACTION_STYLE
+    spin_icons = {}
+    if sys.platform in {"win32", "linux"}:
+        style_template += SPINBOX_STYLE + SPLITTER_STYLE
+        spin_icons = _spinbox_icon_paths(app, colors)
+    interaction_style = style_template.format(
         selection_background=colors.selection_background,
         text=colors.text,
         control_border=colors.control_border,
@@ -340,12 +412,45 @@ def _apply_interaction_style(app: QtWidgets.QApplication, colors: ThemeColors) -
         window=colors.window,
         area=colors.area,
         panel=colors.panel,
+        overlay=colors.overlay,
         view_background=app.palette().color(QtGui.QPalette.ColorRole.Base).name(),
+        **spin_icons,
     )
     if previous_style == interaction_style and interaction_style in app.styleSheet():
         return
     app.setStyleSheet(app.styleSheet().replace(previous_style, "") + interaction_style)
     app.setProperty("_eidoraInteractionStyle", interaction_style)
+
+
+def _prepare_spinbox_editor(widget: QtCore.QObject) -> None:
+    if sys.platform not in {"win32", "linux"} or not isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)):
+        return
+    # Qt ignores application QSS on embedded editors unless they have a local
+    # stylesheet. Remove native insets already owned by the spin box.
+    editor = widget.findChild(QtWidgets.QLineEdit)
+    if editor is not None and not editor.styleSheet():
+        editor.setStyleSheet("border: none; padding: 0; background: transparent;")
+
+
+def _spinbox_icon_paths(app: QtWidgets.QApplication, colors: ThemeColors) -> dict[str, str]:
+    """QSS needs file URLs; cache tinted semantic SVGs for this app's lifetime."""
+    from shared.qt.icons import icon_path
+
+    directory = getattr(app, "_eidora_spinbox_icons", None)
+    if directory is None:
+        directory = QtCore.QTemporaryDir()
+        if not directory.isValid():
+            raise RuntimeError("Could not create the spin-box icon cache")
+        app._eidora_spinbox_icons = directory
+    paths = {}
+    for direction in ("up", "down"):
+        for suffix, color in (("", colors.text), ("_disabled", colors.secondary_text)):
+            path = Path(directory.path()) / f"{direction}-{color.lstrip('#')}.svg"
+            if not path.exists():
+                svg = Path(icon_path(direction)).read_text(encoding="utf-8")
+                path.write_text(svg.replace("#000000", color), encoding="utf-8")
+            paths[f"spin_{direction}{suffix}"] = path.as_posix()
+    return paths
 
 
 def _apply_selection_colors(widget: QtWidgets.QWidget, colors: ThemeColors) -> None:

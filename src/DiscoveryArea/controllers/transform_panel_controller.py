@@ -5,6 +5,9 @@ from collections.abc import Callable
 
 from PySide6 import QtCore, QtWidgets
 
+from shared.qt import name_dialog
+from DiscoveryArea.presets_repository import PresetRepository
+
 from DiscoveryArea.canvas.viewport import VIEWPORT_ASPECT_PRESETS
 from DiscoveryArea.controllers.transform_element_controllers import (
     TransformGridElementController,
@@ -16,6 +19,7 @@ from shared.qt.icons import apply_icon_color
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.preset_menu import append_manage_presets_action
 from shared.qt.widgets import require_child
+from shared.qt.widget_list_sizing import WidgetListSizing
 
 
 class TransformPanelController(UiPanelController):
@@ -28,11 +32,11 @@ class TransformPanelController(UiPanelController):
             self._widget, QtWidgets.QListWidget, "list_transform_elements"
         )
         configure_panel_item_view(self._list)
+        self._row_sizing = WidgetListSizing(self._list, fit_height=True)
         self._grid_element = TransformGridElementController(self._list)
         self._overlap_element = TransformOverlapElementController(self._list)
         self._add_element(self._grid_element.widget)
         self._add_element(self._overlap_element.widget)
-        self._fit_list_to_elements()
 
         self._grid_spin = self._grid_element.percentage
         self._grid_format = self._grid_element.format
@@ -41,9 +45,7 @@ class TransformPanelController(UiPanelController):
             self._grid_format.addItem(preset.label, preset.key)
         self._spacing_spin = self._overlap_element.minimum_spacing
         spacing_tooltip = (
-            "Minimum center-to-center spacing. A value of 0.10 corresponds to 0.01 "
-            "normalized projection units. Independent of zoom, point size, and "
-            "Preview Assets size. Zero disables spreading."
+            "Set spacing independently of zoom and preview size. 0.10 equals 0.01 normalized projection units; zero disables spreading."
         )
         self._spacing_spin.setRange(0.0, 1.0)
         self._spacing_spin.setDecimals(3)
@@ -56,7 +58,7 @@ class TransformPanelController(UiPanelController):
         self._overlap_progress.setValue(0)
         self._overlap_progress.show()
         self._options_button = require_child(
-            self._widget, QtWidgets.QToolButton, "button_transform_options"
+            self._widget, QtWidgets.QPushButton, "button_transform_options"
         )
         self._apply_callback: Callable[[TransformSettings], None] | None = None
         self._cancel_callback: Callable[[], None] | None = None
@@ -78,6 +80,7 @@ class TransformPanelController(UiPanelController):
         )
         self._configure_options_menu()
         self._sync()
+        self._row_sizing.refresh()
 
     def _add_element(self, widget: QtWidgets.QWidget) -> None:
         item = QtWidgets.QListWidgetItem()
@@ -86,14 +89,7 @@ class TransformPanelController(UiPanelController):
         item.setSizeHint(minimum_panel_row_size(size))
         self._list.addItem(item)
         self._list.setItemWidget(item, widget)
-
-    def _fit_list_to_elements(self) -> None:
-        content_height = sum(
-            self._list.item(row).sizeHint().height()
-            for row in range(self._list.count())
-        )
-        frame_height = self._list.frameWidth() * 2
-        self._list.setFixedHeight(content_height + frame_height)
+        self._row_sizing.watch(widget)
 
     def set_apply_callback(self, callback: Callable[[TransformSettings], None] | None) -> None:
         self._apply_callback = callback
@@ -108,6 +104,7 @@ class TransformPanelController(UiPanelController):
         self._load_preset_callback = callback
 
     def set_recent_preset_labels(self, labels: list[str]) -> None:
+        self._preset_labels = list(labels)
         self._load_recent_menu.clear()
         if not labels:
             action = self._load_recent_menu.addAction("No Presets Saved")
@@ -237,19 +234,16 @@ class TransformPanelController(UiPanelController):
         self._save_preset_action = menu.addAction("Save as Preset…")
         self._save_preset_action.triggered.connect(self._save_current_preset)
         self._options_button.setMenu(menu)
-        self._options_button.setPopupMode(
-            QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup
-        )
-        self._options_button.setStyleSheet(
-            "QToolButton::menu-indicator { image: none; width: 0px; }"
-        )
         self.set_recent_preset_labels([])
 
     def _save_current_preset(self) -> None:
         if self._save_preset_callback is None or not self._has_projection or self._busy:
             return
-        label, ok = QtWidgets.QInputDialog.getText(
-            self._widget, "Save Transform Preset", "Preset name:"
+        label, ok = name_dialog.prompt_name(
+            "Save Transform Preset",
+            accept_text='Save',
+            existing_names=lambda: self._preset_labels,
+            normalize=PresetRepository.label_key,
         )
         name = str(label).strip()
         if not ok or not name:
@@ -367,8 +361,10 @@ class TransformPanelController(UiPanelController):
         self._save_preset_action.setEnabled(enabled)
         self._options_button.setEnabled(enabled)
 
-    @staticmethod
-    def _update_apply_button_icon(button: QtWidgets.QPushButton) -> None:
+    def _update_apply_button_icon(self, button: QtWidgets.QPushButton) -> None:
+        action = "Disable" if button.isChecked() else "Enable"
+        setting = "grid arrangement" if button.objectName() == "button_apply_grid" else "overlap removal"
+        button.setToolTip("Cancel the transform calculation" if self._busy else f"{action} {setting}")
         button.setText("")
         button.setProperty(
             "iconName", "animation_pause" if button.isChecked() else "animation_play"

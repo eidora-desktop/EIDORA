@@ -1,11 +1,14 @@
 from __future__ import annotations
+from shared.qt import message_dialogs
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 import re
 from typing import TYPE_CHECKING
 
 from PySide6 import QtCore, QtGui, QtWidgets
+
+from shared.qt import name_dialog
 
 from shared.qt import file_dialogs
 
@@ -528,7 +531,7 @@ class MetadataAreaController:
             self._metadata_service().update_cell(row_id, column_name, value)
         except Exception as exc:
             show_error(self._widget, "Edit Metadata Failed", str(exc))
-            self._show_status("Metadata edit failed")
+            self._show_status('')
             return
 
         if column_name == self._table_model.order_by:
@@ -538,7 +541,7 @@ class MetadataAreaController:
         if self._search_edit.text().strip():
             self._update_search()
         self._notify_metadata_changed()
-        self._show_status("Updated metadata cell")
+        self._show_status('')
 
     def _on_header_context_menu(self, position: QtCore.QPoint) -> None:
         if self._media_publication_active:
@@ -566,9 +569,13 @@ class MetadataAreaController:
             self._delete_metadata_column(column_name)
 
     def _rename_metadata_column(self, column_name: str) -> None:
-        new_name, accepted = self._ask_text("Rename Metadata Column", "New column name:", text=next((column.label for column in self._columns if column.name == column_name), column_name))
+        new_name, accepted = self._ask_text(
+            "Rename Metadata Column",
+            existing_names=[column.label for column in self._columns if column.name != column_name],
+            text=next((column.label for column in self._columns if column.name == column_name), column_name),
+        )
         if not accepted:
-            self._show_status("Rename metadata column cancelled")
+            self._show_status('')
             return
 
         try:
@@ -579,7 +586,7 @@ class MetadataAreaController:
                 service.rename_column(column_name, new_name)
         except Exception as exc:
             show_error(self._widget, "Rename Metadata Column Failed", str(exc))
-            self._show_status("Rename metadata column failed")
+            self._show_status('')
             return
 
         self._clear_search()
@@ -589,14 +596,14 @@ class MetadataAreaController:
 
     def _delete_metadata_column(self, column_name: str) -> None:
         if not self._confirm_delete_column(column_name):
-            self._show_status("Delete metadata column cancelled")
+            self._show_status('')
             return
 
         try:
             self._metadata_service().delete_column(column_name)
         except Exception as exc:
             show_error(self._widget, "Delete Metadata Column Failed", str(exc))
-            self._show_status("Delete metadata column failed")
+            self._show_status('')
             return
 
         self._clear_search()
@@ -605,7 +612,7 @@ class MetadataAreaController:
         self._show_status(f"Deleted metadata column {column_name}")
 
     def _confirm_delete_column(self, column_name: str) -> bool:
-        result = QtWidgets.QMessageBox.question(
+        result = message_dialogs.confirm_action(
             self._widget,
             "Delete Metadata Column",
             f"Delete metadata column '{column_name}'? This cannot be undone.",
@@ -614,8 +621,8 @@ class MetadataAreaController:
         )
         return result == QtWidgets.QMessageBox.StandardButton.Yes
 
-    def _ask_text(self, title: str, label: str, text: str = "") -> tuple[str, bool]:
-        return QtWidgets.QInputDialog.getText(self._widget, title, label, text=text)
+    def _ask_text(self, title: str, text: str = "", *, existing_names: Iterable[str] = ()) -> tuple[str, bool]:
+        return name_dialog.prompt_name(title, text=text, accept_text='Rename', existing_names=existing_names)
 
     def _update_search_controls(self) -> None:
         total = len(self._search_matches)

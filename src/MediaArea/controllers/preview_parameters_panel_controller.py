@@ -10,26 +10,26 @@ from shared.qt.item_views import configure_parameter_checkbox, fit_parameter_tab
 
 # key, label, object name, default, choices or numeric range, explanation
 BASIC = (
-    ("character_limit", "Maximum characters", "spin_text_character_limit", 400, (1, 10000, ""), "Maximum excerpt length; shorter texts appear in full."),
-    ("video_frame_mode", "Frame selection", "combo_video_frame_mode", "middle", THUMBNAIL_VIDEO_FRAME_MODES, "Which still frame to extract from each video."),
-    ("resize_mode", "Image sizing", "combo_thumbnail_resize_mode", "original_aspect", THUMBNAIL_RESIZE_MODES, "Preserve proportions, crop to a square, or squeeze into a square."),
-    ("duration", "Duration", "spin_clip_duration", 5, (1, 30, " s"), "Requested excerpt length; shorter sources use their available duration."),
-    ("position", "Position", "combo_clip_position", "middle", tuple((label, value) for value, label in POSITIONS.items()), "Where to select the excerpt within each source."),
-    ("mute_video", "Mute video clip", "check_clip_audio", False, None, "Omit the audio track from generated video clips."),
+    ("character_limit", "Maximum characters", "spin_text_character_limit", 400, (1, 10000, ""), "Shorter texts appear in full"),
+    ("video_frame_mode", "Frame selection", "combo_video_frame_mode", "middle", THUMBNAIL_VIDEO_FRAME_MODES, ""),
+    ("resize_mode", "Image sizing", "combo_thumbnail_resize_mode", "original_aspect", THUMBNAIL_RESIZE_MODES, "Preserve proportions, crop to a square, or stretch into a square"),
+    ("duration", "Duration", "spin_clip_duration", 5, (1, 30, " s"), "Shorter sources use their available duration"),
+    ("position", "Position", "combo_clip_position", "middle", tuple((label, value) for value, label in POSITIONS.items()), ""),
+    ("mute_video", "Mute video clip", "check_clip_audio", False, None, ""),
     ("loop", "Loop", "combo_clip_loop", "forever", tuple((label, value) for value, label in LOOP_MODES.items()), "GIF only. Ping-Pong repeats forward and backward without duplicating endpoint frames."),
 )
 ADVANCED = (
     ("text_boundary", "Text boundary", "combo_text_boundary", "word", (("Prefer complete words", "word"), ("Character cut-off", "character")), "Trim partial words within the limit. Long unbroken text falls back to a character cut-off."),
-    ("image_quality", "Image quality", "spin_image_quality", 85, (1, 100, ""), "Higher WebP quality usually produces larger files. Existing previews use 85."),
-    ("video_quality", "Video quality", "combo_video_quality", "compact", (("Compact", "compact"), ("Balanced", "balanced"), ("High", "high")), "Higher quality preserves more detail and usually produces larger files."),
-    ("video_fps", "Maximum frame rate", "spin_video_fps", 24, (1, 24, " fps"), "Never increases a lower source frame rate."),
+    ("image_quality", "Image quality", "spin_image_quality", 85, (1, 100, ""), "Higher image quality usually produces larger files"),
+    ("video_quality", "Video quality", "combo_video_quality", "compact", (("Compact", "compact"), ("Balanced", "balanced"), ("High", "high")), "Higher quality preserves more detail and usually produces larger files"),
+    ("video_fps", "Maximum frame rate", "spin_video_fps", 24, (1, 24, " fps"), "Never increases a lower source frame rate"),
     ("gif_fps", "Maximum frame rate", "spin_gif_fps", 12, (1, 24, " fps"), "Fewer frames usually reduce GIF size. Never increases a lower source rate."),
-    ("max_edge", "Maximum edge", "combo_max_edge", 256, tuple((f"{value} px", value) for value in (128, 192, 256)), "Longest edge; preserve aspect ratio and never upscale."),
+    ("max_edge", "Maximum edge", "combo_max_edge", 256, tuple((f"{value} px", value) for value in (128, 192, 256)), "Longest edge; preserve aspect ratio and never upscale"),
     ("audio_bitrate", "Audio bitrate", "combo_audio_bitrate", 48, tuple((f"{value} kbit/s", value) for value in (32, 48, 64, 96, 128)), "Total audio bitrate across channels. Higher values usually improve fidelity and increase size."),
-    ("audio_channels", "Audio channels", "combo_audio_channels", "mono", (("Mono", "mono"), ("Stereo", "stereo")), "Stereo preserves stereo sources; mono sources remain mono."),
-    ("gif_colors", "Palette", "combo_gif_colors", 128, tuple((f"{value} colors", value) for value in (64, 128, 256)), "Fewer colors can reduce GIF size at the expense of color detail."),
-    ("gif_dither", "Dithering", "combo_gif_dither", "none", (("Off", "none"), ("On", "floyd_steinberg")), "Dithering smooths gradients but can increase GIF size."),
-    ("random_seed", "Random seed", "spin_random_seed", 0, (0, 2147483647, ""), "Keep the seed to reproduce random selections; change it to select different excerpts or frames."),
+    ("audio_channels", "Audio channels", "combo_audio_channels", "mono", (("Mono", "mono"), ("Stereo", "stereo")), "Stereo preserves stereo sources; mono sources remain mono"),
+    ("gif_colors", "Palette", "combo_gif_colors", 128, tuple((f"{value} colors", value) for value in (64, 128, 256)), "Fewer colors can reduce GIF size at the expense of color detail"),
+    ("gif_dither", "Dithering", "combo_gif_dither", "none", (("Off", "none"), ("On", "floyd_steinberg")), "Dithering smooths gradients but can increase GIF size"),
+    ("random_seed", "Random seed", "spin_random_seed", 0, (0, 2147483647, ""), "Keep the seed to reproduce random selections; change it to select different excerpts or frames"),
 )
 
 

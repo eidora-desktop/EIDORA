@@ -27,9 +27,9 @@ def available_memory_bytes() -> int:
 
 
 def memory_text(size: int) -> str:
-    if size >= 1024**3:
-        return f"{size / 1024**3:,.1f} GiB"
-    return f"{size / 1024**2:,.0f} MiB"
+    if size >= 1000**3:
+        return f"{size / 1000**3:,.1f} GB"
+    return f"{size / 1000**2:,.0f} MB"
 
 
 def inspect_projection_selection(project, source_key: str, filter_key: str) -> ProjectionInputInfo:
@@ -100,7 +100,7 @@ def assess_projection(
         return blocked("This method requires at least two input dimensions." if d == 1 else "The vectors have no input dimensions.")
     if method_id in {"umap", "umap_05"} and p["min_dist"] > p["spread"]:
         return blocked("Minimum distance must not exceed spread.")
-    if method_id == "pca" and p["svd_solver"] == "arpack" and min(n, d) <= 2:
+    if method_id == "pca" and not p["incremental"] and p["svd_solver"] == "arpack" and min(n, d) <= 2:
         return blocked("The ARPACK solver requires more than two vectors and input dimensions.")
     pca_dimensions = int(p.get("pca_dimensions") or 0)
     reduced_d = min(pca_dimensions, n - 1, d - 1) if 0 < pca_dimensions < d else d
@@ -171,10 +171,16 @@ def assess_projection(
         if p.get("iterations", 0) > 2000:
             runtime_reasons.add("iterations")
     elif method_id == "pca":
-        solver = p["svd_solver"]
+        solver = "incremental" if p["incremental"] else p["svd_solver"]
         if solver == "auto":
             solver = "covariance_eigh" if d <= 1000 and n >= 10 * d else "full" if max(n, d) <= 500 or min(n, d) <= 2 else "randomized"
-        if solver == "covariance_eigh":
+        if solver == "incremental":
+            from DiscoveryArea.discovery_methods.methods.pca.method import incremental_batch_size
+            batch_rows = min(n, incremental_batch_size(d) + 1) + 3
+            estimated += batch_rows * d * 24 + min(batch_rows, d) ** 2 * 8
+            if n * d >= 100_000_000:
+                runtime_reasons.add("dimensions" if d > 100 else "selection")
+        elif solver == "covariance_eigh":
             minimum = max(minimum, d * d * 4)
             estimated += d * d * 24
         elif solver == "full":

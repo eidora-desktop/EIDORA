@@ -118,24 +118,59 @@ ONNX configs require top-level `bibtex` with self-contained model references.
 text in artifact provenance. Citation reports prefer this frozen BibTeX and
 retain metadata-based fallbacks for older saved runs.
 
-Vector Data’s **PCA** tab saves PCA or Incremental PCA results as normal
-vector artifacts. The Incremental checkbox selects batch fitting. Copy names use
-`Model name (PCA_48)` or `Model name (PCAin_48)`, with the source name
-as fallback for imported vectors. Replacement starts with the existing name and
-the same suffix; both output modes allow editing the name. It defaults to a copy, accepts a target dimension count and
-estimates vector payload storage (excluding metadata and the fitted transform).
-64-bit inputs use float64; other widths use float32. Whitening and automatic
-normalization are disabled. Explained variance is saved with the method, source
-artifact identity, dimensions, solver/batch settings and scikit-learn version;
-constant inputs have undefined retained variance. The fitted mean and components
-are stored in the result artifact for reproducibility.
+Vector Data’s **Reduction** tab creates reusable analysis vectors with PCA,
+Incremental PCA, UMAP or Metric MDS. Discovery Projections remain separate 2D
+views; clustering uses the selected vector dataset, never display coordinates.
+PCA is the default, with an Incremental checkbox for batch fitting. UMAP exposes
+neighbors, input distance and minimum distance; Metric MDS fits distance magnitudes
+and reports normalized stress. Compact parameter tables show only relevant rows;
+UMAP minimum distance is in the main table. Restore defaults restores the visible
+settings; the random seed (42), MDS initializations (1), iteration limit (300) and
+tolerance (1e-6) use internal request defaults recorded in the saved provenance
+and shown under Technical details. There is no advanced-parameters section.
+The parameter area uses the clustering dialog’s `panel` surface and full-width
+editors; its separate bottom action area uses the card’s `group` surface.
+Method explanations are tooltips, with only
+a vector-size estimate beside Restore defaults and actual errors below the controls.
+Metric MDS checks available RAM only after Reduce dimensions is clicked;
+insufficient RAM produces a warning popup. The worker checks again before fitting. The Name field names the new vector dataset.
+`embedding_run_row.ui` owns the tables and editors; the controller moves the
+Designer-defined editors into table cells and hides their staging panel. All
+tab pages are measured explicitly, including wrapped text, to reserve one shared
+height independently of the active tab. Scrollable pages contribute their minimum
+heights rather than their preferred viewport sizes, keeping the Reduction form
+compact. The reset row has 7 px bottom padding and 6 px spacing above it, with no
+expanding spacer.
+
+Reduction always creates a new vector dataset with its own ID and artifact.
+The original vectors and their record, bindings and caches remain unchanged; users
+can delete them separately. The output name is editable; duplicates receive `_2`,
+`_3`, and so on automatically, including names reserved by pending reductions.
+An empty name falls back to “Reduced embeddings”. Publication rejects existing destination IDs transactionally.
+Vector payload estimates exclude metadata and fitted transforms. 64-bit inputs use
+float64 output; other widths use float32. Whitening and automatic normalization are
+disabled. Reports record source identity, dimensions, preprocessing order, parameters,
+seed and library versions. PCA saves retained variance and its fitted mean/components;
+UMAP and MDS save coordinates and the recipe, without a reusable fitted transform.
+Retained variance and MDS stress describe the representation, not cluster quality.
+UMAP changes neighborhood geometry, density and separation; compare downstream
+clusters with those from original vectors. MDS uses dense pairwise matrices; the UI
+shows the cost of one matrix and the worker checks this necessary allocation against
+available memory before fitting. Actual fitting requires more memory.
+
+Saved reduction and per-run clustering preprocessing share PCA fitting in
+`reduction/pca.py`. Clustering's optional **PCA for this run** remains off by default
+and applies after its optional L2 normalization. Standalone reduction introduces no
+normalization. These orders are explicit and must not be silently interchanged.
 
 Creating a reduced copy immediately creates its destination card and opens its
 **Progress** tab. This card owns the source-import history, stage status, progress
 bar and cancellation; the original card retains its existing status and history.
 The destination identity stays the same when its saved artifact is published.
 Failed or cancelled unpublished copies remain visible until dismissed or the
-project is closed. Replacement runs stay in the existing card.
+project is closed. Their Reduction tab can start a new reduction from the original
+saved vectors while that source is available; the failed attempt remains separate
+from the new result. Unavailable-data placeholders are omitted from the form.
 Reduction uses the same progress bar and Cancel button as
 embedding generation. These controls remain available with details collapsed;
 Pause is disabled because PCA does not support resumable fitting.

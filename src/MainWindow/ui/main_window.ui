@@ -60,7 +60,7 @@
        <item>
         <widget class="QPushButton" name="button_media_area">
          <property name="toolTip">
-          <string>Link images, video, audio, and text to Items and create Preview Assets from images and video.</string>
+          <string>Register and link media sources, and create Preview Assets</string>
          </property>
          <property name="text">
           <string>Media</string>
@@ -288,7 +288,7 @@
             </property>
             <property name="minimumSize">
              <size>
-              <width>120</width>
+              <width>40</width>
               <height>0</height>
              </size>
             </property>
@@ -296,8 +296,8 @@
              <enum>Qt::FocusPolicy::StrongFocus</enum>
             </property>
             <property name="styleSheet">
-             <string notr="true">QPushButton#project_label { padding-right: 22px; }
-QPushButton#project_label::menu-indicator { width: 6px; height: 4px; subcontrol-position: right center; right: 5px; }</string>
+             <string notr="true">QPushButton#project_label { padding-right: 18px; }
+QPushButton#project_label::menu-indicator { width: 12px; height: 8px; subcontrol-position: right center; right: 3px; }</string>
             </property>
             <property name="text">
              <string>no project selected</string>
@@ -384,7 +384,7 @@ QPushButton#project_label::menu-indicator { width: 6px; height: 4px; subcontrol-
           </size>
          </property>
          <property name="toolTip">
-          <string>EIDORA</string>
+          <string>Open EIDORA settings</string>
          </property>
          <property name="accessibleName">
           <string>EIDORA Settings</string>

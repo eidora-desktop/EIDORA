@@ -8,101 +8,101 @@
 [workspace_bar]
 title = "Main Navigation"
 description = """
-EIDORA’s interface follows your workflow across five connected workspaces. Move between them in the main navigation bar.
+Move between EIDORA’s five workspaces using the navigation bar.
 """
 
 [media_sources]
 title = "Media Sources"
 description = """
-In Media, add files or folders containing images, video, audio, or text. Link the source to Items using matching metadata.
+Add image, video, audio or text files and folders. Link them to Items using matching metadata.
 """
 
 [media_preview_assets]
 title = "Preview Assets"
 description = """
-Create and manage Preview Assets for browsing in Discovery. Use images or extract a still frame from each video.
+Create Preview Assets to browse your media in Discovery.
 """
 
 [metadata_items]
 title = "Metadata Table"
 description = """
-Bring existing metadata into EIDORA and manage it in a searchable, editable table.
+Import, search and edit your metadata here.
 """
 
 [metadata_groups]
 title = "Custom Groups"
 description = """
-Groups you create and results from clustering are displayed here.
+Find your custom groups and clustering results here.
 """
 
 [embeddings_models]
 title = "Models & Model Zoo"
 description = """
-Install embedding models from the Model Zoo and run them locally on your collection data.
+Install models from the Model Zoo and run them locally.
 """
 
 [embeddings_vectors]
 title = "Vector Data & Clustering"
 description = """
-Find your embedding results here, manage vector data, and run clustering to group similar items.
+Manage vector data and cluster similar items.
 """
 
 [discovery_canvas]
 title = "Main Canvas"
 description = """
-This is the main canvas area for exploring your collection visually and interacting with it. Pan, zoom, and select items to discover patterns and neighborhoods.
+Pan, zoom and select items to explore patterns in your collection.
 """
 
 [discovery_projection]
 title = "Projections"
 description = """
-Create and manage 2D projections that turn your vector data into a visual similarity map of your collection.
+Create 2D projections of your vector data.
 """
 
 [discovery_transform]
 title = "Transform"
 description = """
-Fine-tune how your projection is arranged on the canvas.
+Adjust the arrangement of points on the canvas.
 """
 
 [discovery_filters]
 title = "Filters"
 description = """
-Build and apply filters to narrow down which items in your collection are shown on the canvas.
+Filter which items appear on the canvas.
 """
 
 [discovery_slicer]
 title = "Slicer"
 description = """
-Slide through metadata values with a rolling window to show slices of your collection.
+Step through metadata values to explore slices of your collection.
 """
 
 [discovery_snapshots]
 title = "Snapshots"
 description = """
-Save your current view as a snapshot to revisit later and use to create figure plots.
+Save views to revisit later or use in figures.
 """
 
 [discovery_appearance]
 title = "Appearance"
 description = """
-Adjust how items look on the canvas, using colors and sizes to communicate information.
+Use colors and sizes to show information about items.
 """
 
 [figures_snapshots]
 title = "Snapshots for Figures"
 description = """
-Drag & drop your saved Discovery snapshots to create figures and animations.
+Drag saved Discovery snapshots into figures or animations.
 """
 
 [figures_canvas]
 title = "Main Figure Plots"
 description = """
-This is your work area for creating figures, presentations, and animations. Each opens in a separate tab.
+Create figures and animations in separate tabs.
 """
 
 [figures_settings]
 title = "Figure Settings"
 description = """
-Adjust the layout and appearance of your open figure, then export the finished result.
+Adjust your figure’s layout and appearance, then export it.
 """

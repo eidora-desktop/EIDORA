@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtWidgets
 
 from EmbeddingsArea.controllers.execution_coordinator import ExecutionCoordinator
 from EmbeddingsArea.controllers.model_execution_dialog_controller import ModelExecutionDialogController
@@ -13,7 +13,7 @@ from EmbeddingsArea.controllers.models_panel_controller import LocalModelsPanelC
 from EmbeddingsArea.controllers.vector_data_panel_controller import VectorDataPanelController
 from EmbeddingsArea.session import EmbeddingsAreaSession
 from shared.qt.ui_loader import load_ui
-from shared.qt.widgets import add_widget_to_container, require_child
+from shared.qt.widgets import add_widget_to_container, initialize_equal_splitter, require_child
 
 if TYPE_CHECKING:
     from project.domain import Project
@@ -45,7 +45,9 @@ class EmbeddingsAreaController:
         self._execution_coordinator.thumbnails_requested.connect(self._start_default_thumbnails)
         self._model_zoo_dialog: ModelZooDialogController | None = None
         self._load_panels()
-        QtCore.QTimer.singleShot(0, self._widget, self._configure_layout_splitters)
+        initialize_equal_splitter(
+            require_child(self._widget, QtWidgets.QSplitter, "splitter_embeddings_main")
+        )
 
     @property
     def widget(self) -> QtWidgets.QWidget:
@@ -267,13 +269,3 @@ class EmbeddingsAreaController:
     def _notify_metadata_changed(self) -> None:
         if self._metadata_changed_callback is not None:
             self._metadata_changed_callback()
-
-    def _configure_layout_splitters(self) -> None:
-        splitter = self._widget.findChild(QtWidgets.QSplitter, "splitter_embeddings_main")
-        if splitter is None or splitter.count() < 2:
-            return
-        splitter.setStretchFactor(0, 1)
-        splitter.setStretchFactor(1, 1)
-        total = max(splitter.size().width(), splitter.width(), 2)
-        half = max(1, total // 2)
-        splitter.setSizes([half, half])

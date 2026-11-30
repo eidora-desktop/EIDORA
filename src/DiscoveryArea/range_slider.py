@@ -1,12 +1,46 @@
 from __future__ import annotations
 
 import math
+import sys
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
 
 _MIN_TICK_SPACING_PX = 28
 _MAX_TICK_INTERVALS = 12
+
+
+def _draw_neutral_groove(
+    painter: QtWidgets.QStylePainter,
+    option: QtWidgets.QStyleOptionSlider,
+) -> None:
+    """Draw a native horizontal track without its value highlight."""
+    option.sliderPosition = option.sliderValue = option.minimum
+    option.subControls = QtWidgets.QStyle.SubControl.SC_SliderGroove
+    if sys.platform == "darwin":
+        # Cocoa already leaves the minimum track neutral. Preserve its drawing
+        # path, including the native range-highlight state between paint calls.
+        option.subControls |= QtWidgets.QStyle.SubControl.SC_SliderTickmarks
+        painter.drawComplexControl(QtWidgets.QStyle.ComplexControl.CC_Slider, option)
+        return
+    groove = QtWidgets.QStyleOptionSlider(option)
+    middle = groove.rect.center().x()
+    # Some styles colour the end cap even at minimum. Each half comes from
+    # the unfilled side of a native track whose handle is at the opposite end.
+    for upside_down in (True, False):
+        clip = QtCore.QRect(groove.rect)
+        if upside_down:
+            clip.setRight(middle)
+        else:
+            clip.setLeft(middle + 1)
+        groove.upsideDown = upside_down
+        painter.save()
+        painter.setClipRect(clip, QtCore.Qt.ClipOperation.IntersectClip)
+        painter.drawComplexControl(QtWidgets.QStyle.ComplexControl.CC_Slider, groove)
+        painter.restore()
+    ticks = QtWidgets.QStyleOptionSlider(option)
+    ticks.subControls = QtWidgets.QStyle.SubControl.SC_SliderTickmarks
+    painter.drawComplexControl(QtWidgets.QStyle.ComplexControl.CC_Slider, ticks)
 
 
 def _update_tick_interval(slider: QtWidgets.QSlider) -> None:
@@ -69,16 +103,7 @@ class ThresholdSlider(QtWidgets.QSlider):
         painter = QtWidgets.QStylePainter(self)
         groove_option = QtWidgets.QStyleOptionSlider()
         self.initStyleOption(groove_option)
-        groove_option.sliderPosition = self.minimum()
-        groove_option.sliderValue = self.minimum()
-        groove_option.subControls = (
-            QtWidgets.QStyle.SubControl.SC_SliderGroove
-            | QtWidgets.QStyle.SubControl.SC_SliderTickmarks
-        )
-        painter.drawComplexControl(
-            QtWidgets.QStyle.ComplexControl.CC_Slider,
-            groove_option,
-        )
+        _draw_neutral_groove(painter, groove_option)
         handle_option = QtWidgets.QStyleOptionSlider()
         self.initStyleOption(handle_option)
         handle_option.subControls = QtWidgets.QStyle.SubControl.SC_SliderHandle
@@ -149,14 +174,7 @@ class RangeSlider(QtWidgets.QSlider):
     def paintEvent(self, _event: QtGui.QPaintEvent) -> None:
         painter = QtWidgets.QStylePainter(self)
         groove_option = self._style_option(self.minimum())
-        groove_option.subControls = (
-            QtWidgets.QStyle.SubControl.SC_SliderGroove
-            | QtWidgets.QStyle.SubControl.SC_SliderTickmarks
-        )
-        painter.drawComplexControl(
-            QtWidgets.QStyle.ComplexControl.CC_Slider,
-            groove_option,
-        )
+        _draw_neutral_groove(painter, groove_option)
 
         lower_rect = self._handle_rect(self._lower_value)
         upper_rect = self._handle_rect(self._upper_value)

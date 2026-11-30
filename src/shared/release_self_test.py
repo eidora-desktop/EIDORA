@@ -66,18 +66,18 @@ def run(output_path: Path, *, require_package_identity: bool = False) -> int:
         workspace = Path(temporary.name) / "workspace"
         project_service = ProjectService(workspace)
         project = project_service.create_empty_project("Release self test")
-        from MainWindow.controllers.starter_collection_controller import prepare_bundled_starter
+        from MainWindow.controllers.starter_collection_controller import prepare_starter
         from project.starter_ui_audit import choose_starter, check_starter_view
-        # Source checkouts do not ship the release asset. Packaged checks must
-        # always install it, including failing when a resource is missing.
+        # Packaged checks exercise the public download and temporary extraction.
+        # This explicitly invoked release audit requires network access.
         check_starter = bool(getattr(sys, "frozen", False))
         if check_starter:
             checkpoint("install-starter")
-            project = prepare_bundled_starter(project_service, raise_on_error=True)
+            project = prepare_starter(project_service, raise_on_error=True)
             if project is None:
                 raise RuntimeError("Starter was not installed in a clean workspace.")
             choose_starter(project_service, project)
-            if prepare_bundled_starter(project_service, raise_on_error=True) is not None:
+            if prepare_starter(project_service, raise_on_error=True) is not None:
                 raise RuntimeError("Starter was installed twice.")
         checkpoint("create-main-window")
         controller = MainWindowController(

@@ -1,5 +1,9 @@
 """Small binder for named tables and explicit record editing actions."""
+from shared.qt.message_dialogs import show_error
+from shared.qt import message_dialogs
 from PySide6 import QtCore, QtGui, QtWidgets
+
+from shared.qt import name_dialog
 
 from shared.qt.icons import current_icon_color, current_icon_theme, tinted_icon_pixmap
 from shared.qt.theme import THEMES
@@ -17,6 +21,8 @@ class MetadataTablesPanelController(QtCore.QObject):
         self.owner = owner
         self.widget = owner._table_panel
         self.tabs = require_child(self.widget, QtWidgets.QTabWidget, 'tabs_metadata')
+        # Honor Designer margins instead of the macOS tab widget's layout inset.
+        self.tabs.setAttribute(QtCore.Qt.WidgetAttribute.WA_LayoutUsesWidgetRect, True)
         self.tabs.tabBar().setExpanding(False)
         self.tabs.tabBar().setElideMode(QtCore.Qt.TextElideMode.ElideNone)
         self.tabs.tabBar().setUsesScrollButtons(True)
@@ -104,7 +110,7 @@ class MetadataTablesPanelController(QtCore.QObject):
         try:
             action()
         except Exception as exc:
-            QtWidgets.QMessageBox.warning(self.widget, 'Metadata', str(exc))
+            show_error(self.widget, 'Metadata', str(exc))
 
     @property
     def store(self):
@@ -178,8 +184,13 @@ class MetadataTablesPanelController(QtCore.QObject):
         if self.owner._table_id == 'metadata':
             self.owner._show_status('The first tab is always named Items.')
             return
-        name = self._text('Rename table', 'Table name', self.tabs.tabText(self.tabs.currentIndex()))
-        if name:
+        name, accepted = name_dialog.prompt_name(
+            'Rename Table',
+            text=self.tabs.tabText(self.tabs.currentIndex()),
+            accept_text='Rename',
+            existing_names=[self.tabs.tabText(i) for i in range(self.tabs.count()) if i != self.tabs.currentIndex()],
+        )
+        if accepted and name:
             self.store.rename(self.owner._table_id, name)
             self._changed()
 
@@ -227,7 +238,7 @@ class MetadataTablesPanelController(QtCore.QObject):
         service, table_id = self.relationships, self.owner._table_id
         count = run_operation(lambda: service.unlink(table_id), 'Unlinking metadata…')
         self._changed()
-        self.owner._show_status(f'{count:,} record links removed; table records retained')
+        self.owner._show_status('')
 
     def _link_tables(self):
         if not self.link_button.isEnabled():
@@ -249,7 +260,7 @@ class MetadataTablesPanelController(QtCore.QObject):
                    else f'Delete this table and its {plan.row_count:,} records?')
         if plan.descriptions:
             message += '\n\nThis also unlinks or removes:\n' + '\n'.join(plan.descriptions)
-        reply = QtWidgets.QMessageBox.question(self.widget, 'Delete metadata table', message,
+        reply = message_dialogs.confirm_action(self.widget, 'Delete metadata table', message,
             QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.Cancel,
             QtWidgets.QMessageBox.StandardButton.Cancel)
         if reply == QtWidgets.QMessageBox.StandardButton.Yes:

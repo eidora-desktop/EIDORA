@@ -98,7 +98,7 @@ class ClipInspectorController:
         self._previous.setEnabled(self._service.adjacent(clip.metadata_id, previous=True) is not None)
         self._next.setEnabled(self._service.adjacent(clip.metadata_id) is not None)
         require_child(self.dialog, QtWidgets.QLabel, "label_item").setText(
-            f"Item {clip.metadata_id} · {clip.duration_seconds:.2f} s · {clip.size_bytes / 1024:.1f} KiB")
+            f"Item {clip.metadata_id} · {clip.duration_seconds:.2f} s · {clip.size_bytes / 1000:.1f} KB")
         try:
             self._path, poster = self._service.paths(clip)
             if not self._path.is_file():

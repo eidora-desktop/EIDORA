@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from DiscoveryArea.presets_repository import PresetRepository
+from FiguresArea.animation_service import AnimationSequenceService
 from shared.persistence import json_store
 
 
@@ -10,7 +11,6 @@ from shared.persistence import json_store
 PRESET_TYPES = (
     ("appearance", "Appearance"),
     ("camera", "Camera"),
-    ("canvas", "Canvas"),
     ("figure_plot_settings", "Figure settings"),
     ("filters", "Filters"),
     ("slicer", "Slicer"),
@@ -70,8 +70,9 @@ class ProjectPresetsRepository:
                     for kind, path in refs.items():
                         if not isinstance(states, dict) or kind not in states:
                             remember(path, owner)
-                for key in ("slicer_preset_path", "slicer_path"):
-                    remember(value.get(key), owner)
+                if not AnimationSequenceService.has_captured_slicer_selection(value):
+                    for key in ("slicer_preset_path", "slicer_path"):
+                        remember(value.get(key), owner)
                 for child in value.values():
                     if isinstance(child, (dict, list)):
                         inspect(child, owner)

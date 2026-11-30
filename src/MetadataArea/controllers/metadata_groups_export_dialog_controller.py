@@ -1,248 +1,205 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from PySide6 import QtCore, QtGui, QtWidgets
-
-from shared.qt import file_dialogs
 
 from MetadataArea.controllers.metadata_groups_export_selection_panel_controller import (
     MetadataGroupsExportSelectionPanelController,
 )
 from MetadataArea.domain import (
-    MetadataGroupColumnConflictPolicy,
     MetadataGroupExportDestination,
     MetadataGroupExportLayout,
     MetadataGroupExportRequest,
     MetadataGroupExportResult,
-    MetadataGroupExportStructure,
-    MetadataGroupOverlapPolicy,
 )
 from MetadataArea.group_service import MetadataGroupService
+from MetadataArea.values import display_value
+from shared.qt import file_dialogs
 from shared.qt.message_dialogs import show_error
+from shared.qt.table_preview import set_preview_continuation
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
 
-if TYPE_CHECKING:
-    from shared.qt.activity import ActivityManager
-
 
 class MetadataGroupsExportDialogController:
-    """Bind the group-export dialog and delegate preview/export work to the service."""
+    """Keep selection, settings and preview stable while the export choices change."""
 
-    def __init__(
-        self,
-        parent: QtWidgets.QWidget | None,
-        service: MetadataGroupService,
-        *,
-        activity_manager: ActivityManager | None = None,
-    ) -> None:
-        self._parent = parent
+    _MEMBERSHIPS = (
+        (MetadataGroupExportLayout.GROUP_LISTS,
+         "One row per item, with a list of groups in each source column. Items without memberships get an empty list."),
+        (MetadataGroupExportLayout.MEMBERSHIP_COLUMNS,
+         "One row per item, with a true/false column for each group."),
+        (MetadataGroupExportLayout.CLUSTER_ASSIGNMENTS,
+         "One row per item, with an integer column per clustering result. Unassigned items are blank; Noise is -1."),
+    )
+    _FORMATS = {"csv": "CSV files (*.csv)", "tsv": "TSV files (*.tsv)",
+                "json": "JSON files (*.json)", "xml": "XML files (*.xml)"}
+
+    def __init__(self, parent, service: MetadataGroupService, *, activity_manager=None,
+                 project=None, selected_group_ids: tuple[str, ...] | None = None,
+                 destination: MetadataGroupExportDestination = MetadataGroupExportDestination.FILE) -> None:
         self._service = service
         self._activity_manager = activity_manager
-        self._dialog: QtWidgets.QDialog | None = None
-        self._connections: list[tuple[object, object]] = []
+        self._project = project
+        self._initial_group_ids = selected_group_ids
+        self._dialog = None
+        self._destination = destination
+        self._connections = []
+        self._selection_controller = None
         self._result: MetadataGroupExportResult | None = None
-        self._preview_model: QtGui.QStandardItemModel | None = None
-        self._selection_controller: MetadataGroupsExportSelectionPanelController | None = None
 
     def exec(self) -> MetadataGroupExportResult | None:
-        dialog = load_ui("MetadataArea", "ui/metadata_groups_export_dialog.ui", None)
-        if not isinstance(dialog, QtWidgets.QDialog):
-            return None
+        metadata = self._destination == MetadataGroupExportDestination.METADATA
+        form = "metadata_groups_add_to_metadata_dialog.ui" if metadata else "metadata_groups_export_dialog.ui"
+        dialog = load_ui("MetadataArea", f"ui/{form}", None)
         self._dialog = dialog
-        self._selection_controller = MetadataGroupsExportSelectionPanelController(
-            dialog, self._service
-        )
-        self._preview_model = QtGui.QStandardItemModel(dialog)
-        preview_table = self._preview_table()
-        preview_table.setModel(self._preview_model)
-        preview_table.horizontalHeader().setDefaultAlignment(
-            QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter
-        )
-        preview_table.horizontalHeader().setStretchLastSection(True)
-        self._json_preview().setFont(
-            QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.SystemFont.FixedFont)
-        )
+        self._result = None
         dialog.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
-        self._splitter().setSizes([280, 620])
-        self._configure_identifier_combo()
-        self._connect_signals()
+        self._selection_controller = MetadataGroupsExportSelectionPanelController(
+            dialog, self._service, project=self._project, selected_group_ids=self._initial_group_ids,
+        )
+        self._memberships = require_child(dialog, QtWidgets.QComboBox, "combo_export_memberships")
+        self._organize = None if metadata else require_child(dialog, QtWidgets.QComboBox, "combo_export_organize")
+        self._memberships_label = require_child(dialog, QtWidgets.QLabel, "label_export_memberships")
+        if self._selection_controller.clusters_only_selection:
+            self._memberships.setCurrentIndex(2)
+        self._format = None if metadata else require_child(dialog, QtWidgets.QComboBox, "combo_export_format")
+        self._layout_help = require_child(dialog, QtWidgets.QLabel, "label_export_layout_help")
+        self._preview_stack = require_child(dialog, QtWidgets.QStackedWidget, "stack_export_preview")
+        self._table = require_child(dialog, QtWidgets.QTableView, "table_export_group_preview")
+        self._nested_preview = None if metadata else require_child(dialog, QtWidgets.QPlainTextEdit, "text_export_nested_preview")
+        if self._nested_preview is not None:
+            self._nested_preview.setFont(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.SystemFont.FixedFont))
+        self._status = require_child(dialog, QtWidgets.QLabel, "label_export_preview_count")
+        self._export_button = require_child(dialog, QtWidgets.QPushButton, "button_export_groups")
+        self._identifier = None if metadata else require_child(dialog, QtWidgets.QComboBox, "combo_export_group_identifier")
+        if self._identifier is not None:
+            self._identifier.setItemData(0, "id")
+            for column in self._service.list_metadata_columns():
+                if column.name != "id":
+                    self._identifier.addItem(column.label, column.name)
+        self._preview_model = QtGui.QStandardItemModel(dialog)
+        self._table.setModel(self._preview_model)
+        self._table.horizontalHeader().setDefaultAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
+        self._table.horizontalHeader().setStretchLastSection(True)
+        if self._format is not None:
+            for index, value in enumerate(self._FORMATS):
+                self._format.setItemData(index, value)
+        self._bind(self._selection_controller.selection_changed, self._refresh)
+        for combo in (self._organize, self._memberships, self._format, self._identifier):
+            if combo is not None:
+                self._bind(combo.currentIndexChanged, self._refresh)
+        self._bind(self._export_button.clicked, self._export)
+        self._bind(require_child(dialog, QtWidgets.QPushButton, "button_cancel_group_export").clicked, dialog.reject)
         self._refresh()
         try:
-            if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
-                return None
-            return self._result
+            if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
+                return self._result
+            return None
         finally:
-            self._disconnect_signals()
-            if self._selection_controller is not None:
-                self._selection_controller.dispose()
-                self._selection_controller = None
+            for signal, slot in reversed(self._connections):
+                signal.disconnect(slot)
+            self._connections.clear()
+            self._selection_controller.dispose()
+            self._selection_controller = None
             dialog.close()
-            dialog.setParent(None)
-            self._preview_model = None
             self._dialog = None
-
-    def _configure_identifier_combo(self) -> None:
-        identifier = self._identifier_combo()
-        identifier.setItemData(0, "id")
-        for column in self._service.list_metadata_columns():
-            if column.name != "id":
-                identifier.addItem(column.label, column.name)
-
-    def _connect_signals(self) -> None:
-        if self._selection_controller is not None:
-            self._bind(self._selection_controller.selection_changed, self._refresh)
-        self._bind(self._structure_combo().currentIndexChanged, self._refresh)
-        self._bind(self._radio_memberships().toggled, self._refresh)
-        self._bind(self._radio_group_columns().toggled, self._refresh)
-        self._bind(self._radio_category().toggled, self._refresh)
-        self._bind(self._identifier_combo().currentIndexChanged, self._refresh)
-        self._bind(self._new_column_name_edit().textChanged, self._refresh)
-        self._bind(self._cancel_button().clicked, self._reject)
-        self._bind(self._export_file_button().clicked, self._export_to_file)
-        self._bind(
-            self._write_metadata_button().clicked,
-            lambda: self._accept(MetadataGroupExportDestination.METADATA),
-        )
 
     def _bind(self, signal, slot) -> None:
         signal.connect(slot)
         self._connections.append((signal, slot))
 
-    def _disconnect_signals(self) -> None:
-        for signal, slot in reversed(self._connections):
-            try:
-                signal.disconnect(slot)
-            except (RuntimeError, TypeError):
-                pass
-        self._connections.clear()
-
     def _refresh(self, *_args) -> None:
-        if self._dialog is None:
-            return
-        structure = self._structure()
-        table_output = structure == MetadataGroupExportStructure.TABLE
-        self._table_options_widget().setVisible(table_output)
-        show_new_column = table_output and (
-            self._radio_category().isChecked() or self._radio_memberships().isChecked()
-        )
-        self._new_column_container().setVisible(show_new_column)
-        self._new_column_container().setEnabled(show_new_column)
-        json_output = structure in {
-            MetadataGroupExportStructure.GROUPS_WITH_MEMBERS,
-            MetadataGroupExportStructure.ITEMS_WITH_GROUPS,
-        }
-        self._preview_table().setVisible(not json_output)
-        self._json_preview().setVisible(json_output)
-
+        metadata = self._destination == MetadataGroupExportDestination.METADATA
+        clusters_only = self._selection_controller.clusters_only_selection
+        nested = self._format is not None and self._format.currentData() in ("json", "xml")
+        grouped = self._organize is not None and self._organize.currentIndex() == 1
+        self._memberships.setVisible(not grouped)
+        self._memberships_label.setVisible(not grouped)
+        assignment_option = self._memberships.model().item(2)
+        assignment_option.setEnabled(clusters_only)
+        assignment_option.setToolTip("One integer column per clustering result" if clusters_only
+                                     else "Select only groups from Clusters to use cluster numbers")
+        if not clusters_only and self._memberships.currentIndex() == 2:
+            with QtCore.QSignalBlocker(self._memberships):
+                self._memberships.setCurrentIndex(0)
+        layout, help_text = self._MEMBERSHIPS[self._memberships.currentIndex()]
+        if grouped:
+            layout = MetadataGroupExportLayout.GROUPS_WITH_MEMBERS
+            help_text = "One row per group, containing its source, label or cluster number, and a list of member identifiers."
+        if metadata:
+            help_text += " Existing columns are kept; conflicting names receive a suffix."
+        self._layout_help.setText(help_text)
+        self._preview_stack.setCurrentIndex(1 if nested else 0)
         if not self._selected_group_ids():
-            if self._preview_model is not None:
-                self._preview_model.clear()
-            self._json_preview().clear()
-            self._preview_status().setText("Select at least one group to export.")
-            self._export_file_button().setEnabled(False)
-            self._write_metadata_button().setVisible(table_output)
-            self._write_metadata_button().setEnabled(False)
+            self._preview_model.clear()
+            if self._nested_preview is not None:
+                self._nested_preview.clear()
+            self._status.setText("Select at least one group to preview.")
+            self._status.setToolTip("")
+            self._export_button.setEnabled(False)
             return
-
-        suggested_name, _filters, default_format = self._file_dialog_options(structure)
-        file_preview = self._service.preview_export(
-            self._request(
-                MetadataGroupExportDestination.FILE,
-                destination_path=str(Path.home() / suggested_name),
-                export_format=default_format,
-            )
-        )
-        metadata_preview = (
-            self._service.preview_export(
-                self._request(MetadataGroupExportDestination.METADATA)
-            )
-            if table_output
-            else None
-        )
-        if json_output:
-            self._json_preview().setPlainText(file_preview.text)
+        destination_path = ""
+        export_format = "csv"
+        if not metadata:
+            suggested_name, _filters, export_format = self._file_dialog_options()
+            destination_path = str(Path.home() / suggested_name)
+        preview = self._service.preview_export(self._request(
+            self._destination, destination_path=destination_path, export_format=export_format,
+        ), limit=6, project=self._project)
+        if nested:
+            self._nested_preview.setPlainText(preview.text)
         else:
-            self._populate_preview_table(file_preview.output_columns, file_preview.rows)
-        shown_items = (
-            min(file_preview.output_row_count, 100)
-            if json_output
-            else len(file_preview.rows)
-        )
-        item_label = {
-            MetadataGroupExportStructure.TABLE: "row(s)",
-            MetadataGroupExportStructure.GROUPS_WITH_MEMBERS: "group(s)",
-            MetadataGroupExportStructure.ITEMS_WITH_GROUPS: "membership record(s)",
-            MetadataGroupExportStructure.GROUP_FILES: "group file(s)",
-        }[structure]
-        status = (
-            f"{file_preview.selected_group_count} selected group(s). "
-            f"Showing {shown_items} of {file_preview.output_row_count} {item_label}."
-        )
-        if structure == MetadataGroupExportStructure.GROUPS_WITH_MEMBERS:
-            status += " Each group preview shows at most 100 identifiers."
-        messages = list(file_preview.messages)
-        if metadata_preview is not None:
-            messages.extend(
-                f"Write to Metadata: {message}"
-                for message in metadata_preview.messages
-                if message not in file_preview.messages
-            )
-        self._preview_status().setText("\n".join((status, *messages)))
-        self._export_file_button().setEnabled(file_preview.valid)
-        self._write_metadata_button().setVisible(table_output)
-        self._write_metadata_button().setEnabled(
-            metadata_preview is not None and metadata_preview.valid
-        )
+            self._preview_model.clear()
+            self._preview_model.setHorizontalHeaderLabels(list(preview.output_columns))
+            for row in preview.rows:
+                items = [QtGui.QStandardItem(display_value(value)) for value in row]
+                for item in items:
+                    item.setEditable(False)
+                self._preview_model.appendRow(items)
+            set_preview_continuation(self._preview_model, len(preview.rows), preview.output_row_count)
+            self._table.resizeColumnsToContents()
+            for column in range(self._preview_model.columnCount()):
+                self._table.setColumnWidth(column, min(260, max(120, self._table.columnWidth(column))))
+        unit = "groups" if layout == MetadataGroupExportLayout.GROUPS_WITH_MEMBERS else "items" if nested else "rows"
+        status = f"Preview: {len(preview.rows):,}/{preview.output_row_count:,} {unit} · {preview.distinct_member_count:,} unique items"
+        if layout == MetadataGroupExportLayout.GROUPS_WITH_MEMBERS:
+            status += " · Up to 6 identifiers per group"
+        self._status.setText("\n".join((status, *preview.messages)))
+        self._status.setToolTip("\n".join(preview.messages))
+        self._export_button.setEnabled(preview.valid)
 
-    def _populate_preview_table(
-        self,
-        columns: tuple[str, ...],
-        rows: tuple[tuple[object, ...], ...],
-    ) -> None:
-        if self._preview_model is None:
-            return
-        self._preview_model.clear()
-        self._preview_model.setColumnCount(len(columns))
-        self._preview_model.setHorizontalHeaderLabels(list(columns))
-        for row in rows:
-            items = [QtGui.QStandardItem(str(value)) for value in row]
-            for item in items:
-                item.setEditable(False)
-            self._preview_model.appendRow(items)
-        self._preview_table().resizeColumnsToContents()
-
-    def _request(
-        self,
-        destination: MetadataGroupExportDestination,
-        *,
-        destination_path: str = "",
-        export_format: str = "csv",
-    ) -> MetadataGroupExportRequest:
-        if self._radio_category().isChecked():
-            layout = MetadataGroupExportLayout.CATEGORY_COLUMN
-        elif self._radio_group_columns().isChecked():
-            layout = MetadataGroupExportLayout.GROUP_COLUMNS
-        else:
-            layout = MetadataGroupExportLayout.MEMBERSHIP_TABLE
+    def _request(self, destination: MetadataGroupExportDestination, *, destination_path: str = "",
+                 export_format: str = "csv") -> MetadataGroupExportRequest:
+        layout = (MetadataGroupExportLayout.GROUPS_WITH_MEMBERS
+                  if self._organize is not None and self._organize.currentIndex() == 1
+                  else self._MEMBERSHIPS[self._memberships.currentIndex()][0])
         return MetadataGroupExportRequest(
-            group_ids=self._selected_group_ids(),
-            destination=destination,
-            layout=layout,
-            structure=self._structure(),
-            destination_path=(
-                destination_path
-                if destination == MetadataGroupExportDestination.FILE
-                else ""
-            ),
+            group_ids=self._selected_group_ids(), destination=destination, layout=layout,
+            destination_path=destination_path if destination == MetadataGroupExportDestination.FILE else "",
             export_format=export_format,
-            identifier_column=str(self._identifier_combo().currentData() or "id"),
-            category_column_name=self._new_column_name_edit().text().strip(),
-            overlap_policy=MetadataGroupOverlapPolicy.MULTIPLE,
-            column_conflict_policy=MetadataGroupColumnConflictPolicy.UNIQUE,
+            identifier_column="id" if destination == MetadataGroupExportDestination.METADATA else str(self._identifier.currentData()),
         )
+
+    def _selected_group_ids(self) -> tuple[str, ...]:
+        return self._selection_controller.selected_group_ids if self._selection_controller is not None else ()
+
+    def _export(self) -> None:
+        if self._destination == MetadataGroupExportDestination.METADATA:
+            self._accept(MetadataGroupExportDestination.METADATA)
+            return
+        suggested_name, filters, export_format = self._file_dialog_options()
+        path, _selected_filter = file_dialogs.get_save_file_name(
+            self._dialog, "Export Groups", str(Path.home() / suggested_name), filters,
+        )
+        if path:
+            self._accept(MetadataGroupExportDestination.FILE,
+                         destination_path=str(Path(path).with_suffix(f".{export_format}")), export_format=export_format)
+
+    def _file_dialog_options(self) -> tuple[str, str, str]:
+        export_format = str(self._format.currentData())
+        return f"metadata_groups.{export_format}", self._FORMATS[export_format], export_format
 
     def _accept(
         self,
@@ -271,7 +228,7 @@ class MetadataGroupsExportDialogController:
                     destination,
                     destination_path=destination_path,
                     export_format=export_format,
-                )
+                ), project=self._project
             )
             if activity is not None:
                 activity.update(message="Metadata group export complete", value=100)
@@ -286,122 +243,3 @@ class MetadataGroupsExportDialogController:
             if activity is not None:
                 activity.finish()
         self._dialog.accept()
-
-    def _reject(self, *_args) -> None:
-        if self._dialog is not None:
-            self._dialog.reject()
-
-    def _export_to_file(self, *_args) -> None:
-        if self._dialog is None:
-            return
-        suggested_name, filters, _default_format = self._file_dialog_options(
-            self._structure()
-        )
-        path, selected_filter = file_dialogs.get_save_file_name(
-            self._dialog,
-            "Export Groups",
-            str(Path.home() / suggested_name),
-            filters,
-        )
-        if not path:
-            return
-        formats = {
-            "CSV files (*.csv)": "csv",
-            "TSV files (*.tsv)": "tsv",
-            "JSON records (*.json)": "json",
-            "JSON files (*.json)": "json",
-            "ZIP archives (*.zip)": "zip",
-        }
-        output = Path(path)
-        export_format = formats.get(selected_filter)
-        if export_format is None:
-            suffix_format = output.suffix.lower().lstrip(".")
-            supported = {"csv", "tsv", "json", "zip"}
-            export_format = suffix_format if suffix_format in supported else _default_format
-        output = output.with_suffix(f".{export_format}")
-        self._accept(
-            MetadataGroupExportDestination.FILE,
-            destination_path=str(output),
-            export_format=export_format,
-        )
-
-    @staticmethod
-    def _file_dialog_options(
-        structure: MetadataGroupExportStructure,
-    ) -> tuple[str, str, str]:
-        if structure == MetadataGroupExportStructure.TABLE:
-            return (
-                "metadata_groups.csv",
-                "CSV files (*.csv);;TSV files (*.tsv);;JSON records (*.json)",
-                "csv",
-            )
-        if structure == MetadataGroupExportStructure.GROUPS_WITH_MEMBERS:
-            return "metadata_groups_by_group.json", "JSON files (*.json)", "json"
-        if structure == MetadataGroupExportStructure.ITEMS_WITH_GROUPS:
-            return "metadata_group_memberships.json", "JSON files (*.json)", "json"
-        return "metadata_group_lists.zip", "ZIP archives (*.zip)", "zip"
-
-    def _structure(self) -> MetadataGroupExportStructure:
-        structures = (
-            MetadataGroupExportStructure.TABLE,
-            MetadataGroupExportStructure.GROUPS_WITH_MEMBERS,
-            MetadataGroupExportStructure.ITEMS_WITH_GROUPS,
-            MetadataGroupExportStructure.GROUP_FILES,
-        )
-        index = self._structure_combo().currentIndex()
-        return structures[index] if 0 <= index < len(structures) else structures[0]
-
-    def _widget(self, widget_type: type, name: str):
-        if self._dialog is None:
-            raise RuntimeError("The group export dialog is not open.")
-        return require_child(self._dialog, widget_type, name)
-
-    def _selected_group_ids(self) -> tuple[str, ...]:
-        if self._selection_controller is None:
-            return ()
-        return self._selection_controller.selected_group_ids
-
-    def _splitter(self):
-        return self._widget(QtWidgets.QSplitter, "splitter_export_groups")
-
-    def _new_column_container(self):
-        return self._widget(QtWidgets.QWidget, "new_column_container")
-
-    def _table_options_widget(self):
-        return self._widget(QtWidgets.QWidget, "table_options_widget")
-
-    def _structure_combo(self):
-        return self._widget(QtWidgets.QComboBox, "combo_export_structure")
-
-    def _radio_memberships(self):
-        return self._widget(QtWidgets.QRadioButton, "radio_export_layout_membership_table")
-
-    def _radio_group_columns(self):
-        return self._widget(QtWidgets.QRadioButton, "radio_export_layout_group_columns")
-
-    def _radio_category(self):
-        return self._widget(QtWidgets.QRadioButton, "radio_export_layout_category_column")
-
-    def _identifier_combo(self):
-        return self._widget(QtWidgets.QComboBox, "combo_export_group_identifier")
-
-    def _new_column_name_edit(self):
-        return self._widget(QtWidgets.QLineEdit, "line_new_column_name")
-
-    def _preview_status(self):
-        return self._widget(QtWidgets.QLabel, "label_export_group_preview_status")
-
-    def _preview_table(self):
-        return self._widget(QtWidgets.QTableView, "table_export_group_preview")
-
-    def _json_preview(self):
-        return self._widget(QtWidgets.QPlainTextEdit, "text_export_group_json_preview")
-
-    def _cancel_button(self):
-        return self._widget(QtWidgets.QPushButton, "button_cancel_group_export")
-
-    def _export_file_button(self):
-        return self._widget(QtWidgets.QPushButton, "button_export_file")
-
-    def _write_metadata_button(self):
-        return self._widget(QtWidgets.QPushButton, "button_write_metadata")

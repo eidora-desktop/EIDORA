@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>panel_save_group_options</class>
+ <widget class="QWidget" name="panel_save_group_options">
+  <layout class="QHBoxLayout" name="layout_group_membership" stretch="1,0">
+   <property name="spacing"><number>6</number></property>
+   <property name="leftMargin"><number>0</number></property>
+   <property name="topMargin"><number>0</number></property>
+   <property name="rightMargin"><number>0</number></property>
+   <property name="bottomMargin"><number>0</number></property>
+   <item><widget class="QLabel" name="label_area_count">
+    <property name="text"><string>Counting points…</string></property>
+    <property name="wordWrap"><bool>true</bool></property>
+    <property name="textRole" stdset="0"><string>secondary</string></property>
+   </widget></item>
+   <item alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter"><widget class="QCheckBox" name="checkbox_include_filtered">
+    <property name="text"><string>Include filtered</string></property>
+    <property name="toolTip"><string>Include points inside this polygon excluded by filters or the slicer</string></property>
+   </widget></item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

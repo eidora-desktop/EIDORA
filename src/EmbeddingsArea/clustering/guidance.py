@@ -7,6 +7,9 @@ def clustering_guidance(method_id, item_count, dimensions, preprocessing):
         return ""
     large_matrix = item_count * dimensions * 4 >= 512 * 1024 * 1024
     large_dataset = item_count >= 100_000
+    if method_id == "spectral" and item_count >= 10_000:
+        return ("Spectral Clustering may require substantial time and memory at this size. "
+                "RBF similarity builds a dense matrix of all pairwise similarities.")
     if method_id == "agglomerative" and item_count >= 10_000:
         return ("Agglomerative clustering may require substantial time and memory "
                 "to build a hierarchy at this size.")

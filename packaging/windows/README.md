@@ -143,7 +143,7 @@ Use an interactive desktop session for installed tests and WACK.
 
 4. Repeat on Windows 11 24H2. On both systems, manually verify:
    - Standard-user Start menu launch and correct icons at normal and high DPI.
-   - Offline starter installation; create/save/reopen a project and import an EXE
+   - Confirmed starter download and cached reuse; create/save/reopen a project and import an EXE
      project, including access to linked external files.
    - Discovery pan/zoom/pick/filter/pins, video thumbnails, model download, CPU
      embeddings, background jobs, and advertised exports.
@@ -184,7 +184,7 @@ Upload the original unsigned `.msix` to the reserved app in Partner Center. Conf
 identity/version acceptance, language, availability, age rating, description,
 screenshots, support URL, and privacy-policy URL. In certification notes explain
 that EIDORA is a full-trust PySide desktop application using native rendering and
-child processes for analysis/media work; identify the offline starter and steps to
+child processes for analysis/media work; identify the optional MET example download and steps to
 exercise project creation and export. Describe optional model downloads accurately.
 
 Do not submit until both OS targets, visible hardware tests, upgrade/uninstall,

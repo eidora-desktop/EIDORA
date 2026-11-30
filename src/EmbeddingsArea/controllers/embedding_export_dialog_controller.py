@@ -167,8 +167,7 @@ class EmbeddingExportDialogController:
         self.identifier_combo.setEnabled(False)
         self.preview_model.clear()
         self.preview_status.setText(
-            "This embedding has no complete unique identifier. Add or repair an "
-            "identifier column before exporting."
+            'Export requires a unique identifier for every vector. Add or fix an identifier column.'
         )
 
     def _configure_dtype_items(self) -> None:
@@ -280,7 +279,7 @@ class EmbeddingExportDialogController:
     def _update_output_plan(self, *_args, estimated_size=None) -> None:
         preview = self._last_preview
         if preview is None:
-            self.output_plan.setText("Output plan will appear after the preview is ready.")
+            self.output_plan.setText('Preparing the output plan…')
             return
         total = int(preview["total"])
         shard_size = self.shard_size.value()
@@ -553,8 +552,8 @@ class EmbeddingExportDialogController:
     @staticmethod
     def _format_bytes(value: int) -> str:
         amount = float(max(0, value))
-        for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
-            if amount < 1024 or unit == "TiB":
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if amount < 1000 or unit == "TB":
                 return f"{amount:.1f} {unit}"
-            amount /= 1024
-        return f"{amount:.1f} TiB"
+            amount /= 1000
+        return f"{amount:.1f} TB"

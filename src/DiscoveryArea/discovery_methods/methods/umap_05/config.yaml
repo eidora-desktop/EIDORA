@@ -6,8 +6,7 @@ execution: subprocess
 supports_transform: false
 output_dimensions:
 - 2
-description: UMAP 0.5 pipeline, supplied by umap-learn 0.6 compatibility mode, with the 0.5.12 parameter
-  defaults.
+description: "Use UMAP with compatibility behavior and defaults from version 0.5.12"
 implementation:
   distribution: umap-learn
 citations:
@@ -26,7 +25,7 @@ parameters:
     type: int
     default: 15
     min: 2
-    info: Number of neighbors. UMAP adjusts this for small datasets.
+    info: UMAP adjusts this for small datasets
     advanced: false
     label: Neighbors
   n_components:
@@ -35,7 +34,7 @@ parameters:
     default: 2
     advanced: true
     readonly: true
-    info: Discovery displays two-dimensional coordinates.
+    info: "Discovery displays two-dimensional coordinates"
   metric:
     ui: combo_box
     type: str
@@ -116,13 +115,13 @@ parameters:
     nullable: true
     json_kind: object
     advanced: true
-    info: 'Optional input distance settings as a JSON object, such as {"p": 3} for Minkowski distance.'
+    info: "Optional input distance settings as a JSON object, such as {\"p\": 3} for Minkowski distance"
   output_metric:
     ui: combo_box
     type: str
     default: euclidean
     advanced: true
-    info: Named output-space metric supported by UMAP; non-Euclidean choices require a gradient.
+    info: "Named output-space metric supported by UMAP; non-Euclidean choices require a gradient"
     choices:
     - euclidean
     - l2
@@ -159,7 +158,7 @@ parameters:
     nullable: true
     json_kind: object
     advanced: true
-    info: Optional output distance settings as a JSON object, or None.
+    info: "Optional output distance settings as a JSON object, or None"
   n_epochs:
     ui: line_edit
     type: json
@@ -175,7 +174,7 @@ parameters:
     default: 1.0
     decimals: 6
     min: 0
-    info: Initial learning rate.
+    info: "Step size at the start of optimization"
     advanced: true
   init:
     ui: combo_box
@@ -194,7 +193,7 @@ parameters:
     type: float
     default: 0.1
     decimals: 6
-    info: Minimum distance between projected points; must not exceed spread.
+    info: "Minimum distance between projected points; must not exceed spread"
     advanced: false
     label: Minimum distance
   spread:
@@ -203,22 +202,21 @@ parameters:
     default: 1.0
     decimals: 6
     min: 0
-    info: Effective scale of projected points.
+    info: "Set the layout’s overall distance scale; works together with minimum distance"
     advanced: true
   low_memory:
     ui: check_box
     type: bool
     default: true
     advanced: true
-    info: Use lower-memory neighbor search. The UMAP 0.6 pipeline always uses this approach.
+    info: "Reduce memory use during neighbor search, potentially increasing computation time"
   n_jobs:
     ui: spin_box
     type: int
     default: -1
     min: -1
     advanced: true
-    info: 'Parallel workers: -1 uses the available projection budget. Positive requests are capped to
-      that budget; 0 is invalid. Seeded UMAP 0.5 uses one worker.'
+    info: "Set parallel workers; -1 uses the projection CPU budget. Positive values are capped; 0 is invalid. Seeded UMAP 0.5 uses one worker."
   set_op_mix_ratio:
     ui: double_spin_box
     type: float
@@ -227,28 +225,28 @@ parameters:
     min: 0.0
     max: 1.0
     advanced: true
-    info: Mix fuzzy intersection (0) and union (1).
+    info: "Blend mutual neighbor connections (0) with connections in either direction (1)"
   local_connectivity:
     ui: double_spin_box
     type: float
     default: 1.0
     decimals: 6
     advanced: true
-    info: Local connectivity assumed for the manifold.
+    info: "Number of nearest neighbors treated as fully connected to each point"
   repulsion_strength:
     ui: double_spin_box
     type: float
     default: 1.0
     decimals: 6
     advanced: true
-    info: Weight of repulsive forces.
+    info: "Strength of forces pushing points apart"
   negative_sample_rate:
     ui: spin_box
     type: int
     default: 5
     min: 0
     advanced: true
-    info: Negative samples per positive sample.
+    info: "Number of sampled points to push away per neighboring pair; higher values take longer"
   transform_queue_size:
     ui: double_spin_box
     type: float
@@ -256,50 +254,49 @@ parameters:
     decimals: 6
     advanced: true
     readonly: true
-    info: Discovery creates a new projection and does not transform additional points into a fitted model.
+    info: "Unavailable because Discovery creates new projections rather than extending existing ones"
   a:
     ui: number_optional
     type: float
     default: null
     nullable: true
     advanced: true
-    info: Curve parameter a; None derives it from min_dist and spread.
+    info: "Curve parameter a; None derives it from min_dist and spread"
   b:
     ui: number_optional
     type: float
     default: null
     nullable: true
     advanced: true
-    info: Curve parameter b; None derives it from min_dist and spread.
+    info: "Curve parameter b; None derives it from min_dist and spread"
   random_state:
     ui: number_optional
     type: int
     default: null
     nullable: true
     min: 0
-    info: None leaves the run unseeded. Enter an integer seed for repeatability in the same runtime environment.
-      UMAP 0.6 supports parallel seeded runs.
+    info: "Set an integer seed for repeatability in the same environment. None leaves randomness unseeded."
     advanced: true
   angular_rp_forest:
     ui: check_box
     type: bool
     default: false
     advanced: true
-    info: Use angular random-projection trees; UMAP also enables them for angular metrics.
+    info: "Use angular random-projection trees; UMAP also enables them for angular metrics"
   target_n_neighbors:
     ui: spin_box
     type: int
     default: -1
     advanced: true
     readonly: true
-    info: Discovery does not supply supervised target labels; this parameter stays at its library default.
+    info: "Unavailable because Discovery does not use supervised target labels"
   target_metric:
     ui: combo_box
     type: str
     default: categorical
     advanced: true
     readonly: true
-    info: Discovery does not supply supervised target labels; this parameter stays at its library default.
+    info: "Unavailable because Discovery does not use supervised target labels"
   target_metric_kwds:
     ui: line_edit
     type: json
@@ -308,7 +305,7 @@ parameters:
     json_kind: object
     advanced: true
     readonly: true
-    info: Discovery does not supply supervised target labels; this parameter stays at its library default.
+    info: "Unavailable because Discovery does not use supervised target labels"
   target_weight:
     ui: double_spin_box
     type: float
@@ -318,33 +315,33 @@ parameters:
     max: 1.0
     advanced: true
     readonly: true
-    info: Discovery does not supply supervised target labels; this parameter stays at its library default.
+    info: "Unavailable because Discovery does not use supervised target labels"
   transform_seed:
     ui: spin_box
     type: int
     default: 42
     advanced: true
     readonly: true
-    info: Discovery creates a new projection and does not transform additional points into a fitted model.
+    info: "Unavailable because Discovery creates new projections rather than extending existing ones"
   transform_mode:
     ui: combo_box
     type: str
     default: embedding
     advanced: true
     readonly: true
-    info: Discovery saves embedding coordinates, not a neighbor graph.
+    info: "Fixed because Discovery saves point coordinates"
   force_approximation_algorithm:
     ui: check_box
     type: bool
     default: false
     advanced: true
-    info: Use approximate neighbor search even for small datasets.
+    info: "Use approximate neighbor search even for small datasets"
   verbose:
     ui: check_box
     type: bool
     default: false
     advanced: true
-    info: Write UMAP diagnostics to the projection worker log.
+    info: "Write UMAP diagnostics to the projection worker log"
   tqdm_kwds:
     ui: line_edit
     type: json
@@ -352,26 +349,26 @@ parameters:
     nullable: true
     json_kind: object
     advanced: true
-    info: Optional progress display settings as a JSON object, or None.
+    info: "Optional progress display settings as a JSON object, or None"
   unique:
     ui: check_box
     type: bool
     default: false
     advanced: true
-    info: Deduplicate input vectors while fitting and restore the original item order in the result.
+    info: "Deduplicate input vectors while fitting and restore the original item order in the result"
   densmap:
     ui: check_box
     type: bool
     default: false
     advanced: true
-    info: Optimize density preservation as well as neighborhood structure.
+    info: "Optimize density preservation as well as neighborhood structure"
   dens_lambda:
     ui: double_spin_box
     type: float
     default: 2.0
     decimals: 6
     advanced: true
-    info: Density-preservation weight.
+    info: "Strength of density preservation during optimization"
   dens_frac:
     ui: double_spin_box
     type: float
@@ -380,21 +377,21 @@ parameters:
     min: 0.0
     max: 1.0
     advanced: true
-    info: Fraction of optimization epochs using density preservation.
+    info: "Fraction of optimization epochs using density preservation"
   dens_var_shift:
     ui: double_spin_box
     type: float
     default: 0.1
     decimals: 6
     advanced: true
-    info: Density variance regularizer.
+    info: "Prevent unstable density calculations in densMAP using this small offset"
   output_dens:
     ui: check_box
     type: bool
     default: false
     advanced: true
     readonly: true
-    info: Discovery does not store the additional density-radius arrays.
+    info: "Unavailable because Discovery does not save density-radius arrays"
   disconnection_distance:
     ui: number_optional
     type: float
@@ -412,4 +409,4 @@ parameters:
     - null
     advanced: true
     readonly: true
-    info: Discovery supplies vectors; precomputed neighbor arrays and search indexes are not accepted.
+    info: "Unavailable because Discovery computes neighbors from input vectors"

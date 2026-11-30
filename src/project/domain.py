@@ -120,10 +120,6 @@ class ProjectStoragePaths:
         return self.presets / "transform"
 
     @property
-    def canvas_presets(self) -> Path:
-        return self.presets / "canvas"
-
-    @property
     def snapshot_presets(self) -> Path:
         return self.presets / "snapshots"
 
@@ -160,7 +156,6 @@ class ProjectStoragePaths:
             self.filter_presets,
             self.slicer_presets,
             self.camera_presets,
-            self.canvas_presets,
             self.snapshot_presets,
             self.figure_plot_settings_presets,
             self.annotations,

@@ -7,28 +7,26 @@ from typing import TYPE_CHECKING
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from application_settings.palette_presets_service import PalettePresetsService
+from shared.qt import name_dialog
+from DiscoveryArea.presets_repository import PresetRepository
+
 from DiscoveryArea.metadata_access import DiscoveryMetadataAccess
 from DiscoveryArea.controllers.metadata_options import MetadataOptions
+from DiscoveryArea.controllers.metadata_field_options import add_field_options, first_field_index
 from DiscoveryArea.color_rules import analyze_rule_overlaps, ordered_rules, overlap_key, overlap_labels
-from DiscoveryArea.palettes import MAX_CATEGORICAL_VALUES, distinct_palette, next_unused_color, palette_options
+from DiscoveryArea.palettes import MAX_CATEGORICAL_VALUES, distinct_palette, next_unused_color, matching_palette_id, PALETTES
+from shared.color_gradients import gradient_style, read_gradient
+from DiscoveryArea.controllers.gradient_editor_controller import GradientEditorController
+from DiscoveryArea.controllers.palette_picker_controller import PalettePickerController
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.preset_menu import append_manage_presets_action
 from shared.qt.icons import apply_icon_color
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
-from shared.qt.widgets import wire_two_option_stack
 
 if TYPE_CHECKING:
     from project.domain import Project
-
-
-class _ConditionalValuesModel(QtCore.QStringListModel):
-    """Supply tooltips on demand without one item mutation per metadata value."""
-
-    def data(self, index, role=QtCore.Qt.ItemDataRole.DisplayRole):
-        if role == QtCore.Qt.ItemDataRole.ToolTipRole:
-            role = QtCore.Qt.ItemDataRole.DisplayRole
-        return super().data(index, role)
 
 
 class AppearancePanelController(UiPanelController):
@@ -46,8 +44,6 @@ class AppearancePanelController(UiPanelController):
     _MAX_CATEGORICAL_UNIQUE = MAX_CATEGORICAL_VALUES
     _GLOBAL_LABEL = "Global"
     _NO_VALID_FIELDS_LABEL = "no valid fields"
-    _DEFAULT_POINT_GRADIENT = ("#3b82f6", "#ef4444")
-    _DEFAULT_BORDER_GRADIENT = ("#3b82f6", "#ef4444")
     _DEFAULT_PREVIEW_FILL_SOURCE = "none"
     _DEFAULT_PREVIEW_BORDER_SOURCE = "point"
     _DEFAULT_PREVIEW_FILL_OPACITY = 0.7
@@ -88,20 +84,25 @@ class AppearancePanelController(UiPanelController):
         self._metadata_column_values: dict[str, list[str]] = {}
         self._metadata_column_counts: dict[str, list[tuple[str, int]]] = {}
         self._metadata_numeric_columns: dict[str, bool] = {}
+        self._pending_metadata_columns: set[str] = set()
         self._metadata_unique_counts: dict[str, int] = {}
         self._metadata_color_column_order: list[str] = []
         self._metadata_group_columns: set[str] = set()
         self._metadata_field_labels: dict[str, str] = {}
+        self._metadata_field_sections: dict[str, str] = {}
         self._categorical_color_columns: list[str] = []
         self._continuous_color_columns: list[str] = []
         self._point_color_mappings: dict[str, dict[str, str]] = {}
         self._border_color_mappings: dict[str, dict[str, str]] = {}
+        self._palette_service = PalettePresetsService()
+        self._palettes = dict(PALETTES)
+        self._palette_edit_baselines = {}
+        self._palette_pickers = {}
+        self._mapped_palette_ids = {"point": {}, "border": {}}
+        self._conditional_palette_ids = {"point": None, "border": None}
         self._point_color_column_current = self._GLOBAL_LABEL
         self._border_color_column_current = self._GLOBAL_LABEL
-        self._point_gradient_start = self._DEFAULT_POINT_GRADIENT[0]
-        self._point_gradient_end = self._DEFAULT_POINT_GRADIENT[1]
-        self._border_gradient_start = self._DEFAULT_BORDER_GRADIENT[0]
-        self._border_gradient_end = self._DEFAULT_BORDER_GRADIENT[1]
+        self._gradients = {"point": read_gradient({}), "border": read_gradient({})}
         self._point_opacity = 1.0
         self._border_opacity = 1.0
         self._preview_fill_color_source = self._DEFAULT_PREVIEW_FILL_SOURCE
@@ -144,26 +145,19 @@ class AppearancePanelController(UiPanelController):
         self._wire_appearance_pages()
         self._wire_preview_controls()
         self._wire_property_modes()
-        self._wire_compact_color_mode_stack(
-            "stack_point_color_mode",
-            "radio_points_categorical",
-            "radio_points_continuous",
-        )
-        self._wire_compact_color_mode_stack(
-            "stack_border_color_mode",
-            "radio_borders_categorical",
-            "radio_borders_continuous",
-        )
+        self._wire_color_mode('point')
+        self._wire_color_mode('border')
         self._setup_page_button_state()
         self._setup_preset_menu()
         self._repopulate_color_combo("point")
         self._repopulate_color_combo("border")
         self._populate_numeric_mapping_combos()
+        self._wire_palette_pickers()
         self._setup_color_table("table_point_colors", [])
         self._setup_color_table("table_border_colors", [])
         self._setup_color_table("table_fill_color_conditions", [])
         self._setup_color_table("table_border_color_conditions", [])
-        self._wire_gradient_buttons()
+        self._wire_gradient_editors()
         self._wire_style_controls()
         self._wire_color_controls()
         self._wire_border_controls()
@@ -172,8 +166,8 @@ class AppearancePanelController(UiPanelController):
         self._populate_conditional_fields()
         self._enforce_color_mode_constraints("point")
         self._enforce_color_mode_constraints("border")
-        self._set_gradient_preview("frame_point_gradient_preview", self._point_gradient_start, self._point_gradient_end)
-        self._set_gradient_preview("frame_border_gradient_preview", self._border_gradient_start, self._border_gradient_end)
+        self._refresh_gradient_preview("point")
+        self._refresh_gradient_preview("border")
         self._set_uniform_swatch("point", "#000000")
         self._set_uniform_swatch("border", "#111111")
         apply_icon_color(self._widget)
@@ -186,22 +180,15 @@ class AppearancePanelController(UiPanelController):
             combo.currentIndexChanged.connect(
                 lambda _index, combo=combo: self._update_dynamic_combo_tooltip(combo)
             )
-            self._refresh_dynamic_combo_tooltips(combo)
+            self._update_dynamic_combo_tooltip(combo)
 
     @staticmethod
     def _update_dynamic_combo_tooltip(combo: QtWidgets.QComboBox) -> None:
-        combo.setToolTip(combo.currentText())
-
-    def _refresh_dynamic_combo_tooltips(self, combo: QtWidgets.QComboBox) -> None:
-        for index in range(combo.count()):
-            combo.setItemData(
-                index,
-                combo.itemText(index),
-                QtCore.Qt.ItemDataRole.ToolTipRole,
-            )
-        self._update_dynamic_combo_tooltip(combo)
+        combo.setToolTip(combo.currentData(QtCore.Qt.ItemDataRole.ToolTipRole) or "")
 
     def set_project(self, project) -> None:
+        if project is not self._project:
+            self._palette_edit_baselines.clear()
         self._metadata_options.reset()
         super().set_project(project)
         self._project = project
@@ -262,34 +249,22 @@ class AppearancePanelController(UiPanelController):
             checked = next((group.id(button) for button in group.buttons() if button.isChecked()), 0)
             self._select_property_page(stack, max(0, checked), emit=False)
 
-    def _wire_compact_color_mode_stack(
-        self,
-        stack_name: str,
-        categorical_name: str,
-        continuous_name: str,
-    ) -> None:
-        wire_two_option_stack(
-            self._widget,
-            stack_name,
-            categorical_name,
-            continuous_name,
-        )
-        stack = require_child(self._widget, QtWidgets.QStackedWidget, stack_name)
-        stack.currentChanged.connect(
-            lambda _index,
-            stack_name=stack_name,
-            categorical_name=categorical_name,
-            continuous_name=continuous_name: self._sync_mode_stack_from_radios(
-                stack_name=stack_name,
-                categorical_name=categorical_name,
-                continuous_name=continuous_name,
-            )
-        )
-        self._sync_mode_stack_from_radios(
-            stack_name=stack_name,
-            categorical_name=categorical_name,
-            continuous_name=continuous_name,
-        )
+    def _wire_color_mode(self, target):
+        combo = require_child(self._widget, QtWidgets.QComboBox, f'combo_{target}_color_mode')
+        combo.setItemData(0, 'categorical')
+        combo.setItemData(1, 'continuous')
+        combo.currentIndexChanged.connect(lambda _index: self._on_color_mode_changed(target))
+        self._sync_color_mode_stack(target)
+
+    def _color_mode(self, target):
+        return self._widget.findChild(QtWidgets.QComboBox, f'combo_{target}_color_mode').currentData()
+
+    def _on_color_mode_changed(self, target):
+        self._sync_color_mode_stack(target)
+        if target == 'point':
+            self._on_point_color_mode_changed()
+        else:
+            self._on_border_color_mode_changed()
 
     def _wire_appearance_pages(self) -> None:
         stack = require_child(self._widget, QtWidgets.QStackedWidget, "stack_appearance_pages")
@@ -380,36 +355,35 @@ class AppearancePanelController(UiPanelController):
         content = scroll.widget() if scroll is not None else None
         if content is None or content.layout() is None:
             return
-        fill_stack = require_child(self._widget, QtWidgets.QStackedWidget, "stack_fill_color")
-        mapped_stack = require_child(self._widget, QtWidgets.QStackedWidget, "stack_point_color_mode")
-        fill_group = require_child(self._widget, QtWidgets.QFrame, "group_fill_color")
-        policy = fill_group.sizePolicy()
-        has_fill_table = fill_stack.currentIndex() == 2 or (
-            fill_stack.currentIndex() == 1 and mapped_stack.currentIndex() == 0
-        )
-        policy.setVerticalPolicy(
-            QtWidgets.QSizePolicy.Policy.Expanding if has_fill_table else QtWidgets.QSizePolicy.Policy.Fixed
-        )
-        fill_group.setSizePolicy(policy)
+        for color, target in (("fill", "point"), ("border", "border")):
+            color_stack = require_child(self._widget, QtWidgets.QStackedWidget, f"stack_{color}_color")
+            mapped_stack = require_child(self._widget, QtWidgets.QStackedWidget, f"stack_{target}_color_mode")
+            group = require_child(self._widget, QtWidgets.QFrame, f"group_{color}_color")
+            policy = group.sizePolicy()
+            has_table = color_stack.currentIndex() == 2 or (
+                color_stack.currentIndex() == 1 and mapped_stack.currentIndex() == 0
+            )
+            policy.setVerticalPolicy(
+                QtWidgets.QSizePolicy.Policy.Expanding if has_table else QtWidgets.QSizePolicy.Policy.Fixed
+            )
+            group.setSizePolicy(policy)
+            page = 'points' if target == 'point' else 'borders'
+            layout = require_child(self._widget, QtWidgets.QVBoxLayout, f'layout_appearance_{page}')
+            layout.setStretch(1, int(has_table))
+            layout.setStretch(2, int(not has_table))
         content.setMinimumHeight(0)
         content.layout().invalidate()
         content.layout().activate()
         left, top, right, bottom = content.layout().getContentsMargins()
         del left, right
-        item_heights: list[int] = []
-        for index in range(content.layout().count()):
-            widget = content.layout().itemAt(index).widget()
-            if widget is None:
-                continue
-            if isinstance(widget, QtWidgets.QStackedWidget) and widget.objectName() == "stack_appearance_pages":
-                current = widget.currentWidget()
-                height = current.sizeHint().height() if current is not None else 0
-                widget.setMinimumHeight(height)
-                item_heights.append(height)
-            else:
-                item_heights.append(widget.sizeHint().height())
-        spacing = max(0, content.layout().spacing()) * max(0, len(item_heights) - 1)
-        content.setMinimumHeight(top + bottom + spacing + sum(item_heights))
+        # This Designer layout contains only the page stack. Avoid temporary
+        # QWidgetItem wrappers: their PySide teardown can outlive the layout.
+        stack = require_child(content, QtWidgets.QStackedWidget, "stack_appearance_pages")
+        current = stack.currentWidget()
+        # Tables may shrink to two rows before the outer panel scrolls.
+        height = current.minimumSizeHint().height() if current is not None else 0
+        stack.setMinimumHeight(height)
+        content.setMinimumHeight(top + bottom + height)
         content.updateGeometry()
 
     def set_metadata_access(
@@ -417,12 +391,14 @@ class AppearancePanelController(UiPanelController):
         metadata_access: DiscoveryMetadataAccess | None,
     ) -> None:
         self._metadata_access = metadata_access
+        self.set_gradient_value_ranges({})
         self._projection_color_counts.clear()
         self._metadata_options.reset()
         for target in ("point", "border"):
             self._queue_conflict_warnings(target)
 
     def _load_metadata_columns(self, project: "Project" | None) -> None:
+        self.set_gradient_value_ranges({})
         conditional_styles = {
             target: self._conditional_color_style(target)
             for target in ("point", "border")
@@ -436,6 +412,7 @@ class AppearancePanelController(UiPanelController):
         self._metadata_color_column_order = []
         self._metadata_group_columns = set()
         self._metadata_field_labels = {}
+        self._metadata_field_sections = {}
         self._categorical_color_columns = []
         self._continuous_color_columns = []
         pending_columns = set()
@@ -456,6 +433,9 @@ class AppearancePanelController(UiPanelController):
                 ] + [
                     column.name for column in editable if column.name not in self._metadata_group_columns
                 ]
+                self._metadata_field_sections = {
+                    column.name: getattr(column, "selection_section", "Metadata") for column in editable
+                }
                 self._metadata_field_labels = {
                     column.name: getattr(column, "display_name", None) or column.name
                     for column in editable
@@ -507,16 +487,10 @@ class AppearancePanelController(UiPanelController):
                         self._categorical_color_columns.append(name)
             except Exception:
                 pass
+        self._pending_metadata_columns = pending_columns
         self._repopulate_color_combo("point")
         self._repopulate_color_combo("border")
         self._populate_numeric_mapping_combos()
-        for name in ('combo_point_color_column', 'combo_border_color_column',
-                     'combo_point_size_column', 'combo_border_width_column'):
-            combo = self._widget.findChild(QtWidgets.QComboBox, name)
-            for index in range(combo.count()):
-                combo.model().item(index).setEnabled(combo.itemData(index) not in pending_columns)
-            if self._combo_value(combo) in pending_columns:
-                combo.setEnabled(False)
         self._populate_conditional_fields()
         for target, style in conditional_styles.items():
             # Stable field IDs survive renames; migrate displayed rule labels
@@ -530,20 +504,31 @@ class AppearancePanelController(UiPanelController):
         self._enforce_color_mode_constraints("border")
         self._emit_style_changed()
 
-    def _wire_gradient_buttons(self) -> None:
-        mappings = [
-            ("button_point_gradient_start_color", "point", "start"),
-            ("button_point_gradient_end_color", "point", "end"),
-            ("button_border_gradient_start_color", "border", "start"),
-            ("button_border_gradient_end_color", "border", "end"),
-        ]
-        for button_name, target, side in mappings:
-            button = self._widget.findChild(QtWidgets.QToolButton, button_name)
-            if button is None:
-                continue
-            button.clicked.connect(
-                lambda _checked=False, target=target, side=side: self._pick_gradient_color(target, side)
+    def _wire_gradient_editors(self) -> None:
+        self._gradient_update_timer = QtCore.QTimer(self._widget)
+        self._gradient_update_timer.setSingleShot(True)
+        self._gradient_update_timer.setInterval(50)
+        self._gradient_update_timer.timeout.connect(self._emit_style_changed)
+        self._gradient_editors = {}
+        for target in ("point", "border"):
+            self._gradient_editors[target] = GradientEditorController(
+                self._widget, target, self._gradients[target],
+                lambda gradient, target=target: self._on_gradient_changed(target, gradient),
+                presets_changed=self.refresh_gradient_presets,
             )
+
+    def refresh_gradient_presets(self):
+        for editor in self._gradient_editors.values():
+            editor.refresh_custom_presets()
+
+    def _on_gradient_changed(self, target, gradient):
+        self._gradients[target] = gradient
+        if self._gradient_editors[target].editor.dragging:
+            if not self._gradient_update_timer.isActive():
+                self._gradient_update_timer.start()
+        else:
+            self._gradient_update_timer.stop()
+            self._emit_style_changed()
 
     def _wire_uniform_color_controls(self) -> None:
         color_validator = QtGui.QRegularExpressionValidator(
@@ -623,7 +608,7 @@ class AppearancePanelController(UiPanelController):
                 "stack_border_width",
             ),
         )
-        mapping_available = bool(self._continuous_color_columns) and self._project is not None
+        mapping_available = bool(self._metadata_color_column_order) and self._project is not None
         for name, button_name, stack_name in controls:
             combo = self._widget.findChild(QtWidgets.QComboBox, name)
             if combo is None:
@@ -631,12 +616,17 @@ class AppearancePanelController(UiPanelController):
             current = self._combo_value(combo)
             combo.blockSignals(True)
             combo.clear()
-            self._add_metadata_field_options(combo, self._continuous_color_columns)
-            if current in self._continuous_color_columns:
+            operation = "Point size" if name == "combo_point_size_column" else "Border width"
+            reasons = {field: self._numeric_mapping_reason(field, operation)
+                       for field in self._metadata_color_column_order}
+            self._add_metadata_field_options(combo, self._metadata_color_column_order,
+                                             disabled_reasons=reasons)
+            if current in self._continuous_color_columns or current in self._pending_metadata_columns:
                 combo.setCurrentIndex(combo.findData(current))
             combo.blockSignals(False)
-            self._refresh_dynamic_combo_tooltips(combo)
+            self._update_dynamic_combo_tooltip(combo)
             combo.setEnabled(mapping_available)
+            combo.setPlaceholderText("No compatible fields")
             self._set_property_page_available(stack_name, button_name, 1, mapping_available)
 
     def _set_property_page_available(
@@ -654,7 +644,7 @@ class AppearancePanelController(UiPanelController):
             field = self._widget.findChild(QtWidgets.QComboBox, f"combo_{target}_color_condition_field")
             values = self._widget.findChild(QtWidgets.QComboBox, f"combo_{target}_color_condition_value")
             if values is not None:
-                values.setModel(_ConditionalValuesModel(values))
+                values.setModel(QtCore.QStringListModel(values))
             add = self._widget.findChild(QtWidgets.QAbstractButton, f"button_add_{target}_color_condition")
             if field is not None:
                 field.currentTextChanged.connect(
@@ -688,7 +678,7 @@ class AppearancePanelController(UiPanelController):
             if current in self._metadata_color_column_order:
                 combo.setCurrentIndex(combo.findData(current))
             combo.blockSignals(False)
-            self._refresh_dynamic_combo_tooltips(combo)
+            self._update_dynamic_combo_tooltip(combo)
             self._populate_conditional_values(target)
 
     def _populate_conditional_values(self, ui_target: str) -> None:
@@ -742,9 +732,9 @@ class AppearancePanelController(UiPanelController):
         label = self._conditional_rule_label(field, value)
         self._capture_conditional_table_colors(target)
         if label not in mapping:
-            mapping[label] = next_unused_color(list(mapping.values()))
+            mapping[label] = next_unused_color(list(mapping.values()), colors=self._palettes.get(self._conditional_palette_ids[target], {}).get("colors"))
         if "all rest" not in mapping:
-            mapping["all rest"] = next_unused_color(list(mapping.values()))
+            mapping["all rest"] = next_unused_color(list(mapping.values()), colors=self._palettes.get(self._conditional_palette_ids[target], {}).get("colors"))
         self._refresh_conditional_table(target)
         self._emit_style_changed()
 
@@ -1141,6 +1131,11 @@ class AppearancePanelController(UiPanelController):
         return {"type": "rule", "winner": combo.currentText()}
 
     def shutdown(self) -> None:
+        self._gradient_update_timer.stop()
+        for editor in self._gradient_editors.values():
+            editor.dispose()
+        for picker in self._palette_pickers.values():
+            picker.dispose()
         self._metadata_options.shutdown()
         self._conflict_timer.stop()
         self._conflict_jobs.clear()
@@ -1253,10 +1248,6 @@ class AppearancePanelController(UiPanelController):
             if button is not None:
                 button.setCheckable(True)
                 button.setAutoExclusive(True)
-        for name in ("radio_points_continuous", "radio_borders_continuous"):
-            radio = self._widget.findChild(QtWidgets.QRadioButton, name)
-            if radio is not None:
-                radio.setEnabled(True)
 
     @staticmethod
     def _normalize_preview_color_source(value: object) -> str:
@@ -1435,10 +1426,8 @@ class AppearancePanelController(UiPanelController):
             self._emit_style_changed()
 
     def _setup_preset_menu(self) -> None:
-        button = require_child(self._widget, QtWidgets.QToolButton, "button_appearance_options")
+        button = require_child(self._widget, QtWidgets.QPushButton, "button_appearance_options")
         button.setMenu(self._build_preset_menu(button))
-        button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        button.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
 
     def _build_preset_menu(self, parent: QtWidgets.QWidget) -> QtWidgets.QMenu:
         menu = QtWidgets.QMenu(parent)
@@ -1464,7 +1453,9 @@ class AppearancePanelController(UiPanelController):
             table.horizontalHeader().sectionClicked.connect(
                 lambda column, table_name=name: self._on_color_table_header_clicked(table_name, column)
             )
-            self._install_palette_header_button(table, name)
+            table.verticalHeader().sectionResized.connect(
+                lambda _row, _old, _new, table=table: self._adjust_color_columns(table)
+            )
             table.setProperty("appearance_header_connected", True)
         conditional_target = {"table_fill_color_conditions": "point", "table_border_color_conditions": "border"}.get(name)
         table.setColumnCount(3)
@@ -1507,6 +1498,11 @@ class AppearancePanelController(UiPanelController):
         table.verticalHeader().setDefaultSectionSize(18)
         table.horizontalHeader().setVisible(True)
         table.horizontalHeader().setFixedHeight(20)
+        table.setMinimumHeight(
+            table.horizontalHeader().height()
+            + 2 * table.verticalHeader().defaultSectionSize()
+            + 2 * table.frameWidth()
+        )
         table.horizontalHeader().setDefaultAlignment(
             QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter
         )
@@ -1543,6 +1539,8 @@ class AppearancePanelController(UiPanelController):
                     label_item.setToolTip(warning)
 
         self._adjust_color_columns(table)
+        self._refresh_palette_picker(name)
+        self._refresh_palette_save_buttons()
 
     def _wire_style_controls(self) -> None:
         for name in (
@@ -1575,14 +1573,8 @@ class AppearancePanelController(UiPanelController):
         group.setEnabled(width > 0.0)
 
     def _wire_border_controls(self) -> None:
-        for name in ("combo_border_color_column", "radio_borders_categorical", "radio_borders_continuous"):
-            widget = self._widget.findChild(QtWidgets.QWidget, name)
-            if widget is None:
-                continue
-            if isinstance(widget, QtWidgets.QComboBox):
-                widget.currentIndexChanged.connect(lambda _index: self._on_border_color_column_changed())
-            elif isinstance(widget, QtWidgets.QAbstractButton):
-                widget.toggled.connect(lambda _checked: self._on_border_color_mode_changed())
+        combo = require_child(self._widget, QtWidgets.QComboBox, 'combo_border_color_column')
+        combo.currentIndexChanged.connect(lambda _index: self._on_border_color_column_changed())
 
     def set_style_changed_callback(self, callback) -> None:
         self._style_changed_callback = callback
@@ -1616,14 +1608,12 @@ class AppearancePanelController(UiPanelController):
                 "column": self._GLOBAL_LABEL,
                 "palette": [color],
                 "mapping": {self._GLOBAL_LABEL: color},
-                "gradient_start": self._point_gradient_start,
-                "gradient_end": self._point_gradient_end,
+                **gradient_style(self._gradients["point"]),
             }
         if appearance_mode == "conditional":
-            return self._conditional_color_style("point")
+            return {**self._conditional_color_style("point"), **gradient_style(self._gradients["point"])}
         combo = self._widget.findChild(QtWidgets.QComboBox, "combo_point_color_column")
-        categorical = self._widget.findChild(QtWidgets.QRadioButton, "radio_points_categorical")
-        mode = "categorical" if categorical is None or categorical.isChecked() else "continuous"
+        mode = self._color_mode('point')
         column = self._combo_value(combo) if combo is not None else self._GLOBAL_LABEL
         palette = self._table_palette("table_point_colors")
         mapping = self._point_color_mappings.get(column, self._color_table_mapping("table_point_colors"))
@@ -1632,9 +1622,9 @@ class AppearancePanelController(UiPanelController):
             "mode": mode,
             "column": column,
             "palette": palette,
+            "palette_id": self._mapped_palette_ids["point"].get(column),
             "mapping": dict(mapping),
-            "gradient_start": self._point_gradient_start,
-            "gradient_end": self._point_gradient_end,
+            **gradient_style(self._gradients["point"]),
         }
 
     def border_style(self) -> dict[str, object]:
@@ -1661,8 +1651,7 @@ class AppearancePanelController(UiPanelController):
         else:
             color_payload = {"appearance_mode": "mapped"}
         combo = self._widget.findChild(QtWidgets.QComboBox, "combo_border_color_column")
-        categorical = self._widget.findChild(QtWidgets.QRadioButton, "radio_borders_categorical")
-        mode = "categorical" if categorical is None or categorical.isChecked() else "continuous"
+        mode = self._color_mode('border')
         column = self._combo_value(combo) if combo is not None else self._GLOBAL_LABEL
         mapping = self._border_color_mappings.get(column, self._color_table_mapping("table_border_colors"))
         mapped_color_payload = {
@@ -1675,9 +1664,9 @@ class AppearancePanelController(UiPanelController):
             "mode": mode,
             "column": column,
             "palette": self._table_palette("table_border_colors"),
+            "palette_id": self._mapped_palette_ids["border"].get(column),
             "mapping": dict(mapping),
-            "gradient_start": self._border_gradient_start,
-            "gradient_end": self._border_gradient_end,
+            **gradient_style(self._gradients["border"]),
         }
         if color_mode == "mapped":
             return mapped_color_payload
@@ -1691,6 +1680,11 @@ class AppearancePanelController(UiPanelController):
 
     def _color_appearance_mode(self, target: str) -> str:
         index = self._property_page_index("stack_fill_color" if target == "point" else "stack_border_color")
+        if index == 1:
+            combo = self._widget.findChild(QtWidgets.QComboBox, "combo_point_color_column" if target == "point" else "combo_border_color_column")
+            field = self._combo_value(combo)
+            if field not in self._categorical_color_columns and field not in self._continuous_color_columns:
+                return "uniform"
         return ("uniform", "mapped", "conditional")[max(0, min(2, index))]
 
     def _spin_value(self, name: str, fallback: float) -> float:
@@ -1721,6 +1715,7 @@ class AppearancePanelController(UiPanelController):
             "rules": rules,
             "mapping": mapping,
             "palette": list(mapping.values()),
+            "palette_id": self._conditional_palette_ids[target],
             "conflict_resolutions": dict(self._conflict_resolutions[target]),
         }
 
@@ -1751,20 +1746,18 @@ class AppearancePanelController(UiPanelController):
         return payload
 
     def _emit_style_changed(self) -> None:
+        self._refresh_palette_save_buttons()
+        for name in self._palette_pickers:
+            self._refresh_palette_picker(name)
         if self._style_changed_callback is not None:
             self._style_changed_callback(self.appearance_state_payload())
 
     def _wire_color_controls(self) -> None:
-        for name in ("combo_point_color_column", "radio_points_categorical", "radio_points_continuous"):
-            widget = self._widget.findChild(QtWidgets.QWidget, name)
-            if widget is None:
-                continue
-            if isinstance(widget, QtWidgets.QComboBox):
-                widget.currentIndexChanged.connect(lambda _index: self._on_point_color_column_changed())
-            elif isinstance(widget, QtWidgets.QAbstractButton):
-                widget.toggled.connect(lambda _checked: self._on_point_color_mode_changed())
+        combo = require_child(self._widget, QtWidgets.QComboBox, 'combo_point_color_column')
+        combo.currentIndexChanged.connect(lambda _index: self._on_point_color_column_changed())
 
     def _on_point_color_column_changed(self) -> None:
+        self._gradient_editors['point'].set_value_range(None)
         self._capture_current_point_color_mapping(self._point_color_column_current)
         self._select_default_color_mode_for_column("point")
         self._enforce_color_mode_constraints("point")
@@ -1778,6 +1771,7 @@ class AppearancePanelController(UiPanelController):
         self._emit_style_changed()
 
     def _on_border_color_column_changed(self) -> None:
+        self._gradient_editors['border'].set_value_range(None)
         self._capture_current_border_color_mapping(self._border_color_column_current)
         self._select_default_color_mode_for_column("border")
         self._enforce_color_mode_constraints("border")
@@ -1791,8 +1785,7 @@ class AppearancePanelController(UiPanelController):
         self._emit_style_changed()
 
     def _refresh_point_color_table_from_selection(self) -> None:
-        categorical = self._widget.findChild(QtWidgets.QRadioButton, "radio_points_categorical")
-        if categorical is not None and not categorical.isChecked():
+        if self._color_mode('point') != 'categorical':
             return
         combo = self._widget.findChild(QtWidgets.QComboBox, "combo_point_color_column")
         if combo is None:
@@ -1821,15 +1814,14 @@ class AppearancePanelController(UiPanelController):
         rows: list[tuple[str, str, str]] = []
         for label, count in limited:
             if label not in saved:
-                saved[label] = next_unused_color(list(saved.values()))
+                saved[label] = next_unused_color(list(saved.values()), colors=self._palettes.get(self._mapped_palette_ids["point"].get(column), {}).get("colors"))
             color = saved[label]
             share = f"{(100.0 * count / total):.1f}%"
             rows.append((color, share, label))
         self._setup_color_table("table_point_colors", rows)
 
     def _refresh_border_color_table_from_selection(self) -> None:
-        categorical = self._widget.findChild(QtWidgets.QRadioButton, "radio_borders_categorical")
-        if categorical is not None and not categorical.isChecked():
+        if self._color_mode('border') != 'categorical':
             return
         combo = self._widget.findChild(QtWidgets.QComboBox, "combo_border_color_column")
         if combo is None:
@@ -1858,7 +1850,7 @@ class AppearancePanelController(UiPanelController):
         rows: list[tuple[str, str, str]] = []
         for label, count in limited:
             if label not in saved:
-                saved[label] = next_unused_color(list(saved.values()))
+                saved[label] = next_unused_color(list(saved.values()), colors=self._palettes.get(self._mapped_palette_ids["border"].get(column), {}).get("colors"))
             color = saved[label]
             share = f"{(100.0 * count / total):.1f}%"
             rows.append((color, share, label))
@@ -1947,13 +1939,13 @@ class AppearancePanelController(UiPanelController):
         key = str(column or self._current_combo_text("combo_point_color_column")).strip() or self._GLOBAL_LABEL
         mapping = self._color_table_mapping("table_point_colors")
         if mapping:
-            self._point_color_mappings[key] = mapping
+            self._point_color_mappings.setdefault(key, {}).update(mapping)
 
     def _capture_current_border_color_mapping(self, column: str | None = None) -> None:
         key = str(column or self._current_combo_text("combo_border_color_column")).strip() or self._GLOBAL_LABEL
         mapping = self._color_table_mapping("table_border_colors")
         if mapping:
-            self._border_color_mappings[key] = mapping
+            self._border_color_mappings.setdefault(key, {}).update(mapping)
 
     def _table_palette(self, table_name: str) -> list[str]:
         table = self._widget.findChild(QtWidgets.QTableWidget, table_name)
@@ -1996,13 +1988,16 @@ class AppearancePanelController(UiPanelController):
         if column == 1:
             self._show_distribution_scope_menu(table_name)
 
-    @staticmethod
-    def _adjust_color_columns(table: QtWidgets.QTableWidget) -> None:
+    def _adjust_color_columns(self, table: QtWidgets.QTableWidget) -> None:
         square = table.verticalHeader().defaultSectionSize() or 18
+        header = table.horizontalHeader()
+        # Native header minimums can exceed the row height on Windows/Linux.
+        header.setMinimumSectionSize(0)
+        header.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.Fixed)
         table.setColumnWidth(0, square)
-        table.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-        table.horizontalHeader().setStretchLastSection(False)
-        table.horizontalHeader().setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeMode.Stretch)
 
     def _distribution_header_label(self) -> str:
         if self._distribution_scope == self._DISTRIBUTION_VISIBLE:
@@ -2061,30 +2056,157 @@ class AppearancePanelController(UiPanelController):
         position = QtCore.QPoint(header.sectionViewportPosition(1), header.height())
         menu.popup(header.mapToGlobal(position))
 
-    def _install_palette_header_button(self, table: QtWidgets.QTableWidget, table_name: str) -> None:
-        header = table.horizontalHeader()
-        button = QtWidgets.QToolButton(header)
-        button.setObjectName(f"button_{table_name}_palette")
-        button.setAutoRaise(True)
-        button.setProperty("iconName", "color_swatch")
-        button.setIconSize(QtCore.QSize(18, 18))
-        button.setFixedSize(18, 18)
-        button.setToolTip("Set color palette")
-        button.setStyleSheet(
-            "QToolButton { padding: 0px; }"
-            "QToolButton::menu-indicator { image: none; width: 0px; }"
-        )
-        menu = QtWidgets.QMenu(button)
-        for label, palette in palette_options():
-            action = menu.addAction(label)
-            action.triggered.connect(
-                lambda _checked=False, table_name=table_name, palette=palette: self._apply_palette_to_table(table_name, list(palette))
-            )
-        button.setMenu(menu)
-        button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        apply_icon_color(button)
-        button.move(0, 1)
-        button.show()
+    _PALETTE_SAVE_BUTTONS = {
+        'table_point_colors': 'button_point_palette_save',
+        'table_border_colors': 'button_border_palette_save',
+        'table_fill_color_conditions': 'button_fill_conditions_palette_save',
+        'table_border_color_conditions': 'button_border_conditions_palette_save',
+    }
+
+    def _wire_palette_pickers(self) -> None:
+        self._refresh_custom_palettes()
+        for table_name, button_name in self._PALETTE_SAVE_BUTTONS.items():
+            target = 'point' if table_name in ('table_point_colors', 'table_fill_color_conditions') else 'border'
+            button = require_child(self._widget, QtWidgets.QToolButton, button_name)
+            button.setEnabled(False)
+            button.clicked.connect(lambda _checked=False, target=target: self._save_palette(target))
+            combo = require_child(self._widget, QtWidgets.QComboBox, f"combo_{table_name}_palette")
+            self._palette_pickers[table_name] = PalettePickerController(
+                combo, lambda identifier, name=table_name: self._choose_palette(name, identifier),
+                palettes=self._palettes, on_open=self._refresh_custom_palettes,
+                button=require_child(self._widget, QtWidgets.QToolButton, f'button_{table_name}_palette_picker'))
+
+    def _refresh_custom_palettes(self):
+        try:
+            custom = self._palette_service.list_presets()
+        except OSError as exc:
+            self._show_status(f"Could not read saved palettes: {exc}")
+            return
+        if custom == {key: value for key, value in self._palettes.items() if key.startswith('custom:')}:
+            return
+        self._palettes.clear()
+        self._palettes.update(PALETTES)
+        self._palettes.update(custom)
+        for name, picker in self._palette_pickers.items():
+            picker.reload_custom()
+            self._refresh_palette_picker(name)
+
+    def _palette_edit_key(self, table_name):
+        target = 'point' if table_name in ('table_point_colors', 'table_fill_color_conditions') else 'border'
+        column = self._current_combo_text(f'combo_{target}_color_column') if table_name.endswith('_colors') else 'conditional'
+        return table_name, column
+
+    def _savable_palette_table(self, target):
+        mode = self._color_appearance_mode(target)
+        if mode == 'mapped':
+            if self._color_mode(target) != 'categorical':
+                return None
+            table_name = f'table_{target}_colors'
+        elif mode == 'conditional':
+            table_name = 'table_fill_color_conditions' if target == 'point' else 'table_border_color_conditions'
+        else:
+            return None
+        baseline = self._palette_edit_baselines.get(self._palette_edit_key(table_name), {})
+        current = self._color_table_mapping(table_name)
+        changed = any(label in current and current[label] != color for label, color in baseline.items())
+        return table_name if changed and 0 < len(current) <= MAX_CATEGORICAL_VALUES else None
+
+    def _refresh_palette_save_buttons(self):
+        for table_name, button_name in self._PALETTE_SAVE_BUTTONS.items():
+            target = 'point' if table_name in ('table_point_colors', 'table_fill_color_conditions') else 'border'
+            button = self._widget.findChild(QtWidgets.QToolButton, button_name)
+            if button is not None:
+                button.setEnabled(self._savable_palette_table(target) == table_name)
+            controls = self._widget.findChild(QtWidgets.QWidget, f'panel_{table_name}_palette')
+            mode = self._color_appearance_mode(target)
+            mapped = table_name.endswith('_colors')
+            categorical = self._color_mode(target) == 'categorical'
+            controls.setVisible((mapped and mode == 'mapped' and categorical)
+                                or (not mapped and mode == 'conditional'))
+
+        for target in ('point', 'border'):
+            controls = self._widget.findChild(QtWidgets.QWidget, f'panel_{target}_gradient_actions')
+            controls.setVisible(self._color_appearance_mode(target) == 'mapped'
+                                and self._color_mode(target) == 'continuous')
+            self._position_color_opacity(target)
+
+    def _position_color_opacity(self, target):
+        color = 'fill' if target == 'point' else 'border'
+        single = self._property_page_index(f'stack_{color}_color') == 0
+        opacity = require_child(self._widget, QtWidgets.QWidget, f'panel_{target}_color_opacity')
+        footer = require_child(self._widget, QtWidgets.QHBoxLayout, f'layout_{target}_opacity')
+        destination = (require_child(self._widget, QtWidgets.QHBoxLayout, f'layout_{color}_color_uniform')
+                       if single else footer)
+        # Reuse the same spin box so all modes retain one opacity value and binding.
+        if destination.indexOf(opacity) < 0:
+            destination.addWidget(opacity)
+            opacity.show()
+        footer.parentWidget().setVisible(not single)
+
+    def _save_palette(self, target):
+        table_name = self._savable_palette_table(target)
+        if table_name is None:
+            return
+        colors = self._table_palette(table_name)
+        self._refresh_custom_palettes()
+        identifier = self._palette_id_for_table(table_name) or ''
+        source = self._palettes.get(identifier) if identifier.startswith('custom:') else None
+        def validate(name):
+            try:
+                return self._palette_service.name_error(name, allow_overwrite=True)
+            except OSError as exc:
+                return f'Could not read saved palettes: {exc}'
+        def save(name):
+            try:
+                edited = (self._palette_service.edited_colors(
+                    source['colors'], self._palette_edit_baselines[self._palette_edit_key(table_name)],
+                    self._color_table_mapping(table_name)) if source else colors)
+                identifier = self._palette_service.save(name, edited, overwrite=True)
+            except (ValueError, OSError) as exc:
+                return str(exc)
+            self._set_palette_id_for_table(table_name, identifier)
+            self._palette_edit_baselines.pop(self._palette_edit_key(table_name), None)
+            self._refresh_custom_palettes()
+            self._emit_style_changed()
+            return None
+        prompt = name_dialog.NameDialogController(
+            'Save Palette', text=source['label'] if source else '',
+            existing_names=[entry['label'] for key, entry in self._palettes.items() if key.startswith('custom:')],
+            overwrite_existing=True, validate=validate, on_accept=save)
+        prompt.exec()
+
+    def _palette_id_for_table(self, table_name):
+        if table_name in ("table_point_colors", "table_border_colors"):
+            target = "point" if table_name == "table_point_colors" else "border"
+            column = self._current_combo_text(f"combo_{target}_color_column")
+            return self._mapped_palette_ids[target].get(column)
+        target = "point" if table_name == "table_fill_color_conditions" else "border"
+        return self._conditional_palette_ids[target]
+
+    def _refresh_palette_picker(self, table_name):
+        picker = self._palette_pickers.get(table_name)
+        if picker is not None:
+            table = self._widget.findChild(QtWidgets.QTableWidget, table_name)
+            colors = self._table_palette(table_name) if self._table_logical_row_count(table) else []
+            picker.refresh(colors, self._palette_id_for_table(table_name))
+
+    def _choose_palette(self, table_name, identifier):
+        palette = self._palettes[identifier]['colors']
+        table = self._widget.findChild(QtWidgets.QTableWidget, table_name)
+        if not 0 < self._table_logical_row_count(table) <= len(palette):
+            return
+        self._set_palette_id_for_table(table_name, identifier)
+        self._palette_edit_baselines.pop(self._palette_edit_key(table_name), None)
+        self._apply_palette_to_table(table_name, palette, exact=identifier.startswith('custom:'))
+
+    def _set_palette_id_for_table(self, table_name, identifier):
+        if table_name in ("table_point_colors", "table_border_colors"):
+            target = "point" if table_name == "table_point_colors" else "border"
+            column = self._current_combo_text(f"combo_{target}_color_column")
+            self._mapped_palette_ids[target][column] = identifier
+        else:
+            target = "point" if table_name == "table_fill_color_conditions" else "border"
+            self._conditional_palette_ids[target] = identifier
 
     def _pick_table_color(self, table_name: str, row: int) -> None:
         table = self._widget.findChild(QtWidgets.QTableWidget, table_name)
@@ -2095,17 +2217,19 @@ class AppearancePanelController(UiPanelController):
         color = QtWidgets.QColorDialog.getColor(current_color, self._widget, "Select Color")
         if not color.isValid():
             return
+        if color != current_color:
+            self._palette_edit_baselines.setdefault(self._palette_edit_key(table_name), self._color_table_mapping(table_name))
         self._set_table_row_color(table, row, color.name())
         self._emit_style_changed()
 
-    def _apply_palette_to_table(self, table_name: str, palette: list[str]) -> None:
+    def _apply_palette_to_table(self, table_name: str, palette: list[str], *, exact=False) -> None:
         table = self._widget.findChild(QtWidgets.QTableWidget, table_name)
         if table is None or not palette:
             return
         row_count = self._table_logical_row_count(table)
         if row_count == 0:
             return
-        colors = self._distinct_palette(row_count, fallback=palette)
+        colors = palette[:row_count] if exact else self._distinct_palette(row_count, fallback=palette)
         for row, color in enumerate(colors):
             self._set_table_row_color(table, row, color)
         if table_name == "table_point_colors":
@@ -2127,41 +2251,9 @@ class AppearancePanelController(UiPanelController):
         item.setBackground(QtGui.QColor(color_hex))
         item.setToolTip(color_hex)
 
-    def _set_gradient_preview(self, name: str, start: str, end: str) -> None:
-        frame = self._widget.findChild(QtWidgets.QFrame, name)
-        if frame is None:
-            return
-        frame.setStyleSheet(
-            "QFrame {"
-            "border: 1px solid #444;"
-            "border-radius: 4px;"
-            "background: qlineargradient(x1:0, y1:0, x2:1, y2:0,"
-            f" stop:0 {start}, stop:1 {end});"
-            "}"
-        )
-
-    def _pick_gradient_color(self, target: str, side: str) -> None:
-        if target == "point":
-            initial = self._point_gradient_start if side == "start" else self._point_gradient_end
-        else:
-            initial = self._border_gradient_start if side == "start" else self._border_gradient_end
-        selected = QtWidgets.QColorDialog.getColor(QtGui.QColor(initial), self._widget, "Select Color")
-        if not selected.isValid():
-            return
-        chosen = selected.name()
-        if target == "point":
-            if side == "start":
-                self._point_gradient_start = chosen
-            else:
-                self._point_gradient_end = chosen
-            self._set_gradient_preview("frame_point_gradient_preview", self._point_gradient_start, self._point_gradient_end)
-        else:
-            if side == "start":
-                self._border_gradient_start = chosen
-            else:
-                self._border_gradient_end = chosen
-            self._set_gradient_preview("frame_border_gradient_preview", self._border_gradient_start, self._border_gradient_end)
-        self._emit_style_changed()
+    def _refresh_gradient_preview(self, target: str) -> None:
+        self._gradient_update_timer.stop()
+        self._gradient_editors[target].set_gradient(self._gradients[target])
 
     def set_save_project_preset_callback(self, callback: Callable[[str, dict], bool] | None) -> None:
         self._save_project_preset_callback = callback
@@ -2192,12 +2284,17 @@ class AppearancePanelController(UiPanelController):
         if self._save_project_preset_callback is None:
             self._show_status("Open a project before saving appearance presets.")
             return
-        name, ok = QtWidgets.QInputDialog.getText(self._widget, "Save Appearance Preset", "Preset name:")
+        name, ok = name_dialog.prompt_name(
+            "Save Appearance Preset",
+            accept_text='Save',
+            existing_names=lambda: self._project_preset_labels,
+            normalize=PresetRepository.label_key,
+        )
         if not ok:
             return
         preset_name = name.strip()
         if not preset_name:
-            self._show_status("Preset name cannot be empty.")
+            self._show_status('Enter a preset name.')
             return
         if self._save_project_preset_callback(preset_name, self.appearance_state_payload()):
             self._show_status(f"Saved appearance preset: {preset_name}")
@@ -2211,7 +2308,6 @@ class AppearancePanelController(UiPanelController):
             self._show_status(f"Loaded appearance preset: {label}")
 
     def load_preset_path(self, path: Path) -> bool:
-        from DiscoveryArea.presets_repository import PresetRepository
 
         payload = PresetRepository(path.parent).load_payload_from_path(path)
         if not isinstance(payload, dict):
@@ -2230,6 +2326,9 @@ class AppearancePanelController(UiPanelController):
     def _apply_preset_payload(self, payload: dict) -> None:
         if not isinstance(payload, dict):
             return
+        self.set_gradient_value_ranges({})
+        self._palette_edit_baselines.clear()
+        self._refresh_custom_palettes()
         if self._metadata_access is not None:
             payload = self._metadata_access.canonical_field_payload(payload)
         point = payload.get("point", {}) if isinstance(payload.get("point"), dict) else {}
@@ -2278,8 +2377,8 @@ class AppearancePanelController(UiPanelController):
         self._set_combo_text("combo_border_width_column", str(border.get("width_column", "")))
         self._set_combo_text("combo_point_color_column", str(point_colors.get("column", self._GLOBAL_LABEL)))
         self._set_combo_text("combo_border_color_column", str(border.get("column", self._GLOBAL_LABEL)))
-        self._set_mode_button("radio_points_categorical", "radio_points_continuous", str(point_colors.get("mode", "categorical")))
-        self._set_mode_button("radio_borders_categorical", "radio_borders_continuous", str(border.get("mode", "categorical")))
+        self._set_color_mode('point', str(point_colors.get("mode", "categorical")))
+        self._set_color_mode('border', str(border.get("mode", "categorical")))
         self._set_property_mode("stack_point_size", str(point.get("size_mode") or "uniform"))
         self._set_property_mode("stack_border_width", str(border.get("width_mode") or "uniform"))
         self._set_property_mode(
@@ -2302,33 +2401,23 @@ class AppearancePanelController(UiPanelController):
         self._set_uniform_swatch("border", str(border_mapping.get(self._GLOBAL_LABEL) or self._table_palette("table_border_colors")[0]))
         self._restore_conditional_style("point", point_colors)
         self._restore_conditional_style("border", border)
-        self._sync_mode_stack_from_radios(
-            stack_name="stack_point_color_mode",
-            categorical_name="radio_points_categorical",
-            continuous_name="radio_points_continuous",
-        )
-        self._sync_mode_stack_from_radios(
-            stack_name="stack_border_color_mode",
-            categorical_name="radio_borders_categorical",
-            continuous_name="radio_borders_continuous",
-        )
-        self._point_gradient_start = str(point_colors.get("gradient_start") or self._point_gradient_start)
-        self._point_gradient_end = str(point_colors.get("gradient_end") or self._point_gradient_end)
-        self._border_gradient_start = str(border.get("gradient_start") or self._border_gradient_start)
-        self._border_gradient_end = str(border.get("gradient_end") or self._border_gradient_end)
-        self._set_gradient_preview("frame_point_gradient_preview", self._point_gradient_start, self._point_gradient_end)
-        self._set_gradient_preview("frame_border_gradient_preview", self._border_gradient_start, self._border_gradient_end)
+        self._sync_color_mode_stack('point')
+        self._sync_color_mode_stack('border')
+        self._gradients["point"] = read_gradient(point_colors)
+        self._gradients["border"] = read_gradient(border)
+        self._refresh_gradient_preview("point")
+        self._refresh_gradient_preview("border")
         # Rebuild dependent UI explicitly because combo/radio setters use blocked signals.
         self._enforce_color_mode_constraints("point")
         self._enforce_color_mode_constraints("border")
         self._refresh_point_color_table_from_selection()
         self._refresh_border_color_table_from_selection()
-        if isinstance(point_colors.get("palette"), list):
+        if not point_colors.get("mapping") and isinstance(point_colors.get("palette"), list):
             self._apply_palette_to_table("table_point_colors", [str(item) for item in point_colors["palette"]])
         point_mapping = point_colors.get("mapping")
         if isinstance(point_mapping, dict):
             self._apply_color_mapping("table_point_colors", point_mapping)
-        if isinstance(border.get("palette"), list):
+        if not border.get("mapping") and isinstance(border.get("palette"), list):
             self._apply_palette_to_table("table_border_colors", [str(item) for item in border["palette"]])
         border_mapping = border.get("mapping")
         if isinstance(border_mapping, dict):
@@ -2388,6 +2477,7 @@ class AppearancePanelController(UiPanelController):
         self._conditional_rules[target] = rules
         mapping = payload.get("mapping")
         self._conditional_mappings[target] = self._normalized_str_mapping(mapping) if isinstance(mapping, dict) else {}
+        self._conditional_palette_ids[target] = self._saved_palette_id(payload)
         for old_label, new_label in renamed_labels.items():
             if old_label in self._conditional_mappings[target] and new_label not in self._conditional_mappings[target]:
                 self._conditional_mappings[target][new_label] = self._conditional_mappings[target].pop(old_label)
@@ -2418,6 +2508,9 @@ class AppearancePanelController(UiPanelController):
         self._refresh_conditional_table(target, capture_colors=False)
 
     def _restore_mapping_cache(self, point_colors: dict, border: dict) -> None:
+        for target, payload in (("point", point_colors), ("border", border)):
+            column = str(payload.get("column") or self._GLOBAL_LABEL).strip() or self._GLOBAL_LABEL
+            self._mapped_palette_ids[target][column] = self._saved_palette_id(payload)
         point_column = str(point_colors.get("column") or self._GLOBAL_LABEL).strip() or self._GLOBAL_LABEL
         point_mapping = point_colors.get("mapping")
         if isinstance(point_mapping, dict):
@@ -2426,6 +2519,14 @@ class AppearancePanelController(UiPanelController):
         border_mapping = border.get("mapping")
         if isinstance(border_mapping, dict):
             self._border_color_mappings[border_column] = self._normalized_str_mapping(border_mapping)
+
+    def _saved_palette_id(self, payload):
+        identifier = payload.get("palette_id")
+        if isinstance(identifier, str) and identifier in self._palettes:
+            return identifier
+        mapping = payload.get("mapping")
+        colors = list(mapping.values()) if isinstance(mapping, dict) else payload.get("palette")
+        return matching_palette_id(colors) if isinstance(colors, list) else None
 
     @staticmethod
     def _normalized_str_mapping(mapping: dict) -> dict[str, str]:
@@ -2437,13 +2538,9 @@ class AppearancePanelController(UiPanelController):
                 normalized[label] = mapped
         return normalized
 
-    def _sync_mode_stack_from_radios(self, *, stack_name: str, categorical_name: str, continuous_name: str) -> None:
-        stack = self._widget.findChild(QtWidgets.QStackedWidget, stack_name)
-        categorical = self._widget.findChild(QtWidgets.QRadioButton, categorical_name)
-        continuous = self._widget.findChild(QtWidgets.QRadioButton, continuous_name)
-        if stack is None or categorical is None or continuous is None:
-            return
-        current_index = 1 if continuous.isChecked() and stack.count() > 1 else 0
+    def _sync_color_mode_stack(self, target) -> None:
+        stack = require_child(self._widget, QtWidgets.QStackedWidget, f'stack_{target}_color_mode')
+        current_index = 1 if self._color_mode(target) == 'continuous' else 0
         stack.setCurrentIndex(current_index)
         for page_index in range(stack.count()):
             page = stack.widget(page_index)
@@ -2512,15 +2609,11 @@ class AppearancePanelController(UiPanelController):
         combo.setCurrentIndex(index)
         combo.blockSignals(False)
 
-    def _set_mode_button(self, categorical_name: str, continuous_name: str, mode: str) -> None:
-        categorical = self._widget.findChild(QtWidgets.QRadioButton, categorical_name)
-        continuous = self._widget.findChild(QtWidgets.QRadioButton, continuous_name)
-        target = continuous if mode.lower() == "continuous" else categorical
-        if target is None:
-            return
-        target.blockSignals(True)
-        target.setChecked(True)
-        target.blockSignals(False)
+    def _set_color_mode(self, target, mode):
+        combo = require_child(self._widget, QtWidgets.QComboBox, f'combo_{target}_color_mode')
+        with QtCore.QSignalBlocker(combo):
+            combo.setCurrentIndex(1 if mode.lower() == 'continuous' else 0)
+        self._sync_color_mode_stack(target)
 
     @staticmethod
     def _is_numeric_column(values: list[str]) -> bool:
@@ -2542,18 +2635,29 @@ class AppearancePanelController(UiPanelController):
             return ""
         return value
 
+    def _numeric_mapping_reason(self, field: str, operation: str) -> str:
+        if field in self._metadata_group_columns:
+            return f"Custom groups represent categories and cannot be used for {operation.lower()}."
+        if field in self._pending_metadata_columns:
+            return "Checking field compatibility…"
+        if field not in self._continuous_color_columns:
+            return f"{operation} requires numeric values."
+        return ""
+
+    def _categorical_mapping_reason(self, field: str) -> str:
+        if field in self._pending_metadata_columns:
+            return "Checking field compatibility…"
+        if field in self._categorical_color_columns:
+            return ""
+        if self._metadata_unique_counts.get(field, 0) > self._MAX_CATEGORICAL_UNIQUE:
+            return f"Categorical color supports at most {self._MAX_CATEGORICAL_UNIQUE} distinct metadata values."
+        return "This field does not support categorical color."
+
     def _add_metadata_field_options(
-        self, combo: QtWidgets.QComboBox, names: list[str]
+        self, combo: QtWidgets.QComboBox, names: list[str], *, disabled_reasons=None
     ) -> None:
-        groups = [name for name in names if name in self._metadata_group_columns]
-        metadata = [name for name in names if name not in self._metadata_group_columns]
-        for name in groups:
-            combo.addItem(self._metadata_field_labels.get(name, name), name)
-        if groups and metadata:
-            combo.insertSeparator(combo.count())
-        for name in metadata:
-            combo.addItem(self._metadata_field_labels.get(name, name), name)
-            combo.setItemData(combo.count() - 1, "Items with multiple distinct linked values use the unmapped style.", QtCore.Qt.ItemDataRole.ToolTipRole)
+        add_field_options(combo, names, self._metadata_field_labels, self._metadata_field_sections,
+                          disabled_reasons=disabled_reasons)
 
     def _repopulate_color_combo(self, target: str) -> None:
         combo_name = "combo_point_color_column" if target == "point" else "combo_border_color_column"
@@ -2562,21 +2666,23 @@ class AppearancePanelController(UiPanelController):
             return
         current = self._combo_value(combo)
         eligible = set(self._categorical_color_columns) | set(self._continuous_color_columns)
-        options = [
-            name for name in self._metadata_color_column_order if name in eligible
-        ]
+        options = self._metadata_color_column_order
+        reasons = {}
+        for field in options:
+            if field in self._pending_metadata_columns:
+                reasons[field] = "Checking field compatibility…"
+            elif field not in eligible:
+                reasons[field] = (self._categorical_mapping_reason(field) + " "
+                                  + self._numeric_mapping_reason(field, "Continuous color"))
         combo.blockSignals(True)
         combo.clear()
-        if options:
-            self._add_metadata_field_options(combo, options)
-            selected = combo.findData(current if current in options else options[0])
-            combo.setCurrentIndex(max(0, selected))
-            combo.setEnabled(True)
-        else:
-            combo.addItem(self._NO_VALID_FIELDS_LABEL)
-            combo.setEnabled(False)
+        self._add_metadata_field_options(combo, options, disabled_reasons=reasons)
+        selected = combo.findData(current) if current in eligible else first_field_index(combo)
+        combo.setCurrentIndex(selected)
+        combo.setPlaceholderText("No compatible fields")
+        combo.setEnabled(bool(options))
         combo.blockSignals(False)
-        self._refresh_dynamic_combo_tooltips(combo)
+        self._update_dynamic_combo_tooltip(combo)
         ui_target = "fill" if target == "point" else "border"
         self._set_property_page_available(
             f"stack_{ui_target}_color", f"button_{ui_target}_color_mapped", 1, bool(options)
@@ -2586,60 +2692,33 @@ class AppearancePanelController(UiPanelController):
         self._enforce_color_mode_constraints(target)
 
     def _select_default_color_mode_for_column(self, target: str) -> None:
-        if target == "point":
-            combo_name = "combo_point_color_column"
-            categorical_name = "radio_points_categorical"
-            continuous_name = "radio_points_continuous"
-            stack_name = "stack_point_color_mode"
-        else:
-            combo_name = "combo_border_color_column"
-            categorical_name = "radio_borders_categorical"
-            continuous_name = "radio_borders_continuous"
-            stack_name = "stack_border_color_mode"
-        combo = self._widget.findChild(QtWidgets.QComboBox, combo_name)
-        categorical = self._widget.findChild(QtWidgets.QRadioButton, categorical_name)
-        continuous = self._widget.findChild(QtWidgets.QRadioButton, continuous_name)
-        if combo is None or categorical is None or continuous is None:
-            return
-        column = self._combo_value(combo)
+        column = self._current_combo_text(f'combo_{target}_color_column')
         if column in self._categorical_color_columns:
-            target_button = categorical
+            self._set_color_mode(target, 'categorical')
         elif column in self._continuous_color_columns:
-            target_button = continuous
-        else:
-            return
-        target_button.blockSignals(True)
-        target_button.setChecked(True)
-        target_button.blockSignals(False)
-        self._sync_mode_stack_from_radios(
-            stack_name=stack_name,
-            categorical_name=categorical_name,
-            continuous_name=continuous_name,
-        )
+            self._set_color_mode(target, 'continuous')
 
     def _enforce_color_mode_constraints(self, target: str) -> None:
-        if target == "point":
-            combo_name = "combo_point_color_column"
-            categorical_name = "radio_points_categorical"
-            continuous_name = "radio_points_continuous"
-        else:
-            combo_name = "combo_border_color_column"
-            categorical_name = "radio_borders_categorical"
-            continuous_name = "radio_borders_continuous"
-        combo = self._widget.findChild(QtWidgets.QComboBox, combo_name)
-        categorical = self._widget.findChild(QtWidgets.QRadioButton, categorical_name)
-        continuous = self._widget.findChild(QtWidgets.QRadioButton, continuous_name)
-        if combo is None or categorical is None or continuous is None:
-            return
-        column = self._combo_value(combo)
-        categorical_ok = column in self._categorical_color_columns
-        continuous_ok = column in self._continuous_color_columns
-        categorical.setEnabled(categorical_ok)
-        continuous.setEnabled(continuous_ok)
-        if categorical.isChecked() and not categorical_ok and continuous_ok:
-            continuous.setChecked(True)
-        elif continuous.isChecked() and not continuous_ok and categorical_ok:
-            categorical.setChecked(True)
+        column = self._current_combo_text(f'combo_{target}_color_column')
+        pending = column in self._pending_metadata_columns
+        categorical_ok = column in self._categorical_color_columns and not pending
+        continuous_ok = column in self._continuous_color_columns and not pending
+        combo = require_child(self._widget, QtWidgets.QComboBox, f'combo_{target}_color_mode')
+        combo.model().item(0).setEnabled(categorical_ok)
+        combo.model().item(1).setEnabled(continuous_ok)
+        combo.setVisible(categorical_ok and continuous_ok)
+        combo.setEnabled(categorical_ok or continuous_ok)
+        if self._color_mode(target) == 'categorical' and not categorical_ok and continuous_ok:
+            self._set_color_mode(target, 'continuous')
+        elif self._color_mode(target) == 'continuous' and not continuous_ok and categorical_ok:
+            self._set_color_mode(target, 'categorical')
+
+    def set_gradient_value_ranges(self, ranges):
+        """Accept finite projection ranges prepared alongside the canvas colors."""
+        for target, editor in self._gradient_editors.items():
+            column, value_range = ranges.get(target, ('', None))
+            editor.set_value_range(value_range if column == self._current_combo_text(
+                f'combo_{target}_color_column') else None)
 
     def _distinct_palette(self, count: int, *, fallback: list[str] | None = None) -> list[str]:
         return distinct_palette(count, fallback=fallback)

@@ -203,7 +203,7 @@ def install_runtime(*, directory: Path | None = None, manifest: dict | None = No
             total = sum(w["size"] for w in plan["wheels"])
             required = plan["installed_size_limit"] + max(w["size"] for w in plan["wheels"]) + 128 * 1024**2
             if shutil.disk_usage(directory.parent).free < required:
-                raise RuntimeError(f"CUDA setup needs at least {required / 1024**3:.1f} GiB of free disk space.")
+                raise RuntimeError(f"CUDA setup needs at least {required / 1000**3:.1f} GB of free disk space.")
             # One wheel at a time bounds temporary disk use. Failed downloads are
             # discarded; neither a failed attempt nor cancellation can become active.
             with tempfile.TemporaryDirectory(prefix=".cuda-install-", dir=directory.parent) as temporary:

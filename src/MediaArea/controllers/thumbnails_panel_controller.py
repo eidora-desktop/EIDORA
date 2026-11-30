@@ -1,4 +1,5 @@
 from __future__ import annotations
+from shared.qt import message_dialogs
 
 from collections.abc import Callable
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
@@ -10,6 +11,8 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from PySide6 import QtCore, QtWidgets
+
+from shared.qt import name_dialog
 
 from DiscoveryArea.thumbnails.repository import (
     DEFAULT_THUMBNAIL_SIZES,
@@ -239,7 +242,7 @@ class ThumbnailsPanelController(UiPanelController):
             None,
         )
         if selected is None:
-            self._show_status("Link this image or video source to metadata before processing it.")
+            self._show_status('Link this image or video source to Items before processing it.')
             return
         self.open_create_dialog(selected, fixed_input=True)
 
@@ -286,7 +289,7 @@ class ThumbnailsPanelController(UiPanelController):
         )
         if eligible_input is None:
             self._show_status(
-                "The selected input is no longer available for creating Preview Assets."
+                'This input is no longer available. Choose another source.'
             )
             return
         request = replace(request, input=eligible_input, parameters={
@@ -300,7 +303,7 @@ class ThumbnailsPanelController(UiPanelController):
             active.record.output_name.strip().casefold()
             for active in self._active.values()
         } or self._process_repo.output_name_exists(request.output_name):
-            self._show_status("That name is already used for Preview Assets or a pending job.")
+            self._show_status('This name is used by Preview Assets or a queued job. Choose another.')
             return
         if request.operation_id != "create_thumbnails":
             raise ValueError(f"Unsupported thumbnail operation: {request.operation_id}")
@@ -780,7 +783,7 @@ class ThumbnailsPanelController(UiPanelController):
             actions["remove"] = menu.addAction("Remove…")
             if self.input_in_use(record.output_id):
                 actions["remove"].setEnabled(False)
-                actions["remove"].setToolTip("These Preview Assets are used by queued or running work.")
+                actions["remove"].setToolTip("Wait for work using these Preview Assets to finish before removing them")
         elif record.state.terminal:
             actions["retry"] = menu.addAction("Retry…")
             actions["retry"].setEnabled(current_input is not None)
@@ -830,11 +833,17 @@ class ThumbnailsPanelController(UiPanelController):
         )
         if variant is None:
             return
-        name, accepted = QtWidgets.QInputDialog.getText(
-            self._widget,
+        names = [item.label for item in self._repo.list_variants() if item.variant_id != variant_id]
+        if self._process_repo is not None:
+            names.extend(record.output_name for record in self._process_repo.list_records()
+                         if record.output_id != variant_id)
+        names.extend(active.record.output_name for active in self._active.values()
+                     if active.record.output_id != variant_id)
+        name, accepted = name_dialog.prompt_name(
             "Rename Preview Assets",
-            "Name:",
             text=variant.label,
+            accept_text='Rename',
+            existing_names=names,
         )
         if not accepted or not name.strip():
             return
@@ -856,7 +865,7 @@ class ThumbnailsPanelController(UiPanelController):
         )
         if variant is None:
             return
-        answer = QtWidgets.QMessageBox.question(
+        answer = message_dialogs.confirm_action(
             self._widget,
             "Remove Preview Assets",
             f"Remove '{variant.label}' and its generated files?",

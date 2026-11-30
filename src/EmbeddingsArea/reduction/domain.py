@@ -6,8 +6,14 @@ from dataclasses import dataclass, field
 class ReductionRequest:
     method: str = "pca"
     dimensions: int = 48
-    replace_original: bool = False
     label: str = ""
+    metric: str = "euclidean"
+    n_neighbors: int = 30
+    min_dist: float = 0.0
+    seed: int = 42
+    n_init: int = 1
+    max_iter: int = 300
+    tolerance: float = 1e-6
 
 
 @dataclass(frozen=True)

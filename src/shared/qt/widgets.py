@@ -27,6 +27,20 @@ def require_child(parent: QtWidgets.QWidget, widget_type: type, object_name: str
     return widget
 
 
+def initialize_equal_splitter(splitter: QtWidgets.QSplitter) -> None:
+    """Set equal defaults before restoring preferences, even while hidden."""
+    panels = [splitter.widget(index) for index in range(splitter.count())]
+    # Qt clamps each requested size to its panel's minimum. A hidden splitter
+    # can be tiny, so using its current width would seed unequal proportions.
+    width = max(
+        (max(panel.minimumWidth(), panel.minimumSizeHint().width(), 1) for panel in panels),
+        default=1,
+    )
+    for index in range(splitter.count()):
+        splitter.setStretchFactor(index, 1)
+    splitter.setSizes([width] * splitter.count())
+
+
 def add_widget_to_container(
     container: QtWidgets.QWidget,
     widget: QtWidgets.QWidget,

@@ -36,7 +36,7 @@ class SnapshotSourcesPanelController(UiPanelController):
             require_child(self._widget, QtWidgets.QListWidget, "list_snapshots")
         )
         configure_panel_item_view(self._list)
-        self._options_button = require_child(self._widget, QtWidgets.QToolButton, "button_snapshot_sources_options")
+        self._options_button = require_child(self._widget, QtWidgets.QPushButton, "button_snapshot_sources_options")
         self._size_spin = require_child(self._widget, QtWidgets.QSpinBox, "spin_snapshot_thumbnail_size")
         self._entries: list[PresetEntry] = []
         self._snapshot_dir: Path | None = None
@@ -146,7 +146,7 @@ class SnapshotSourcesPanelController(UiPanelController):
         layout.addWidget(text_label)
         button = QtWidgets.QPushButton("Methods…", row)
         button.setObjectName("button_cite_snapshot")
-        button.setToolTip("Methods, parameters, citations and caption text")
+        button.setToolTip("View methods, parameters, citations and caption text")
         button.clicked.connect(lambda: self._cite_snapshot(entry.path))
         layout.addWidget(button)
         return row
@@ -169,8 +169,6 @@ class SnapshotSourcesPanelController(UiPanelController):
         cite.triggered.connect(self._cite_selected_snapshot)
         menu.aboutToShow.connect(lambda: cite.setEnabled(self._list.currentItem() is not None))
         self._options_button.setMenu(menu)
-        self._options_button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        self._options_button.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
 
     def _set_thumbnail_size(self, value: int) -> None:
         size = max(16, int(value))
@@ -241,4 +239,5 @@ class SnapshotSourcesPanelController(UiPanelController):
     @staticmethod
     def _snapshot_timestamp_tooltip(entry: PresetEntry) -> str:
         timestamp = entry.created_at if entry.created_at is not None else entry.modified_at
-        return f"Created: {datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d %H:%M:%S')}"
+        label = "Created" if entry.created_at is not None else "Modified"
+        return f"{label}: {datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d %H:%M:%S')}"

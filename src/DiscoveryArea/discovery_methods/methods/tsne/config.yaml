@@ -6,7 +6,7 @@ execution: subprocess
 supports_transform: false
 output_dimensions:
 - 2
-description: t-distributed stochastic neighbor embedding.
+description: "t-distributed stochastic neighbor embedding"
 implementation:
   distribution: scikit-learn
 citations:
@@ -37,7 +37,7 @@ parameters:
     default: euclidean
     label: Distance
     advanced: false
-    info: Distance between input vectors.
+    info: "Distance between input vectors"
     choices:
     - euclidean
     - cosine
@@ -51,7 +51,7 @@ parameters:
     default: auto
     label: Learning rate
     advanced: true
-    info: Library automatic learning rate, or a positive number.
+    info: "Use Auto to choose the learning rate, or enter a positive number"
     automatic: auto
     min: 1.0e-06
   early_exaggeration:
@@ -60,7 +60,7 @@ parameters:
     default: 12.0
     label: Early exaggeration
     advanced: true
-    info: Controls cluster separation during the initial optimization.
+    info: "Controls cluster separation during the initial optimization"
     min: 1.0
     decimals: 4
   init:
@@ -69,7 +69,7 @@ parameters:
     default: pca
     label: Initialization
     advanced: true
-    info: PCA initialization is the library default.
+    info: "Choose the starting layout; PCA is the default"
     choices:
     - pca
     - random
@@ -79,7 +79,7 @@ parameters:
     default: 1000
     label: Iterations
     advanced: true
-    info: Maximum optimization iterations.
+    info: "Maximum optimization iterations"
     min: 250
   n_iter_without_progress:
     ui: spin_box
@@ -87,7 +87,7 @@ parameters:
     default: 300
     label: Patience
     advanced: true
-    info: Iterations without progress before stopping.
+    info: "Iterations without progress before stopping"
     min: 1
   min_grad_norm:
     ui: double_spin_box
@@ -95,7 +95,7 @@ parameters:
     default: 1.0e-07
     label: Gradient threshold
     advanced: true
-    info: Stop when the gradient norm falls below this value.
+    info: "Stop when the gradient norm falls below this value"
     min: 0.0
     decimals: 10
   method:
@@ -104,7 +104,7 @@ parameters:
     default: barnes_hut
     label: Optimization method
     advanced: true
-    info: Barnes-Hut approximation or exact t-SNE.
+    info: "Barnes-Hut approximation or exact t-SNE"
     choices:
     - barnes_hut
     - exact
@@ -114,7 +114,7 @@ parameters:
     default: 0.5
     label: Barnes-Hut angle
     advanced: true
-    info: Larger values are faster and less exact; used only by Barnes-Hut.
+    info: "Larger values are faster and less exact; used only by Barnes-Hut"
     min: 0.0
     max: 1.0
     decimals: 4
@@ -124,7 +124,7 @@ parameters:
     default: null
     label: Distance parameters
     advanced: true
-    info: Optional distance settings as a JSON object, or None.
+    info: "Optional distance settings as a JSON object, or None"
     nullable: true
     json_kind: object
   random_state:
@@ -133,7 +133,7 @@ parameters:
     default: null
     label: Random seed
     advanced: true
-    info: None uses unseeded library randomness. Set an integer for repeatable results.
+    info: "Set an integer seed for repeatability in the same environment. None leaves randomness unseeded."
     nullable: true
     min: 0
     max: 2147483647
@@ -143,6 +143,5 @@ parameters:
     default: 50
     label: PCA dimensions
     advanced: true
-    info: Recommended preprocessing for wide embeddings. 0 disables it; this is an
-      EIDORA preprocessing option.
+    info: "Reduce vector dimensions before projection; 0 disables this preprocessing"
     min: 0

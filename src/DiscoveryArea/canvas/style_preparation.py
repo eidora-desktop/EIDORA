@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from shared.color_gradients import map_gradient
+
 from DiscoveryArea.color_rules import matching_overlap_keys, ordered_rules, rule_mask
 from DiscoveryArea.filters import (
     FilterMatching,
@@ -52,6 +54,7 @@ class CanvasStyleResult:
     visibility: np.ndarray
     preview_visibility: np.ndarray
     point_size: float | np.ndarray
+    color_value_ranges: Mapping[str, tuple[str, tuple[float, float] | None]] = field(default_factory=dict)
 
 
 def build_canvas_style(
@@ -163,6 +166,12 @@ def build_canvas_style(
         visibility = np.where(mask, 1.0, np.clip(request.filtered_opacity, 0.0, 1.0)).astype(np.float32)
         preview_visibility = np.asarray(mask, dtype=np.float32)
     checkpoint()
+    color_value_ranges = {}
+    for target, style in (("point", request.color_style), ("border", request.border_style)):
+        column = str(style.get("column") or "")
+        values = numeric_values.get(column) if style.get("mode") == "continuous" else None
+        finite = values[np.isfinite(values)] if values is not None else np.empty(0)
+        color_value_ranges[target] = (column, (float(finite.min()), float(finite.max())) if finite.size else None)
     return CanvasStyleResult(
         revision=int(request.revision),
         colors=np.ascontiguousarray(colors, dtype=np.float32),
@@ -171,6 +180,7 @@ def build_canvas_style(
         visibility=np.ascontiguousarray(visibility, dtype=np.float32),
         preview_visibility=np.ascontiguousarray(preview_visibility, dtype=np.float32),
         point_size=point_size,
+        color_value_ranges=color_value_ranges,
     )
 
 
@@ -274,16 +284,9 @@ def _mapped_colors(
         values = numeric_values.get(column)
         if values is None:
             return rgba
-        finite = np.isfinite(values)
-        if not np.any(finite):
-            return rgba
-        minimum = float(np.nanmin(values[finite]))
-        span = max(1e-9, float(np.nanmax(values[finite])) - minimum)
-        normalized = np.zeros(count, dtype=np.float32)
-        normalized[finite] = ((values[finite] - minimum) / span).astype(np.float32)
-        start = _hex_to_rgb01(str(style.get("gradient_start", "#3b82f6")))
-        end = _hex_to_rgb01(str(style.get("gradient_end", "#ef4444")))
-        rgba[:, :3] = start + normalized[:, None] * (end - start)
+        colors = map_gradient(values, style)
+        if colors is not None:
+            rgba[:, :3] = colors
         return rgba
     values = text_values.get(column)
     if values is None:

@@ -1,21 +1,25 @@
-"""Project selector and grouped preset cleanup; filesystem work stays off Qt."""
+"""Browse preset types across projects; filesystem work stays off Qt."""
 from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from application_settings.presets_service import PresetsService
-from project.domain import Project
+from application_settings.presets_service import PRESET_TYPES, PresetsService
 from shared.qt.background_tasks import BackgroundTasks
 from shared.qt.item_views import configure_checkable_item_view
+from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
 
 
+_CURRENT_PROJECT_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
+_GRADIENT_ROLE = QtCore.Qt.ItemDataRole.UserRole + 2
+
+
 class _PresetItemDelegate(QtWidgets.QStyledItemDelegate):
-    """Roomy rows and palette-aware category headers, with native checkboxes."""
+    """Roomy rows and palette-aware project headers, with native checkboxes."""
 
     def sizeHint(self, option, index):
         size = super().sizeHint(option, index)
-        size.setHeight(max(size.height(), 32))
+        size.setHeight(max(size.height(), 48 if index.data(_CURRENT_PROJECT_ROLE) else 34))
         return size
 
     def initStyleOption(self, option, index):
@@ -25,6 +29,35 @@ class _PresetItemDelegate(QtWidgets.QStyledItemDelegate):
             if index.column() == 1:
                 option.palette.setColor(QtGui.QPalette.ColorRole.Text,
                                         option.palette.color(QtGui.QPalette.ColorRole.PlaceholderText))
+
+    def paint(self, painter, option, index):
+        if index.column() == 0 and index.data(_CURRENT_PROJECT_ROLE):
+            styled = QtWidgets.QStyleOptionViewItem(option)
+            self.initStyleOption(styled, index)
+            title, styled.text = styled.text, ''
+            style = styled.widget.style()
+            style.drawControl(QtWidgets.QStyle.ControlElement.CE_ItemViewItem, styled, painter, styled.widget)
+            rect = style.subElementRect(QtWidgets.QStyle.SubElement.SE_ItemViewItemText, styled, styled.widget)
+            painter.save()
+            painter.setClipRect(rect)
+            painter.setFont(styled.font)
+            painter.setPen(styled.palette.color(QtGui.QPalette.ColorRole.Text))
+            painter.drawText(rect.adjusted(0, 0, 0, -rect.height() // 2),
+                             QtCore.Qt.AlignmentFlag.AlignVCenter, styled.fontMetrics.elidedText(
+                                 title, QtCore.Qt.TextElideMode.ElideRight, rect.width()))
+            font = QtGui.QFont(styled.font)
+            font.setBold(False)
+            painter.setFont(font)
+            painter.setPen(styled.palette.color(QtGui.QPalette.ColorRole.PlaceholderText))
+            painter.drawText(rect.adjusted(0, rect.height() // 2, 0, 0),
+                             QtCore.Qt.AlignmentFlag.AlignVCenter, 'Current project')
+            painter.restore()
+        else:
+            super().paint(painter, option, index)
+        preview = index.data(_GRADIENT_ROLE)
+        if isinstance(preview, QtGui.QImage):
+            rect = QtCore.QRectF(option.rect.right() - 90, option.rect.center().y() - 6, 84, 12)
+            painter.drawImage(rect, preview)
 
 
 class PresetsPanelController(QtCore.QObject):
@@ -37,155 +70,165 @@ class PresetsPanelController(QtCore.QObject):
         self._changed = changed
         self._required_paths = required_paths
         self._busy_changed = busy_changed
-        self._project = None
         self._revision = 0
         self._started = False
         self._disposed = False
         self._deleting = False
+        self._loading = False
         self._connections = []
-        self.combo = require_child(dialog, QtWidgets.QComboBox, "combo_preset_project")
-        self.tree = require_child(dialog, QtWidgets.QTreeWidget, "tree_presets")
-        configure_checkable_item_view(self.tree)
-        self.tree.setItemDelegate(_PresetItemDelegate(self.tree))
-        header = self.tree.header()
-        header.setStretchLastSection(False)
-        header.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-        self.status = require_child(dialog, QtWidgets.QLabel, "label_presets_status")
-        self.selection = require_child(dialog, QtWidgets.QLabel, "label_preset_selection")
-        self.delete_button = require_child(dialog, QtWidgets.QPushButton, "button_delete_presets")
+        self.pages = require_child(dialog, QtWidgets.QStackedWidget, 'stack_preset_types')
+        self._types = (*PRESET_TYPES, ('gradients', 'Custom gradients'))
+        self._type_buttons = {}
+        self.trees = {}
+        for index, (kind, _) in enumerate(self._types):
+            button = require_child(dialog, QtWidgets.QPushButton, f'button_presets_{kind}')
+            self._type_buttons[kind] = button
+            self._connect(button.clicked, lambda checked, index=index: self.pages.setCurrentIndex(index))
+            name = 'tree_presets' if kind == 'appearance' else f'tree_presets_{kind}'
+            tree = require_child(dialog, QtWidgets.QTreeWidget, name)
+            self.trees[kind] = tree
+            configure_checkable_item_view(tree)
+            tree.setItemDelegate(_PresetItemDelegate(tree))
+            header = tree.header()
+            header.setStretchLastSection(False)
+            header.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+            self._connect(tree.itemChanged, self._selection_changed)
+        self.status = require_child(dialog, QtWidgets.QLabel, 'label_presets_status')
+        self.selection = require_child(dialog, QtWidgets.QLabel, 'label_preset_selection')
+        self.delete_button = require_child(dialog, QtWidgets.QPushButton, 'button_delete_presets')
+        self.clear_button = require_child(dialog, QtWidgets.QPushButton, 'button_clear_preset_selection')
         self._tasks = BackgroundTasks(dialog)
         self._connect(self._tasks.finished, self._finished)
         self._connect(self._tasks.failed, self._failed)
-        self._connect(self.combo.currentIndexChanged, self._project_changed)
-        self._connect(self.tree.itemChanged, self._selection_changed)
+        self._connect(self.pages.currentChanged, self._type_changed)
         self._connect(self.delete_button.clicked, self._delete)
+        self._connect(self.clear_button.clicked, self._clear_selection)
+        self.pages.setCurrentIndex(0)
+        self._type_changed()
         dialog.installEventFilter(self)
+
+    @property
+    def tree(self):
+        return self.trees[self._types[self.pages.currentIndex()][0]]
 
     def _show_status(self, text):
         self.status.setText(text)
-        tabs = require_child(self.dialog, QtWidgets.QTabWidget, "tabs_settings")
-        self.status.setVisible(bool(text) and tabs.currentWidget().objectName() == "tab_presets")
+        pages = require_child(self.dialog, QtWidgets.QStackedWidget, 'stack_settings')
+        self.status.setVisible(bool(text) and pages.currentWidget().objectName() == 'tab_presets')
 
     def _connect(self, signal, slot):
         signal.connect(slot)
         self._connections.append((signal, slot))
 
     def activate(self):
-        if self._started:
-            return
-        self._started = True
-        self.combo.setEnabled(False)
-        self._show_status("Loading projects…")
-        service, current = self.service, self._current_project
-        self._request(lambda: ("projects", service.list_projects(current)))
+        if not self._started:
+            self._started = True
+            self._reload()
 
     def _request(self, operation):
         self._revision += 1
         self._tasks.submit(self._revision, lambda progress: operation())
 
+    def _reload(self, deletion=None):
+        self._loading = True
+        self._clear()
+        self._show_status('Loading presets…')
+        service, current = self.service, self._current_project
+        def catalog():
+            entries = service.list_catalog(current)
+            previews = service.gradient_previews(entry for _, group in entries['gradients'] for entry in group)
+            return 'catalog', (entries, previews, deletion)
+        self._request(catalog)
+
     def _clear(self):
-        with QtCore.QSignalBlocker(self.tree):
-            self.tree.clear()
+        for tree in self.trees.values():
+            with QtCore.QSignalBlocker(tree):
+                tree.clear()
         self._selection_changed()
 
-    def _project_changed(self, index):
-        value = self.combo.itemData(index)
-        if value == "browse":
-            with QtCore.QSignalBlocker(self.combo):
-                self.combo.setCurrentIndex(self.combo.findData(self._project) if self._project else 0)
-            QtCore.QTimer.singleShot(0, self.dialog, self._browse)
-            return
-        self._revision += 1  # Invalidate results even when choosing the empty row.
-        self._project = value if isinstance(value, Project) else None
-        self._clear()
-        self.combo.setToolTip(str(self._project.root) if self._project else "")
-        if self._project is None:
-            self._show_status("Select a project to manage its presets.")
-            return
-        self._show_status("Loading presets…")
-        service, project = self.service, self._project
-        self._request(lambda: ("groups", service.list_groups(project)))
+    def _type_changed(self, *args):
+        kind, title = self._types[self.pages.currentIndex()]
+        self._type_buttons[kind].setChecked(True)
+        require_child(self.dialog, QtWidgets.QLabel, 'label_presets_title').setText(title)
+        require_child(self.dialog, QtWidgets.QLabel, 'label_presets_scope').setText(
+            'Shared across all projects.' if kind == 'gradients'
+            else 'Saved in each project. Your current project appears first.')
+        self._clear_selection()
+        if not self._loading:
+            self._empty_status()
 
-    def _browse(self):
-        if self._disposed:
-            return
-        directory = QtWidgets.QFileDialog.getExistingDirectory(self.dialog, "Choose an EIDORA Project")
-        if not directory:
-            return
-        self._clear()
-        self._show_status("Checking project…")
-        service = self.service
-        self._request(lambda: ("browse", service.inspect_project(Path(directory))))
+    def _clear_selection(self):
+        # A delete action always applies only to visible selections.
+        for tree in self.trees.values():
+            with QtCore.QSignalBlocker(tree):
+                for index in range(tree.topLevelItemCount()):
+                    tree.topLevelItem(index).setCheckState(0, QtCore.Qt.CheckState.Unchecked)
+        self._selection_changed()
 
-    def _add_project(self, project):
-        # Paths distinguish projects with identical names, without filling the row.
-        for index in range(self.combo.count()):
-            existing = self.combo.itemData(index)
-            if isinstance(existing, Project) and existing.root == project.root:
-                return index
-        index = self.combo.count() - 1
-        self.combo.insertItem(index, project.name, project)
-        self.combo.setItemData(index, str(project.root), QtCore.Qt.ItemDataRole.ToolTipRole)
-        return index
+    def _empty_status(self):
+        kind, title = self._types[self.pages.currentIndex()]
+        empty = 'No custom gradients saved.' if kind == 'gradients' else f'No {title.lower()} presets saved.'
+        self._show_status('' if self.tree.topLevelItemCount() else empty)
 
     def _finished(self, revision, result):
         if self._disposed or revision != self._revision or result is None:
             return
         kind, value = result
-        if kind == "projects":
-            with QtCore.QSignalBlocker(self.combo):
-                self.combo.clear()
-                self.combo.addItem("Select a project…", None)
-                self.combo.addItem("Browse for project…", "browse")
-                selected = 0
-                for project in value:
-                    index = self._add_project(project)
-                    if self._current_project is not None and project.root == self._current_project.root:
-                        selected = index
-                self.combo.setCurrentIndex(selected)
-            self.combo.setEnabled(True)
-            self._project_changed(selected)
-        elif kind == "browse":
-            with QtCore.QSignalBlocker(self.combo):
-                index = self._add_project(value)
-                self.combo.setCurrentIndex(index)
-            self._project_changed(index)
-        elif kind == "groups":
-            self._populate(value)
-        elif kind == "deleted":
-            removed, failures = value
-            self._clear()
+        if kind == 'catalog':
+            catalog, previews, deletion = value
+            self._populate(catalog, previews)
+            self._loading = False
             self._set_deleting(False)
+            self._empty_status()
+            if deletion is not None:
+                count, failures = deletion
+                self._show_status(f"Deleted {count} {'preset' if count == 1 else 'presets'}." + (' Could not delete:\n' + '\n'.join(failures) if failures else ''))
+        elif kind == 'deleted':
+            removed, failures, changed = value
             if removed:
-                self._changed(self._project)
-            # Always reload after partial failure; never retain deleted selections.
-            service, project = self.service, self._project
-            self._request(lambda: ("after_delete", (service.list_groups(project), len(removed), failures)))
-        elif kind == "after_delete":
-            groups, count, failures = value
-            self._populate(groups)
-            self._show_status(f"Deleted {count} preset(s)." + (" Could not delete:\n" + "\n".join(failures) if failures else ""))
+                for project in changed:
+                    self._changed(project)
+            # Keep navigation locked through the reload, including partial failures.
+            self._reload((len(removed), failures))
 
-    def _populate(self, groups):
+    def _populate(self, catalog, previews):
         self._clear()
-        with QtCore.QSignalBlocker(self.tree):
-            for title, entries in groups:
-                group = QtWidgets.QTreeWidgetItem(self.tree, [title, str(len(entries))])
-                group.setFlags(group.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable | QtCore.Qt.ItemFlag.ItemIsAutoTristate)
-                group.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
-                group.setTextAlignment(1, QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
-                font = group.font(0)
-                font.setBold(True)
-                group.setFont(0, font)
-                for entry in entries:
-                    item = QtWidgets.QTreeWidgetItem(group, [entry.label])
-                    item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
-                    item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
-                    item.setData(0, QtCore.Qt.ItemDataRole.UserRole, str(entry.path))
-                    item.setToolTip(0, str(entry.path))
-                group.setExpanded(True)
-        self._show_status("" if groups else "No presets saved in this project.")
+        for kind, groups in catalog.items():
+            tree = self.trees[kind]
+            with QtCore.QSignalBlocker(tree):
+                for project, entries in groups:
+                    if not entries:
+                        continue
+                    title = project.name if project is not None else 'Shared library'
+                    count = f'{len(entries)} preset' + ('s' if len(entries) != 1 else '')
+                    group = QtWidgets.QTreeWidgetItem(tree, [title, count])
+                    group.setData(0, QtCore.Qt.ItemDataRole.UserRole, project)
+                    current = (project is not None and self._current_project is not None
+                               and project.root == self._current_project.root)
+                    group.setData(0, _CURRENT_PROJECT_ROLE, current)
+                    group.setData(0, QtCore.Qt.ItemDataRole.AccessibleDescriptionRole,
+                                  'Current project' if current else title)
+                    group.setToolTip(0, str(project.root) if project is not None else 'Shared custom gradients')
+                    group.setFlags(group.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable | QtCore.Qt.ItemFlag.ItemIsAutoTristate)
+                    group.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
+                    group.setTextAlignment(1, QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
+                    font = group.font(0)
+                    font.setBold(True)
+                    group.setFont(0, font)
+                    for entry in entries:
+                        item = QtWidgets.QTreeWidgetItem(group, [entry.label])
+                        item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
+                        item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
+                        item.setData(0, QtCore.Qt.ItemDataRole.UserRole, str(entry.path))
+                        item.setToolTip(0, str(entry.path))
+                        pixels = previews.get(str(entry.path))
+                        if pixels:
+                            width = len(pixels) // 3
+                            image = QtGui.QImage(pixels, width, 1, len(pixels), QtGui.QImage.Format.Format_RGB888).copy()
+                            item.setData(1, _GRADIENT_ROLE, image)
+                            item.setSizeHint(1, QtCore.QSize(96, 34))
+                    group.setExpanded(True)
         self._selection_changed()
 
     def _selected(self):
@@ -195,46 +238,85 @@ class PresetsPanelController(QtCore.QObject):
                 if self.tree.topLevelItem(i).child(j).checkState(0) == QtCore.Qt.CheckState.Checked]
 
     def _selection_changed(self, *args):
-        count = len(self._selected())
-        self.selection.setText(f"{count} selected")
-        self.delete_button.setEnabled(bool(count) and not self._deleting)
+        selected = self._selected()
+        count = len(selected)
+        projects = {item.parent().data(0, QtCore.Qt.ItemDataRole.UserRole).root
+                    for item in selected if item.parent().data(0, QtCore.Qt.ItemDataRole.UserRole) is not None}
+        scope = (f' in {len(projects)} project' + ('s' if len(projects) != 1 else '')) if projects else ''
+        self.selection.setText(f'{count} selected{scope}')
+        self.clear_button.setVisible(bool(count))
+        self.clear_button.setEnabled(not self._deleting and not self._loading)
+        self.delete_button.setEnabled(bool(count) and not self._deleting and not self._loading)
+
+    def _confirm_deletion(self, selected):
+        dialog = load_ui('MainWindow', 'ui/delete_presets_dialog.ui', None)
+        dialog.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
+        count = len(selected)
+        title = f'Delete {count} preset' + ('s' if count != 1 else '')
+        require_child(dialog, QtWidgets.QLabel, 'label_delete_presets_title').setText(title + '?')
+        if self._types[self.pages.currentIndex()][0] == 'gradients':
+            require_child(dialog, QtWidgets.QLabel, 'label_delete_presets_description').setText(
+                'Remove these gradients from the shared library.')
+        tree = require_child(dialog, QtWidgets.QTreeWidget, 'tree_delete_presets')
+        groups = {}
+        for item in selected:
+            project = item.parent().data(0, QtCore.Qt.ItemDataRole.UserRole)
+            key = project.root if project is not None else None
+            if key not in groups:
+                groups[key] = QtWidgets.QTreeWidgetItem(tree, [item.parent().text(0)])
+                groups[key].setToolTip(0, item.parent().toolTip(0))
+                font = groups[key].font(0)
+                font.setBold(True)
+                groups[key].setFont(0, font)
+                groups[key].setExpanded(True)
+            child = QtWidgets.QTreeWidgetItem(groups[key], [item.text(0)])
+            child.setToolTip(0, item.toolTip(0))
+        buttons = require_child(dialog, QtWidgets.QDialogButtonBox, 'buttons_dialog')
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Yes).setText(title)
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel).setDefault(True)
+        return dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted
 
     def _delete(self):
         selected = self._selected()
-        if not selected or self._project is None or self._deleting:
+        if not selected or self._deleting or self._loading:
             return
-        paths = tuple(Path(item.data(0, QtCore.Qt.ItemDataRole.UserRole)) for item in selected)
-        message = QtWidgets.QMessageBox(self.dialog)
-        message.setWindowTitle("Delete Presets")
-        message.setText(f"Delete {len(paths)} preset(s) from ‘{self._project.name}’?")
-        message.setInformativeText(f"{self._project.root}\n\nThis cannot be undone. Already-applied settings are preserved.")
-        message.setDetailedText("\n".join(f"{item.parent().text(0)} — {item.text(0)}" for item in selected))
-        message.setStandardButtons(QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.Cancel)
-        message.setDefaultButton(QtWidgets.QMessageBox.StandardButton.Cancel)
-        message.button(QtWidgets.QMessageBox.StandardButton.Yes).setText("Delete")
-        if message.exec() != QtWidgets.QMessageBox.StandardButton.Yes:
+        selections = {}
+        for item in selected:
+            project = item.parent().data(0, QtCore.Qt.ItemDataRole.UserRole)
+            key = project.root if project is not None else None
+            selections.setdefault(key, (project, []))[1].append(Path(item.data(0, QtCore.Qt.ItemDataRole.UserRole)))
+        if not self._confirm_deletion(selected):
             return
-        required = {Path(path).resolve() for path in self._required_paths(self._project)}
-        if any(path.resolve() in required for path in paths):
-            self._show_status("No presets were deleted. Selected presets are still used by an open animation.")
-            return
+        for project, paths in selections.values():
+            required = ({Path(path).resolve() for path in self._required_paths(project)}
+                        if project is not None else set())
+            if any(path.resolve() in required for path in paths):
+                self._show_status('These presets are used by an open animation and were not deleted.')
+                return
         self._set_deleting(True)
-        self._show_status("Checking references and deleting presets…")
-        service, project = self.service, self._project
-        self._request(lambda: ("deleted", service.delete(project, paths)))
+        self._show_status('Checking references and deleting presets…')
+        service = self.service
+        if None in selections:
+            paths = tuple(selections[None][1])
+            self._request(lambda: ('deleted', (*service.delete(None, paths), [None])))
+        else:
+            batch = tuple(selections.values())
+            self._request(lambda: ('deleted', service.delete_projects(batch)))
 
     def _set_deleting(self, value):
         self._deleting = value
-        self.combo.setEnabled(not value)
-        self.tree.setEnabled(not value)
+        self.pages.setEnabled(not value)
+        for button in self._type_buttons.values():
+            button.setEnabled(not value)
         self._busy_changed(value)
         self._selection_changed()
 
     def _failed(self, revision, message):
         if self._disposed or revision != self._revision:
             return
+        self._loading = False
         self._set_deleting(False)
-        self._show_status(message)
+        self._show_status(message.removeprefix('ValueError: '))
 
     def eventFilter(self, watched, event):
         if self._deleting and (event.type() == QtCore.QEvent.Type.Close or (

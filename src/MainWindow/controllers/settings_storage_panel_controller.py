@@ -1,4 +1,5 @@
 """Settings storage controls; measurement and maintenance run outside Qt."""
+from shared.qt import message_dialogs
 from pathlib import Path
 from threading import Event
 
@@ -38,6 +39,7 @@ class SettingsStoragePanelController(QtCore.QObject):
                           lambda checked=False, kind=kind: self.browse(kind))
         self._connect(self._widget("button_remove_models").clicked, self._remove_models)
         self._connect(self._widget("button_remove_projects").clicked, self._remove_projects)
+        self._connect(self._widget("button_clear_cache").clicked, self._clear_cache)
         self.dialog.installEventFilter(self)
         self.refresh_paths()
         self._update_controls()
@@ -64,11 +66,11 @@ class SettingsStoragePanelController(QtCore.QObject):
             edit.setToolTip(str(path))
 
     def _update_controls(self):
-        for name in ("button_browse_projects", "button_browse_models", "button_remove_models", "button_remove_projects"):
+        for name in ("button_browse_projects", "button_browse_models", "button_remove_models", "button_remove_projects", "button_clear_cache"):
             self._widget(name).setEnabled(not self._running)
         if get_env(WORKSPACE_ROOT_ENV_VAR).strip():
             self._widget("button_browse_projects").setEnabled(False)
-            self._widget("button_browse_projects").setToolTip("The project location is controlled by EIDORA_WORKSPACE_ROOT.")
+            self._widget("button_browse_projects").setToolTip("The project location is controlled by EIDORA_WORKSPACE_ROOT")
 
     def _show_progress(self):
         self._widget("progress_storage").setVisible(self._running and self._mutating)
@@ -140,7 +142,7 @@ class SettingsStoragePanelController(QtCore.QObject):
                 self._measure("Location updated.")
                 return
             destination = self.service.relocation_destination(kind, Path(selected))
-            if not self._confirm_relocation() or not self._available():
+            if not self._confirm_relocation(current, destination) or not self._available():
                 return
             wait_for_saves = self._before_project_storage_change()
         except (OSError, ValueError) as exc:
@@ -159,11 +161,13 @@ class SettingsStoragePanelController(QtCore.QObject):
             self._measure(message or "Storage relocated. Close Settings to choose a project.")
         self._run(move, moved, mutating=True)
 
-    def _confirm_relocation(self):
+    def _confirm_relocation(self, current, destination):
         message = QtWidgets.QMessageBox(self.dialog)
-        message.setWindowTitle("Relocate Storage")
+        message.setWindowTitle("Move Storage Folder")
+        message.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         message.setText("Move the current folder’s contents to the new location? The open project will close.")
-        relocate = message.addButton("Relocate", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        message.setInformativeText(f"Current folder: {current}\n\nNew folder: {destination}")
+        relocate = message.addButton("Move Folder", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
         keep = message.addButton("Keep Current Folder", QtWidgets.QMessageBox.ButtonRole.RejectRole)
         message.setDefaultButton(keep)
         message.setEscapeButton(keep)
@@ -173,7 +177,7 @@ class SettingsStoragePanelController(QtCore.QObject):
     def _remove_models(self):
         if not self._available():
             return
-        answer = QtWidgets.QMessageBox.question(
+        answer = message_dialogs.confirm_action(
             self.dialog, "Remove Downloaded Models",
             "Remove downloaded models? They will need to be downloaded again.\n"
             "Projects and manually installed models are kept.",
@@ -194,6 +198,23 @@ class SettingsStoragePanelController(QtCore.QObject):
             return
         self._status("Checking projects…")
         self._run(self.service.projects_for_removal, self._confirm_project_removal)
+
+    def _clear_cache(self):
+        if not self._available():
+            return
+        storage, cancel = self.service.storage, self._cancel
+        self._status("Clearing application cache…")
+        def clear():
+            try:
+                return storage.clean(models=False, cache=True, cancelled=cancel.is_set), ""
+            except (OSError, ValueError) as exc:
+                return 0, str(exc)
+        def cleared(result):
+            size, error = result
+            message = (f"Cache could not be fully cleared: {error}" if error else
+                       f"Cleared {format_bytes(size)}. Cache files rebuild as needed.")
+            self._measure(message)
+        self._run(clear, cleared, mutating=True)
 
     def _confirm_project_removal(self, projects):
         if not projects:
@@ -216,7 +237,7 @@ class SettingsStoragePanelController(QtCore.QObject):
         message.button(QtWidgets.QMessageBox.StandardButton.Yes).setText("Delete All Projects")
         message.setDefaultButton(QtWidgets.QMessageBox.StandardButton.Cancel)
         if message.exec() != QtWidgets.QMessageBox.StandardButton.Yes or not self._available():
-            self._status("Project removal cancelled.")
+            self._status('')
             return
         try:
             wait_for_saves = self._before_project_storage_change()

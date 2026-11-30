@@ -1,4 +1,5 @@
 from __future__ import annotations
+from shared.qt import message_dialogs
 
 import json
 import re
@@ -8,6 +9,8 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from shared.qt import name_dialog
+
 from shared.qt import file_dialogs
 import numpy as np
 
@@ -16,9 +19,9 @@ from DiscoveryArea.discovery_importer import DiscoveryImportPreview, import_disc
 from DiscoveryArea.discovery_methods.base import DiscoveryMethodDefinition
 from DiscoveryArea.controllers.methods_citations_dialog_controller import MethodsCitationsDialogController
 from DiscoveryArea.controllers.projection_assessment_controller import ProjectionAssessmentController
-from DiscoveryArea.controllers.projection_parameter_editor import create_parameter_editor, parameter_value
+from DiscoveryArea.controllers.projection_parameter_editor import bind_pca_mode, create_parameter_editor, parameter_value
 from DiscoveryArea.provenance import MethodsReport, PROVENANCE_SCHEMA_VERSION
-from shared.qt.item_views import PANEL_ITEM_ROW_HEIGHT, clear_list_items, configure_panel_item_view
+from shared.qt.item_views import clear_list_items, configure_panel_item_view, fit_parameter_table_rows
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.ui_loader import load_ui
 from shared.qt.table_preview import set_preview_continuation
@@ -46,8 +49,12 @@ class DiscoveryPanelController(UiPanelController):
 
     def _wire(self) -> None:
         self._list = require_child(self._widget, QtWidgets.QListWidget, "list_projections")
-        configure_panel_item_view(self._list)
-        self._options_button = require_child(self._widget, QtWidgets.QToolButton, "button_discovery_options")
+        # Match the standard table-row baseline used by Metadata's Group Panel.
+        self._projection_item_height = self._list.style().pixelMetric(
+            QtWidgets.QStyle.PixelMetric.PM_HeaderDefaultSectionSizeVertical, None, self._list
+        )
+        configure_panel_item_view(self._list, row_height=self._projection_item_height)
+        self._options_button = require_child(self._widget, QtWidgets.QPushButton, "button_discovery_options")
         self._add_projection_button = require_child(
             self._widget, QtWidgets.QAbstractButton, "button_add_new_projection"
         )
@@ -70,7 +77,6 @@ class DiscoveryPanelController(UiPanelController):
         self._existing_discovery_names: set[str] = set()
         self._run_rows: dict[str, _ProjectionRunRow] = {}
         self._options_by_key: dict[str, DiscoveryOption] = {}
-        self._projection_item_height = PANEL_ITEM_ROW_HEIGHT
 
         self._configure_list()
         self._configure_options_menu()
@@ -123,8 +129,6 @@ class DiscoveryPanelController(UiPanelController):
         self._action_delete.triggered.connect(self._delete_current_discovery)
         menu.aboutToShow.connect(self._refresh_menu_state)
         self._options_button.setMenu(menu)
-        self._options_button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        self._options_button.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
         self._discovery_options_menu = menu
 
     def set_discovery_options(
@@ -348,7 +352,7 @@ class DiscoveryPanelController(UiPanelController):
         has_provenance = self._has_report_provenance(option)
         action_methods.setEnabled(has_provenance)
         if not has_provenance:
-            action_methods.setToolTip("Rerun this projection to create methods and citation provenance.")
+            action_methods.setToolTip("Rerun this projection to save its methods and citations")
         action_methods.triggered.connect(self._show_methods_and_citations)
         menu.addSeparator()
         action_delete = menu.addAction("Delete…")
@@ -387,6 +391,7 @@ class DiscoveryPanelController(UiPanelController):
             self._show_status("New projection dialog is unavailable.")
             return
         self._dialog = dialog
+        self._projection_compact_height = None
         dialog.setWindowTitle("New Projection")
         dialog.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
         combo_method = dialog.findChild(QtWidgets.QComboBox, "combo_discovery_method")
@@ -434,11 +439,11 @@ class DiscoveryPanelController(UiPanelController):
             )
         self._assessment = ProjectionAssessmentController(
             dialog, lambda: self._projection_parameter_values(table_parameters),
+            name_error=lambda: self._projection_name_error(edit_name.text()),
         )
         self._reset_discovery_dialog(dialog)
         self._assessment.activate(self._project)
-        dialog.layout().activate()
-        dialog.resize(dialog.width(), dialog.sizeHint().height())
+        self._fit_projection_height(expanded=False, initialize=True)
         dialog.show()
 
     def _reset_discovery_dialog(self, dialog: QtWidgets.QWidget) -> None:
@@ -483,7 +488,9 @@ class DiscoveryPanelController(UiPanelController):
         if table is None:
             return
         table.setColumnCount(2)
+        table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
         table.setHorizontalHeaderLabels(["Parameter", "Value"])
+        table.horizontalHeader().setVisible(False)
         table.horizontalHeader().setStretchLastSection(True)
         table.verticalHeader().setVisible(False)
 
@@ -508,7 +515,7 @@ class DiscoveryPanelController(UiPanelController):
             if edit_name is not None:
                 edit_name.setFocus()
                 edit_name.selectAll()
-            self._show_status("Projection name already exists.")
+            self._show_status('This name already exists. Choose another.')
             return
         if combo_method is not None:
             payload["method_label"] = str(combo_method.currentText() or "")
@@ -527,7 +534,7 @@ class DiscoveryPanelController(UiPanelController):
                 "Coordinate files (*.csv *.tsv *.xlsx)",
             )
             if not path:
-                self._show_status("Coordinate import cancelled.")
+                self._show_status('')
                 return
             payload["coordinate_file"] = path
         if self._create_discovery_callback is None:
@@ -551,7 +558,7 @@ class DiscoveryPanelController(UiPanelController):
         has_report = self._has_report_provenance(option)
         self._action_methods.setEnabled(has_project and has_report)
         self._action_methods.setToolTip(
-            "" if has_report else "Rerun this projection to create methods and citation provenance."
+            "" if has_report else "Rerun this projection to save its methods and citations"
         )
         self._action_rename.setEnabled(saved_discovery_selected)
         self._action_delete.setEnabled(saved_discovery_selected)
@@ -583,7 +590,7 @@ class DiscoveryPanelController(UiPanelController):
         key = self.current_selection_key()
         option = self._options_by_key.get(str(key or ""))
         if not self._has_report_provenance(option):
-            self._show_status("Rerun this projection to create methods and citation provenance.")
+            self._show_status('Rerun this projection to save its methods and citations.')
             return
         if self._methods_report_callback is None or key is None:
             self._show_status("Methods and citation reporting is unavailable.")
@@ -811,22 +818,21 @@ class DiscoveryPanelController(UiPanelController):
             return
         current_item = self._list.currentItem()
         current_name = current_item.text().strip() if current_item is not None else ""
-        new_name, accepted = QtWidgets.QInputDialog.getText(
-            self._widget,
+        new_name, accepted = name_dialog.prompt_name(
             "Rename Projection",
-            "Projection name:",
-            QtWidgets.QLineEdit.EchoMode.Normal,
-            current_name,
+            text=current_name,
+            accept_text='Rename',
+            existing_names=lambda: (self._existing_discovery_names - {current_name.casefold()}) | self.active_run_names(),
         )
         if not accepted:
-            self._show_status("Projection rename cancelled.")
+            self._show_status('')
             return
         new_name = new_name.strip()
         if not new_name:
-            self._show_status("Projection name is required.")
+            self._show_status('Enter a projection name.')
             return
         if new_name.casefold() != current_name.casefold() and self._discovery_name_exists(new_name):
-            self._show_status("Projection name already exists.")
+            self._show_status('This name already exists. Choose another.')
             return
         if self._rename_discovery_callback(key, new_name):
             self._show_status(f"Projection renamed to {new_name}.")
@@ -840,7 +846,7 @@ class DiscoveryPanelController(UiPanelController):
         if self._delete_discovery_callback is None:
             self._show_status("Projection delete is unavailable.")
             return
-        reply = QtWidgets.QMessageBox.question(
+        reply = message_dialogs.confirm_action(
             self._widget,
             "Delete Projection",
             "Delete the selected projection?",
@@ -848,7 +854,7 @@ class DiscoveryPanelController(UiPanelController):
             QtWidgets.QMessageBox.StandardButton.No,
         )
         if reply != QtWidgets.QMessageBox.StandardButton.Yes:
-            self._show_status("Projection delete cancelled.")
+            self._show_status('')
             return
         self._delete_discovery_callback(key)
 
@@ -875,7 +881,7 @@ class DiscoveryPanelController(UiPanelController):
             ";;".join(formats),
         )
         if not destination:
-            self._show_status("Projection coordinate export cancelled.")
+            self._show_status('')
             return
         export_format = formats.get(selected_filter)
         if export_format is None:
@@ -907,6 +913,7 @@ class DiscoveryPanelController(UiPanelController):
         combo_y = require_child(dialog, QtWidgets.QComboBox, "combo_import_y_column")
         table_preview = require_child(dialog, QtWidgets.QTableWidget, "table_import_preview")
         preview_count = require_child(dialog, QtWidgets.QLabel, "label_preview_count")
+        warning = require_child(dialog, QtWidgets.QLabel, "label_name_error")
         validation = require_child(dialog, QtWidgets.QTextBrowser, "text_import_validation")
         button_box = require_child(dialog, QtWidgets.QDialogButtonBox, "button_box_import_discovery")
         current_preview: dict[str, DiscoveryImportPreview | None] = {"preview": None}
@@ -917,7 +924,23 @@ class DiscoveryPanelController(UiPanelController):
         if ok_button is not None:
             ok_button.setEnabled(False)
 
+        preview_valid = False
+
+        def validate_name(*_):
+            error = self._projection_name_error(edit_name.text())
+            warning.setText(error)
+            warning.setVisible(bool(error))
+            if ok_button is not None:
+                ok_button.setEnabled(preview_valid and not error)
+            return not error
+
+        edit_name.textChanged.connect(validate_name)
+        validate_name()
+
         def load_preview(path: str) -> DiscoveryImportPreview | None:
+            nonlocal preview_valid
+            preview_valid = False
+            current_preview["preview"] = None
             try:
                 preview = preview_discovery_import(Path(path))
             except Exception as exc:
@@ -937,8 +960,6 @@ class DiscoveryPanelController(UiPanelController):
             )
             current_preview["preview"] = preview
             refresh_validation()
-            if ok_button is not None:
-                ok_button.setEnabled(True)
             return preview
 
         def browse() -> None:
@@ -954,6 +975,7 @@ class DiscoveryPanelController(UiPanelController):
             load_preview(path)
 
         def refresh_validation(_index: int | None = None) -> None:
+            nonlocal preview_valid
             preview = current_preview["preview"]
             if preview is None:
                 return
@@ -961,6 +983,8 @@ class DiscoveryPanelController(UiPanelController):
                 table_preview, len(preview.preview_rows), len(preview.rows), max(0, combo_id.currentIndex())
             )
             if self._discovery_metadata_ids_provider is None:
+                preview_valid = True
+                validate_name()
                 return
             try:
                 result = import_discovery_coordinates(
@@ -973,17 +997,15 @@ class DiscoveryPanelController(UiPanelController):
                     metadata_key_values_by_id=self._metadata_values_for_import_combo(combo_metadata),
                 )
                 validation.setPlainText("\n".join(result.validation_report.messages))
-                if ok_button is not None:
-                    ok_button.setEnabled(True)
+                preview_valid = True
             except Exception as exc:
                 validation.setPlainText(str(exc))
-                if ok_button is not None:
-                    ok_button.setEnabled(False)
+                preview_valid = False
+            validate_name()
 
         def accept() -> None:
-            name = edit_name.text().strip() or "Projection"
-            if self._discovery_name_exists(name):
-                validation.setPlainText("Projection name already exists.")
+            name = edit_name.text().strip()
+            if not validate_name():
                 edit_name.setFocus()
                 edit_name.selectAll()
                 return
@@ -1237,16 +1259,17 @@ class DiscoveryPanelController(UiPanelController):
             target.clearContents()
             target.setRowCount(len(entries))
             for row, (name, spec) in enumerate(entries):
-                key_item = self._readonly_item(str(spec.get("label") or name))
+                key_item = self._readonly_item(str(spec.get("label") or name) + ":")
                 key_item.setData(QtCore.Qt.ItemDataRole.UserRole, name)
                 tooltip = str(spec.get("info") or "")
                 key_item.setToolTip(tooltip)
                 target.setItem(row, 0, key_item)
                 target.setCellWidget(row, 1, self._parameter_editor(spec, tooltip))
             target.resizeColumnToContents(0)
+            fit_parameter_table_rows(target)
+        if method_id == "pca":
+            bind_pca_mode((table, advanced_table))
         table.setVisible(table.rowCount() > 0)
-        table.setFixedHeight(table.horizontalHeader().height() + 2 * table.frameWidth()
-                             + sum(table.rowHeight(row) for row in range(table.rowCount())))
         advanced = (
             self._dialog.findChild(QtWidgets.QToolButton, "button_advanced_settings")
             if self._dialog is not None else None
@@ -1271,10 +1294,47 @@ class DiscoveryPanelController(UiPanelController):
         table = self._dialog.findChild(QtWidgets.QTableWidget, "table_advanced_parameters")
         if button is None or table is None:
             return
-        table.setVisible(expanded and not button.isHidden())
+        visible = expanded and not button.isHidden()
+        visibility_changed = visible != (not table.isHidden())
+        table.setVisible(visible)
         button.setArrowType(QtCore.Qt.ArrowType.DownArrow if expanded else QtCore.Qt.ArrowType.RightArrow)
-        self._dialog.layout().activate()
-        self._dialog.resize(self._dialog.width(), self._dialog.sizeHint().height())
+        if visibility_changed:
+            self._fit_projection_height(expanded=visible)
+
+    def _fit_projection_height(self, *, expanded: bool, initialize: bool = False) -> None:
+        dialog = self._dialog
+        if dialog is None or (not initialize and self._projection_compact_height is None):
+            return
+        dialog.ensurePolished()
+        screen = dialog.screen()
+        available = screen.availableGeometry() if screen is not None else None
+        width = min(dialog.width(), available.width() - 40) if available is not None else dialog.width()
+        height = 0
+        for name in ("panel_projection_form", "panel_projection_footer"):
+            panel = require_child(dialog, QtWidgets.QWidget, name)
+            for layout in reversed(panel.findChildren(QtWidgets.QLayout)):
+                layout.invalidate()
+                layout.activate()
+            preferred = panel.layout().totalHeightForWidth(width)
+            height += preferred if preferred >= 0 else panel.sizeHint().height()
+        if initialize:
+            # Fit the normal controls for every method without growing on method
+            # changes (the initial method may have no parameters at all).
+            basic = require_child(dialog, QtWidgets.QTableWidget, "table_discovery_parameters")
+            rows = max((sum(spec.get("ui") != "hidden" and not spec.get("advanced", False)
+                            for spec in method.parameters.values())
+                        for method in self._method_definitions), default=0)
+            row_height = max([basic.verticalHeader().defaultSectionSize(),
+                              *(basic.rowHeight(row) for row in range(basic.rowCount()))])
+            normal_height = rows * row_height + 2 * basic.frameWidth()
+            height += max(0, normal_height - (0 if basic.isHidden() else basic.height()))
+            if rows and basic.isHidden():
+                height += require_child(dialog, QtWidgets.QWidget, "panel_projection_form").layout().spacing()
+            self._projection_compact_height = height
+        height = max(height, self._projection_compact_height) if expanded else self._projection_compact_height
+        if available is not None:
+            height = min(height, max(300, available.height() - 80))
+        dialog.resize(width, height)
 
     @staticmethod
     def _parameter_editor(spec: dict[str, object], tooltip: str) -> QtWidgets.QWidget:
@@ -1374,17 +1434,21 @@ class DiscoveryPanelController(UiPanelController):
         return self._next_available_discovery_name(base_name, prefer_base=bool(embeddings_label))
 
     def _next_available_discovery_name(self, base_name: str, *, prefer_base: bool = False) -> str:
-        reserved_names = self._existing_discovery_names | self.active_run_names()
-        if prefer_base and base_name.casefold() not in reserved_names:
+        if prefer_base and not self._discovery_name_exists(base_name):
             return base_name
         index = 2 if prefer_base else 1
-        while f"{base_name} {index}".casefold() in reserved_names:
+        while self._discovery_name_exists(f"{base_name} {index}"):
             index += 1
         return f"{base_name} {index}"
 
     def _discovery_name_exists(self, name: str) -> bool:
-        normalized = name.strip().casefold()
-        return normalized in self._existing_discovery_names or normalized in self.active_run_names()
+        return bool(name.strip()) and bool(self._projection_name_error(name))
+
+    def _projection_name_error(self, name: str) -> str:
+        from shared.naming import name_error
+
+        return name_error(name, self._existing_discovery_names | self.active_run_names(),
+                          duplicate_message="Projection name already exists.")
 
     def _current_discovery_method_label(self, combo_method: QtWidgets.QComboBox | None) -> str:
         if combo_method is not None and combo_method.currentText().strip():

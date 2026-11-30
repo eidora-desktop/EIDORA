@@ -6,7 +6,7 @@
   <property name="windowTitle"><string>Mixed Media Source</string></property>
   <layout class="QVBoxLayout" name="layout_media_type">
    <item><widget class="QLabel" name="label_media_type_prompt">
-    <property name="text"><string>This source contains several media types. Choose one type to import:</string></property>
+    <property name="text"><string>This source contains several media types. Choose one to import.</string></property>
    </widget></item>
    <item><widget class="QComboBox" name="combo_media_type">
     <property name="sizeAdjustPolicy"><enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum></property>

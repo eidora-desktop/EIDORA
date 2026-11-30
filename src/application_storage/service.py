@@ -8,6 +8,10 @@ from pathlib import Path
 import shutil
 import tempfile
 from collections.abc import Iterator
+from contextlib import ExitStack
+import re
+
+from filelock import FileLock, Timeout
 
 from application_storage.repository import StoragePreferences
 
@@ -206,7 +210,11 @@ class StorageService:
     def clean(self, *, models: bool, cache: bool, cancelled=lambda: False,
               progress=lambda text: None) -> int:
         """Remove only recognized downloaded packages and named disposable caches."""
-        candidates = []
+        with ExitStack() as locks:
+            return self._clean(models, cache, cancelled, progress, locks)
+
+    def _clean(self, models, cache, cancelled, progress, locks):
+        candidates, cache_paths, keep_roots = [], [], set()
         for root in (self.models, self.cache):
             if root.is_symlink() or getattr(root, "is_junction", lambda: False)():
                 raise ValueError(f"Cleanup cannot follow a linked storage root: {root}")
@@ -216,16 +224,19 @@ class StorageService:
                     candidates.append(path)
             candidates.append(self.models / ".downloads")
         if cache:
-            candidates.append(self.cache / "matplotlib")
+            cache_paths, keep_roots = self._cache_cleanup_paths(locks)
+            candidates.extend(cache_paths)
         # Validate the whole plan before deleting anything.
         plans = []
         for path in candidates:
             if not path.exists():
                 continue
             resolved = path.resolve()
-            workspace = self.workspace.resolve()
-            if resolved == workspace or resolved in workspace.parents or workspace in resolved.parents:
-                raise ValueError("Cleanup cannot touch the project workspace.")
+            protected = [self.workspace.resolve()]
+            if path in cache_paths:
+                protected.append(self.models.resolve())
+            if any(resolved == root or resolved in root.parents or root in resolved.parents for root in protected):
+                raise ValueError("Cleanup cannot touch the project workspace or model storage.")
             size = 0
             for file in _files(path, cancelled):
                 if file.name in ("project.json", "metadata.db"):
@@ -236,6 +247,40 @@ class StorageService:
         for path, size in plans:
             _check_cancelled(cancelled)
             progress(f"Removing {path.name}…")
-            shutil.rmtree(path)
+            if path in keep_roots:
+                # Keep the profile directory and its stable lock: a new runtime
+                # may create that directory before attempting to acquire the lock.
+                for child in path.iterdir():
+                    if child.is_dir():
+                        shutil.rmtree(child)
+                    else:
+                        child.unlink()
+            else:
+                shutil.rmtree(path)
             removed += size
         return removed
+
+    def _cache_cleanup_paths(self, locks):
+        batches = self.cache / "embedding-batches"
+        qt_cache = self.cache / "EIDORA Desktop"
+        for root in (batches, qt_cache):
+            if root.is_symlink() or getattr(root, "is_junction", lambda: False)():
+                raise ValueError(f"Cleanup cannot follow a linked cache folder: {root}")
+        paths, keep_roots = [self.cache / "matplotlib"], set()
+        if batches.is_dir():
+            for profile in sorted(batches.iterdir()):
+                if not re.fullmatch(r"[0-9a-f]{64}", profile.name):
+                    continue
+                lock_path = batches / f"{profile.name}.lock"
+                if lock_path.is_symlink():
+                    raise ValueError("Cleanup cannot follow a linked cache lock.")
+                try:
+                    locks.enter_context(FileLock(lock_path, timeout=0))
+                except Timeout as exc:
+                    raise ValueError("Embedding cache is in use. Finish embedding runs in other EIDORA windows and try again.") from exc
+                paths.append(profile)
+                keep_roots.add(profile)
+        if qt_cache.is_dir():
+            paths.append(qt_cache / "qmlcache")
+            paths.extend(sorted(qt_cache.glob("qtpipelinecache-*")))
+        return paths, keep_roots

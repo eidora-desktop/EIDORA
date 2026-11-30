@@ -5,6 +5,8 @@ import json
 
 from PySide6 import QtCore, QtWidgets
 
+from shared.qt.item_views import configure_parameter_checkbox
+
 
 class OptionalNumberEditor(QtWidgets.QWidget):
     valueChanged = QtCore.Signal()
@@ -64,6 +66,7 @@ def create_parameter_editor(spec, tooltip=""):
         editor.setCurrentIndex(max(0, editor.findData(default)))
     elif kind == "bool":
         editor = QtWidgets.QCheckBox()
+        configure_parameter_checkbox(editor)
         editor.setChecked(bool(default))
     elif kind in {"int", "float"}:
         editor = OptionalNumberEditor(spec) if spec.get("nullable") or "automatic" in spec else number_editor(spec)
@@ -96,3 +99,23 @@ def parameter_signal(editor):
     if isinstance(editor, QtWidgets.QComboBox):
         return editor.currentIndexChanged
     return editor.valueChanged
+
+
+def bind_pca_mode(tables):
+    """Keep standard solver settings editable only for ordinary PCA."""
+    editors = {
+        table.item(row, 0).data(QtCore.Qt.ItemDataRole.UserRole): table.cellWidget(row, 1)
+        for table in tables if table is not None
+        for row in range(table.rowCount())
+    }
+    incremental = editors.get("incremental")
+    if not isinstance(incremental, QtWidgets.QCheckBox):
+        return
+
+    def update(incremental_enabled):
+        for name, editor in editors.items():
+            if name not in {"incremental", "whiten"}:
+                editor.setEnabled(not incremental_enabled)
+
+    incremental.toggled.connect(update)
+    update(incremental.isChecked())

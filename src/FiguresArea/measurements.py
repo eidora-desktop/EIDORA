@@ -54,12 +54,13 @@ def validated_sizes(values):
             and math.isfinite(value) and (value >= 0 or key == 'subtitle_margin_mm')}
 
 
-def plot_settings(settings, cell):
+def plot_settings(settings, cell, *, preserve_bands=False):
     overrides = {key: value for key, value in validated_sizes(cell.size_overrides).items() if key in scaled_sizes(settings)}
     if not overrides:
         return settings
     from FiguresArea.composition_service import clear_inherited_bands
-    return clear_inherited_bands(settings, replace(settings, **overrides))
+    proposed = replace(settings, **overrides)
+    return proposed if preserve_bands else clear_inherited_bands(settings, proposed)
 
 
 def plot_element(element, settings):
@@ -70,14 +71,87 @@ def plot_element(element, settings):
     return element
 
 
-def output_measurements(settings):
+def whole_pixels(value, settings, key):
+    """Final output sizes, with visible strokes and renderable text preserved."""
+    rounded = math.copysign(math.floor(abs(value) + .5 + 1e-9), value)
+    if key in FONT_SIZES:
+        return max(int(rounded), math.ceil(pixels_per_unit(settings, key)))
+    if key in {'grid_cell_size_mm', 'legend_marker_size'} or (key in {
+            'axis_box_line_width', 'grid_line_width', 'pin_line_width'} and value > 0):
+        return max(int(rounded), 1)
+    return int(rounded)
+
+
+def output_measurements(settings, *, rounded=True):
     scale = getattr(settings, 'content_scale', 1.0)
     values = {key: float(getattr(settings, key)) * scale * pixels_per_unit(settings, key)
               for key in LOCAL_SIZES}
     # Matplotlib enforces a one-point minimum for rendered text.
     for key in FONT_SIZES & values.keys():
         values[key] = max(pixels_per_unit(settings, key), values[key])
-    return values
+    return {key: whole_pixels(value, settings, key) for key, value in values.items()} if rounded else values
+
+
+def rounded_figure(composition):
+    """Round figure-level output sizes without rewriting the saved design."""
+    settings = composition.settings
+    if settings.layout_version < 2:
+        return composition
+    keys = PIXEL_SIZES - scaled_sizes(settings) - {'width_mm', 'height_mm'}
+    values = {key: whole_pixels(getattr(settings, key) * pixels_per_unit(settings, key), settings, key)
+              / pixels_per_unit(settings, key) for key in keys}
+    elements = {key: (replace(element, font_size=whole_pixels(
+        element.font_size * settings.export_dpi / 72, settings, 'main_title_size') * 72 / settings.export_dpi)
+        if element.source_cell is None else element) for key, element in composition.figure_elements.items()}
+    return replace(composition, settings=replace(settings, **values), figure_elements=elements)
+
+
+def rounded_page(renderer, composition, figure):
+    """Fit integer output measurements using the same solver as explicit edits.
+
+    Only small layout values are copied; point/metadata buffers remain shared.
+    Targets are chosen once, so fitting cannot repeatedly round and drift.
+    """
+    from FiguresArea.page_layout import _measure_page
+    from FiguresArea.domain import PlotCell
+    composition = rounded_figure(composition)
+    page = _measure_page(renderer, composition, figure)
+    if composition.settings.layout_version < 2:
+        return page
+    cells = {key: replace(composition.plot_cells.get(key, PlotCell(*key)),
+                          size_overrides=dict(composition.plot_cells[key].size_overrides)
+                          if key in composition.plot_cells else {}) for key in page.plots}
+    working = replace(composition, plot_cells=cells)
+    keys = scaled_sizes(composition.settings)
+    targets = {key: {name: value for name, value in output_measurements(rect[4]).items() if name in keys}
+               for key, rect in page.plots.items()}
+    text_targets = {key: whole_pixels(element.font_size * composition.settings.export_dpi / 72
+                                     * page.plots[element.source_cell][4].content_scale,
+                                     composition.settings, 'subtitle_size')
+                    for key, element in composition.figure_elements.items()
+                    if element.source_cell in page.plots and element.kind != 'legend'
+                    and not element.element_id.startswith(('plot_title_settings_', 'subplot_caption_settings_'))}
+    for _ in range(40):
+        error = 0.0
+        for key, sizes in targets.items():
+            effective = page.plots[key][4]
+            actual = output_measurements(effective, rounded=False)
+            for name, desired in sizes.items():
+                error = max(error, abs(actual[name] - desired))
+                cells[key].size_overrides[name] = desired / (effective.content_scale * pixels_per_unit(effective, name))
+        for key, desired in text_targets.items():
+            element = working.figure_elements[key]
+            scale = page.plots[element.source_cell][4].content_scale
+            actual = element.font_size * composition.settings.export_dpi / 72 * scale
+            error = max(error, abs(actual - desired))
+            working.figure_elements[key] = replace(element, font_size=desired * 72 / composition.settings.export_dpi / scale)
+        if error < 1e-7:
+            page.figure_elements = working.figure_elements
+            return page
+        for _, legend, _, _ in page.legends.values():
+            legend.remove()
+        page = _measure_page(renderer, working, figure, preserve_bands=True)
+    raise ValueError('The whole-pixel sizes do not fit. Increase the figure size or reduce annotations.')
 
 
 def measurement_snapshot(composition):
@@ -99,24 +173,26 @@ def prepare_measurements(composition, values):
     """
     from matplotlib.figure import Figure
     from FiguresArea.renderer import FigureMatplotlibRenderer
-    from FiguresArea.page_layout import measure_page
+    from FiguresArea.page_layout import _measure_page
+    composition = rounded_figure(composition)
     values = validated_sizes(values)
     values = {key: value for key, value in values.items() if key in scaled_sizes(composition.settings)}
-    minimum_font = pixels_per_unit(composition.settings, 'subtitle_size')
+    minimum_font = math.ceil(pixels_per_unit(composition.settings, 'subtitle_size'))
     if any(values[key] < minimum_font - .005 for key in FONT_SIZES & values.keys()):
         raise ValueError(f'Text sizes must be at least {minimum_font:.2f} px.')
     if values.get('grid_cell_size_mm', 1) <= 0:
         raise ValueError('Grid cell size must be greater than zero.')
+    values = {key: whole_pixels(value, composition.settings, key) for key, value in values.items()}
     renderer = FigureMatplotlibRenderer()
     figure = Figure(figsize=(1, 1), dpi=max(composition.settings.export_dpi, 36))
     try:
         for attempt in range(40):
             figure.clear()
-            page = measure_page(renderer, composition, figure)
+            page = _measure_page(renderer, composition, figure)
             error = 0.0
             for cell_key, cell in composition.plot_cells.items():
                 effective = page.plots[cell_key][4]
-                measured = output_measurements(effective)
+                measured = output_measurements(effective, rounded=False)
                 scale = effective.content_scale
                 for key, desired in values.items():
                     error = max(error, abs(measured[key] - desired))

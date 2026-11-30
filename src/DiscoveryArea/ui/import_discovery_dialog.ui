@@ -43,6 +43,14 @@
      <item row="1" column="1" colspan="2">
       <widget class="QLineEdit" name="edit_import_discovery_name"/>
      </item>
+     <item row="2" column="1" colspan="2">
+      <widget class="QLabel" name="label_name_error">
+        <property name="text"><string>This name already exists.</string></property>
+        <property name="textRole" stdset="0"><string>error</string></property>
+        <property name="textFormat"><enum>Qt::PlainText</enum></property>
+        <property name="wordWrap"><bool>true</bool></property>
+       </widget>
+     </item>
      <item row="3" column="0">
       <widget class="QLabel" name="label_import_id_column">
        <property name="text">

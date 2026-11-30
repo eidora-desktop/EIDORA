@@ -67,17 +67,18 @@ def _normalize_rows(values, canonical, reasons, p, metric):
     return values, canonical
 
 
-def _apply_pca(values, canonical, reasons, p, metric, cpu_budget):
+def _apply_pca(values, canonical, reasons, p, metric, cpu_budget, status=lambda value: None):
     if p["pca"]:
-        from sklearn.decomposition import PCA
+        status("Reducing dimensions with PCA")
+        from EmbeddingsArea.reduction.pca import fit_pca
         from threadpoolctl import threadpool_limits
         if p["components"] > min(values.shape):
             raise ValueError(f"PCA components cannot exceed {min(values.shape)} for these eligible embeddings.")
-        estimator = PCA(n_components=p["components"], whiten=p["whiten"], random_state=p["seed"], svd_solver="auto")
         budget = clustering_cpu_budget() if cpu_budget is None else cpu_budget
         with threadpool_limits(limits={"blas": budget, "openmp": 1}):
-            values = estimator.fit_transform(values)
+            estimator, values = fit_pca(values, p["components"], whiten=p["whiten"], seed=p["seed"], transform=True)
         p["resolved_solver"] = estimator._fit_svd_solver
+        p["steps"] = (["L2 normalization"] if p["normalize"] else []) + ["Centering", "PCA"] + (["Whitening"] if p["whiten"] else [])
         if not np.isfinite(values).all():
             raise ValueError("PCA produced non-finite values; disable whitening or reduce components.")
         if metric == "cosine":
@@ -87,7 +88,7 @@ def _apply_pca(values, canonical, reasons, p, metric, cpu_budget):
     return values, canonical
 
 
-def prepare(matrix, object_ids, mapping, preprocessing, metric, *, cpu_budget=None):
+def prepare(matrix, object_ids, mapping, preprocessing, metric, *, cpu_budget=None, status=lambda value: None):
     values, canonical, reasons = _filter_rows(matrix, object_ids, mapping)
     if not len(values):
         raise ValueError("No embeddings matched prepared metadata rows.")
@@ -95,7 +96,7 @@ def prepare(matrix, object_ids, mapping, preprocessing, metric, *, cpu_budget=No
     values, canonical = _normalize_rows(values, canonical, reasons, p, metric)
     if len(values) < 2:
         raise ValueError("At least two eligible embeddings are required for clustering.")
-    values, canonical = _apply_pca(values, canonical, reasons, p, metric, cpu_budget)
+    values, canonical = _apply_pca(values, canonical, reasons, p, metric, cpu_budget, status)
     return values, canonical, reasons, p
 
 
@@ -120,18 +121,19 @@ def compute(project, record, directory, status=lambda value: None):
     method = ClusteringRegistry().require_method(record["method_id"])
     parameters = record["method_settings"].get(method.id, {})
     cpu_budget = record.get("cpu_budget", clustering_cpu_budget())
-    status("Preparing embeddings")
     with warnings.catch_warnings(record=True) as captured, ExitStack() as inputs:
         warnings.simplefilter("always")
         if method.id == "minibatch_kmeans":
             from EmbeddingsArea.clustering.streaming import prepared_minibatch_input
+            status("Preparing embeddings")
             values, metadata_ids, reasons, preprocessing, item_count = inputs.enter_context(
-                prepared_minibatch_input(path, directory, mapping, record["preprocessing"], cpu_budget=cpu_budget)
+                prepared_minibatch_input(path, directory, mapping, record["preprocessing"], cpu_budget=cpu_budget, status=status)
             )
         else:
             matrix, ids, _ = load_embedding_matrix_with_ids(path)
             item_count = len(matrix)
-            values, metadata_ids, reasons, preprocessing = prepare(matrix, ids, mapping, record["preprocessing"], parameters.get("metric", "euclidean"), cpu_budget=cpu_budget)
+            status("Preparing embeddings")
+            values, metadata_ids, reasons, preprocessing = prepare(matrix, ids, mapping, record["preprocessing"], parameters.get("metric", "euclidean"), cpu_budget=cpu_budget, status=status)
         eligible_count = len(values)
         status("Fitting " + method.name)
         output = method.fit(values, parameters, cpu_budget=cpu_budget)

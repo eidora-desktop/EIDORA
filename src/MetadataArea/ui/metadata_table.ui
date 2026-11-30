@@ -21,16 +21,16 @@
     <number>0</number>
    </property>
    <property name="leftMargin">
-    <number>6</number>
+    <number>4</number>
    </property>
    <property name="topMargin">
-    <number>6</number>
+    <number>4</number>
    </property>
    <property name="rightMargin">
     <number>0</number>
    </property>
    <property name="bottomMargin">
-    <number>3</number>
+    <number>0</number>
    </property>
    <item>
     <layout class="QHBoxLayout" name="layout_header">
@@ -38,10 +38,10 @@
       <number>6</number>
      </property>
      <property name="rightMargin">
-      <number>6</number>
+      <number>4</number>
      </property>
      <property name="bottomMargin">
-      <number>6</number>
+      <number>4</number>
      </property>
      <item>
       <widget class="QLabel" name="label_models_icon">
@@ -160,21 +160,16 @@
        <number>0</number>
       </property>
       <property name="topMargin">
-       <number>12</number>
+       <number>4</number>
       </property>
       <property name="rightMargin">
-       <number>6</number>
+       <number>4</number>
       </property>
       <property name="bottomMargin">
        <number>0</number>
       </property>
       <item>
        <widget class="QTabWidget" name="tabs_metadata">
-        <property name="styleSheet">
-         <string notr="true">QTabBar::tab { font-style: italic; font-weight: normal; padding: 4px 12px; color: palette(window-text); background-color: palette(window); border-bottom: 2px solid transparent; }
-QTabBar::tab:selected { background-color: palette(base); border-bottom: 2px solid palette(window-text); }
-QTabBar::tab:first, QTabBar::tab:only-one { font-style: normal; font-weight: bold; padding: 4px 12px; }</string>
-        </property>
         <property name="iconSize">
          <size>
           <width>14</width>
@@ -309,7 +304,7 @@ QTabBar::tab:first, QTabBar::tab:only-one { font-style: normal; font-weight: bol
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>regular expression</string>
+                   <string>Match uppercase and lowercase exactly</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -338,7 +333,7 @@ QTabBar::tab:first, QTabBar::tab:only-one { font-style: normal; font-weight: bol
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>regular expression</string>
+                   <string>Match whole words only</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -367,7 +362,7 @@ QTabBar::tab:first, QTabBar::tab:only-one { font-style: normal; font-weight: bol
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>regular expression</string>
+                   <string>Search using a regular expression</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -438,7 +433,7 @@ QTabBar::tab:first, QTabBar::tab:only-one { font-style: normal; font-weight: bol
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>previous</string>
+                   <string>Find the previous match</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -464,7 +459,7 @@ QTabBar::tab:first, QTabBar::tab:only-one { font-style: normal; font-weight: bol
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>next</string>
+                   <string>Find the next match</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -490,7 +485,7 @@ QTabBar::tab:first, QTabBar::tab:only-one { font-style: normal; font-weight: bol
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>stop search</string>
+                   <string>Clear the search</string>
                   </property>
                   <property name="text">
                    <string/>

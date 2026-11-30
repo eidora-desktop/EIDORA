@@ -4,8 +4,12 @@ from collections.abc import Callable
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from shared.qt import name_dialog
+from DiscoveryArea.presets_repository import PresetRepository
+
 from DiscoveryArea.metadata_access import DiscoveryMetadataAccess
 from DiscoveryArea.controllers.metadata_options import MetadataOptions
+from DiscoveryArea.controllers.metadata_field_options import add_field_options
 from shared.qt.icons import apply_icon_color
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.preset_menu import append_manage_presets_action
@@ -52,7 +56,7 @@ class SlicerPanelController(UiPanelController):
         self._backward_button = require_child(self._widget, QtWidgets.QToolButton, "button_backward")
         self._forward_button = require_child(self._widget, QtWidgets.QToolButton, "button_forward")
         self._apply_button = require_child(self._widget, QtWidgets.QPushButton, "button_apply_element")
-        self._menu_button = require_child(self._widget, QtWidgets.QToolButton, "button_slicer_options")
+        self._menu_button = require_child(self._widget, QtWidgets.QPushButton, "button_slicer_options")
         self._values_label = require_child(self._widget, QtWidgets.QLabel, "values_label")
         self._start_spin = require_child(self._widget, QtWidgets.QSpinBox, "spin_slicer_start")
         self._spread_spin = require_child(self._widget, QtWidgets.QSpinBox, "spin_slicer_spread")
@@ -128,11 +132,12 @@ class SlicerPanelController(UiPanelController):
                     columns = access.columns()
                 except Exception:
                     columns = []
-                for column in columns:
-                    if column.name != "id":
-                        self._column_combo.addItem(
-                            getattr(column, "display_name", None) or column.name, column.name,
-                        )
+                editable = [column for column in columns if column.name != "id"]
+                add_field_options(
+                    self._column_combo, [column.name for column in editable],
+                    {column.name: getattr(column, "display_name", None) or column.name for column in editable},
+                    {column.name: getattr(column, "selection_section", "Metadata") for column in editable},
+                )
             self._column_combo.setEnabled(project is not None)
             index = self._column_combo.findData(previous_column) if previous_column else 0
             self._column_combo.setCurrentIndex(index if index >= 0 else 0)
@@ -463,8 +468,6 @@ class SlicerPanelController(UiPanelController):
         save_action = menu.addAction("Save as Preset…")
         save_action.triggered.connect(self._save_current_preset)
         self._menu_button.setMenu(menu)
-        self._menu_button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        self._menu_button.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
         self.set_recent_preset_labels([])
 
     def set_create_animation_callback(self, callback) -> None:
@@ -603,6 +606,7 @@ class SlicerPanelController(UiPanelController):
         self._load_preset_callback = callback
 
     def set_recent_preset_labels(self, labels: list[str]) -> None:
+        self._preset_labels = list(labels)
         if self._menu_load_recent is None:
             return
         self._menu_load_recent.clear()
@@ -617,7 +621,12 @@ class SlicerPanelController(UiPanelController):
     def _save_current_preset(self) -> None:
         if self._save_preset_callback is None:
             return
-        label, ok = QtWidgets.QInputDialog.getText(self._widget, "Save Slicer Preset", "Preset name:")
+        label, ok = name_dialog.prompt_name(
+            "Save Slicer Preset",
+            accept_text='Save',
+            existing_names=lambda: self._preset_labels,
+            normalize=PresetRepository.label_key,
+        )
         if not ok:
             return
         name = str(label).strip()

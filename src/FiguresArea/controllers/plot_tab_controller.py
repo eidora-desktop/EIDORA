@@ -524,7 +524,7 @@ class PlotTabController(QtCore.QObject):
         if progress_callback is not None and not self._preview_pending:
             progress_callback("Finalizing figure preview…", 90)
         self._show_status(getattr(self, "_layout_error", None) or (
-            "Updating figure preview…" if self._preview_pending else "Applied figure settings."
+            "Updating figure preview…" if self._preview_pending else ''
         ))
         if self._state_changed_callback is not None:
             self._state_changed_callback()
@@ -837,7 +837,7 @@ class PlotTabController(QtCore.QObject):
         self._preview_pending = False
         self._finish_preview_activity()
         self.measurements_changed.emit()
-        self._show_status("Figure preview updated.")
+        self._show_status('')
 
     def _finish_preview_activity(self) -> None:
         activity, self._preview_activity = self._preview_activity, None
@@ -961,7 +961,7 @@ class PlotTabController(QtCore.QObject):
         button.setObjectName(f"button_plot_settings_{plot_cell.row}_{plot_cell.column}")
         button.setProperty("iconName", "settings")
         button.setText("Presets")
-        button.setToolTip("Presets")
+        button.setToolTip("Choose or manage presets")
         button.setAutoRaise(False)
         button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         button.setIconSize(QtCore.QSize(18, 18))
@@ -1123,12 +1123,12 @@ class PlotTabController(QtCore.QObject):
         if source is None:
             raise KeyError(f"Unknown source plot cell: {source_cell}")
         if direction not in self._valid_add_directions(source_cell):
-            self._show_status("A plot area cannot be added in that direction.")
+            self._show_status('Cannot add a plot in this direction.')
             return source.block
         target_cell = self._adjacent_cell(source_cell, direction)
         existing = self._plot_cells.get(target_cell)
         if existing is not None:
-            self._show_status("A plot area already exists in that grid cell.")
+            self._show_status('This grid cell already contains a plot.')
             return existing.block
         self._plot_drop_count += 1
         plot_cell = self._create_plot_overlay_cell(target_cell)
@@ -1493,7 +1493,7 @@ class PlotTabController(QtCore.QObject):
             self._apply_prepared_snapshot(plot_cell, prepared)
         self._finish_loaded_plot(cell)
         self._redraw_figure()
-        self._show_status(f"Applied {kind} settings.")
+        self._show_status('')
         self._notify_component_edit(plot_cell, kind)
         return True
 
@@ -1559,7 +1559,7 @@ class PlotTabController(QtCore.QObject):
         self._finish_loaded_plot(cell)
         self._redraw_figure()
         if pending.get("component"):
-            self._show_status(f"Applied {pending['component']} settings.")
+            self._show_status('')
             self._notify_component_edit(target, pending["component"])
             self._show_preset_controls_for_cell(cell)
             return
@@ -1825,7 +1825,7 @@ class PlotTabController(QtCore.QObject):
         plot_cell.render_state["pinboard"] = pinboard
         self._set_pin_hover_rect(None)
         self._redraw_figure()
-        self._show_status("Removed pin.")
+        self._show_status('')
         self._notify_plot_edit(
             {
                 "kind": "pin",
@@ -2000,7 +2000,7 @@ class PlotTabController(QtCore.QObject):
             element.auto_text = False
         self._redraw_figure()
         self._select_element(element_id)
-        self._show_status(f"Updated {self._element_menu_label(element)}.")
+        self._show_status('')
         return True
 
     def _snapshot_methods_caption(self, source_cell=None) -> str:
@@ -2091,7 +2091,7 @@ class PlotTabController(QtCore.QObject):
         element.text = editor.toPlainText().strip()
         self._redraw_figure()
         self._select_element(element_id)
-        self._show_status("Updated caption.")
+        self._show_status('')
         return True
 
     def _remove_figure_element(self, element_id: str) -> bool:
@@ -2278,7 +2278,7 @@ class PlotTabController(QtCore.QObject):
                     {},
                 )
                 self._redraw_figure()
-                self._show_status("Moved pin.")
+                self._show_status('')
                 self._notify_plot_edit(
                     {
                         "kind": "pin",

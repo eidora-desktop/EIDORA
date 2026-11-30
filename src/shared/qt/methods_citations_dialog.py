@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from shared.qt.message_dialogs import show_error
 from pathlib import Path
 import re
 from collections.abc import Callable, Sequence
@@ -166,7 +167,7 @@ class MethodsCitationsDialogController:
                 else:
                     saved = MethodsReportExporter.save_pair(Path(path), report, brief=brief)
             except Exception as exc:  # noqa: BLE001
-                QtWidgets.QMessageBox.warning(dialog, "Methods Export Failed", str(exc))
+                show_error(dialog, "Methods Export Failed", str(exc))
                 return
             dialog.accept()
 

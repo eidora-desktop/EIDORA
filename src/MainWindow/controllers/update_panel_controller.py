@@ -67,7 +67,7 @@ class UpdatePanelController:
             self._status.setText("Microsoft Store opened. Check for EIDORA updates there.")
         else:
             self._status.setText(
-                "Could not open Microsoft Store. Open Microsoft Store manually and check for EIDORA updates."
+                'Could not open Microsoft Store. Open it manually to check for EIDORA updates.'
             )
         self._status.show()
 
@@ -114,7 +114,7 @@ class UpdatePanelController:
 
     def _open_url(self, url: str) -> None:
         if not QtGui.QDesktopServices.openUrl(QtCore.QUrl(url)):
-            self._status.setText("Could not open your browser. Please visit eidora.org/download/.")
+            self._status.setText('Could not open your browser. Visit eidora.org/download/.')
 
     def dispose(self) -> None:
         if self._client is not None:

@@ -237,7 +237,7 @@
                   <string>...</string>
                  </property>
                  <property name="toolTip">
-                  <string>Media source options</string>
+                  <string>Open media source options</string>
                  </property>
                  <property name="accessibleName">
                   <string>Media source options</string>

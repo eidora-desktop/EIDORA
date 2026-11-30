@@ -279,7 +279,8 @@
       <item>
        <widget class="QLabel" name="label_matching_rules">
         <property name="text">
-         <string>Letter case must match. Duplicate media keys stay unlinked. Select all filename columns to match. Items can have multiple assets, and assets can match several items. Existing links are preserved unless replacement is checked.</string>
+         <string>Match all selected filename columns exactly, including letter case. Duplicate media keys stay unlinked.
+Items and assets can have multiple links. Existing links are kept unless replacement is selected.</string>
         </property>
         <property name="wordWrap">
          <bool>true</bool>
@@ -289,7 +290,7 @@
       <item alignment="Qt::AlignmentFlag::AlignLeft">
        <widget class="QPushButton" name="button_detect_match">
         <property name="toolTip">
-         <string>Compare the available media fields and item metadata to find the strongest match.</string>
+         <string>Compare the available media fields and item metadata to find the strongest match</string>
         </property>
         <property name="text">
          <string>Find best match</string>
@@ -306,7 +307,7 @@
     <widget class="QCheckBox" name="check_replace_existing_links">
      <property name="text"><string>Replace existing links for this source</string></property>
      <property name="checked"><bool>false</bool></property>
-     <property name="toolTip"><string>Unchecked: add matching links and keep existing links. Checked: also remove this source’s links that do not match the selected settings.</string></property>
+     <property name="toolTip"><string>Also remove this source’s links that do not match the selected settings</string></property>
     </widget>
    </item>
    <item>

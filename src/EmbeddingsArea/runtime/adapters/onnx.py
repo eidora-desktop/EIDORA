@@ -333,8 +333,8 @@ class OnnxAdapter:
             if prepared_bytes > self._budget:
                 if len(items) == 1:
                     raise RuntimeError(
-                        f"One prepared model input requires {prepared_bytes / 1024**2:.1f} MiB, "
-                        f"above EIDORA's {self._budget / 1024**2:.0f} MiB limit."
+                        f"One prepared model input requires {prepared_bytes / 1000**2:.1f} MB, "
+                        f"above EIDORA's {self._budget / 1000**2:.1f} MB limit."
                     )
                 midpoint = max(1, len(items) // 2)
                 parts.extend((self.embed_batch(items[:midpoint]), self.embed_batch(items[midpoint:])))

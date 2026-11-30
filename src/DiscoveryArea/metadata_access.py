@@ -38,6 +38,7 @@ class DiscoveryMetadataAccess:
     MAX_CACHE_BYTES = 64 * 1024 * 1024
 
     def __init__(self, project: "Project") -> None:
+        self._project = project
         self._repository = MetadataRepository(
             project.paths.metadata_database,
             project.paths.metadata_columns,
@@ -116,15 +117,37 @@ class DiscoveryMetadataAccess:
         for column in physical:
             if label_counts[column.label] == 1 and column.label not in canonical_names:
                 related_aliases[column.label] = column.name
+        from DiscoveryArea.repository import DiscoveryRepository
+        from EmbeddingsArea.clustering.repository import published_group_set_ids
+
+        projection_labels = {
+            option.scope: option.label
+            for option in DiscoveryRepository().list_discovery_options(self._project)
+        }
+        clustering_ids = published_group_set_ids(self._group_repository.database_path)
         used_labels = {column.label.casefold() for column in physical}
+        legacy_used_labels = set(used_labels)
+        legacy_aliases = {}
         virtual: list[MetadataColumn] = []
         fields: dict[str, tuple[str, str]] = {}
         aliases: dict[str, str] = {}
         for group_set in self._group_repository.list_group_sets():
             groups = self._group_repository.list_groups(group_set.group_set_id)
+            is_manual = group_set.producer_key.startswith("polygon-area-set:")
+            is_neighbors = group_set.producer_key == "nearest-neighbor-set"
+            section = (
+                "Clusters" if group_set.group_set_id in clustering_ids else
+                "Manual Groups" if is_manual else
+                "Nearest Neighbors" if is_neighbors else "Metadata"
+            )
+            set_label = group_set.name
+            if is_manual:
+                scope = group_set.producer_key.removeprefix("polygon-area-set:")
+                set_label = projection_labels.get(scope, set_label.removeprefix("Areas: "))
             if group_set.mode.value == "exclusive":
                 key = f"group-set:{group_set.group_set_id}"
-                label = self._unique_group_field_label(group_set.name, used_labels)
+                legacy_aliases[self._unique_group_field_label(group_set.name, legacy_used_labels)] = key
+                label = self._unique_group_field_label(set_label, used_labels)
                 fields[key] = ("exclusive", group_set.group_set_id)
                 aliases[label] = key
                 virtual.append(MetadataColumn(
@@ -132,12 +155,16 @@ class DiscoveryMetadataAccess:
                     display_name=label,
                     value_type="categorical",
                     unique_values=len(groups) + 1,
+                    selection_section=section,
                 ))
             else:
                 for group in groups:
                     key = f"group:{group.group_id}"
+                    legacy_aliases[self._unique_group_field_label(
+                        f"{group_set.name} / {group.name}", legacy_used_labels
+                    )] = key
                     label = self._unique_group_field_label(
-                        f"{group_set.name} / {group.name}", used_labels
+                        group.name if is_neighbors else f"{set_label} / {group.name}", used_labels
                     )
                     fields[key] = ("overlapping", group.group_id)
                     aliases[label] = key
@@ -146,6 +173,7 @@ class DiscoveryMetadataAccess:
                         display_name=label,
                         value_type="categorical",
                         unique_values=2,
+                        selection_section=section,
                     ))
         loaded = tuple([*physical, *virtual])
         if self._check_revision() != revision:
@@ -154,13 +182,13 @@ class DiscoveryMetadataAccess:
             if self._columns is None:
                 self._columns = loaded
                 self._group_fields = fields
-                self._group_field_aliases = aliases
+                self._group_field_aliases = {**legacy_aliases, **aliases}
                 self._related_field_aliases = related_aliases
             return self._columns
 
     def field_aliases(self) -> dict[str, str]:
         self.columns()
-        return dict(self._related_field_aliases)
+        return {**self._group_field_aliases, **self._related_field_aliases}
 
     def canonical_column_name(self, name: str) -> str:
         self.columns()

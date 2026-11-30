@@ -17,6 +17,16 @@ class AnimationSequenceService:
 
     _REPEAT_STYLES = frozenset({"from_start", "ping_pong", "play_once"})
 
+    @staticmethod
+    def has_captured_slicer_selection(value: object) -> bool:
+        """Captured frames render from their selection, not the source preset."""
+        return (
+            isinstance(value, dict)
+            and value.get("kind") == "slicer"
+            and bool(str(value.get("column") or "").strip())
+            and isinstance(value.get("active_values", value.get("values")), list)
+        )
+
     @classmethod
     def normalize_repeat_style(cls, value: object) -> AnimationRepeatStyle:
         normalized = str(value or "").strip().lower().replace(" ", "_")

@@ -8,6 +8,9 @@ from typing import TYPE_CHECKING
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from shared.qt import name_dialog
+from DiscoveryArea.presets_repository import PresetRepository
+
 from DiscoveryArea.advanced_query import AdvancedQueryError, validate_advanced_query
 from DiscoveryArea.filters import (
     AdvancedQueryFilter,
@@ -21,11 +24,13 @@ from DiscoveryArea.filters import (
 )
 from DiscoveryArea.metadata_access import DiscoveryMetadataAccess, filter_options, numeric_value_range
 from DiscoveryArea.controllers.metadata_options import MetadataOptions
+from DiscoveryArea.controllers.metadata_field_options import add_field_options
 from DiscoveryArea.range_slider import RangeSlider, ThresholdSlider
 from shared.qt.icons import apply_icon_color
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.preset_menu import append_manage_presets_action
 from shared.qt.item_views import clear_list_items, configure_panel_item_view, minimum_panel_row_size
+from shared.qt.widget_list_sizing import WidgetListSizing
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import delete_removed_widgets, require_child
 
@@ -165,8 +170,9 @@ class FiltersPanelController(UiPanelController):
         self._metadata_options = MetadataOptions(self._widget, self._show_status)
         self._list = require_child(self._widget, QtWidgets.QListWidget, "list_filter_rules")
         configure_panel_item_view(self._list)
+        self._row_sizing = WidgetListSizing(self._list)
         self._list.setUniformItemSizes(False)
-        self._options_button = require_child(self._widget, QtWidgets.QToolButton, "button_filter_options")
+        self._options_button = require_child(self._widget, QtWidgets.QPushButton, "button_filter_options")
         self._matching_combo = require_child(self._widget, QtWidgets.QComboBox, "combo_matching")
         self._filtered_count_label = require_child(
             self._widget,
@@ -182,6 +188,7 @@ class FiltersPanelController(UiPanelController):
         self._metadata_columns: list[str] = []
         self._metadata_group_columns: set[str] = set()
         self._metadata_field_labels: dict[str, str] = {}
+        self._metadata_field_sections: dict[str, str] = {}
         self._metadata_value_types: dict[str, str] = {}
         self._metadata_distinct_values: dict[str, list[str]] = {}
         self._metadata_numeric_ranges: dict[str, tuple[float, float, bool] | None] = {}
@@ -440,7 +447,7 @@ class FiltersPanelController(UiPanelController):
             return
         self._paused_simple_apply_buttons.clear()
         for widget in self._iter_rule_widgets():
-            if widget.property("metadataLoading"):
+            if widget.property("metadataLoading") or widget.property("metadataIncompatible"):
                 continue
             apply_button = widget.findChild(QtWidgets.QPushButton, "button_apply_element")
             if apply_button is not None and apply_button.isChecked():
@@ -622,7 +629,7 @@ class FiltersPanelController(UiPanelController):
             self._set_advanced_query_status("Query is valid and applied.")
             self._advanced_apply_button.setEnabled(False)
             return
-        self._set_advanced_query_status("Query is valid. Apply it to update the filter.")
+        self._set_advanced_query_status('Query is valid. Apply it to update the filter.')
         self._advanced_apply_button.setEnabled(self._filter_controls_available)
 
     def _set_advanced_query_status(self, message: str) -> None:
@@ -643,7 +650,7 @@ class FiltersPanelController(UiPanelController):
         self._set_filter_mode("advanced", emit_change=False)
         self._update_advanced_query_validation()
         self._emit_filters_changed()
-        self._show_status("Advanced filter query applied.")
+        self._show_status('')
 
     def _clear_advanced_query(self) -> None:
         had_applied_query = bool(self._applied_advanced_query)
@@ -653,15 +660,13 @@ class FiltersPanelController(UiPanelController):
         self._update_advanced_query_validation()
         if had_applied_query and self.filter_mode() == "advanced":
             self._emit_filters_changed()
-        self._show_status("Advanced filter query cleared.")
+        self._show_status('')
 
     def _configure_options_menu(self) -> None:
         menu = QtWidgets.QMenu(self._options_button)
         self._load_menu = menu.addMenu("Apply Preset")
         menu.addAction("Save as Preset…").triggered.connect(self._save_current_preset)
         self._options_button.setMenu(menu)
-        self._options_button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        self._options_button.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
         self._delete_mode = False
         self.set_recent_preset_labels([])
 
@@ -685,6 +690,11 @@ class FiltersPanelController(UiPanelController):
         button.setText("add filter")
         button.setToolTip("Add filter rule")
         button.setMenu(self._build_add_filter_menu(button))
+        button.setStyleSheet(
+            "QPushButton#button_add_filter_rule { padding-right: 10px; }"
+            "QPushButton#button_add_filter_rule::menu-indicator {"
+            " width: 12px; height: 8px; subcontrol-position: right center; right: 3px; }"
+        )
         layout.addStretch(1)
         layout.addWidget(button)
         layout.addStretch(1)
@@ -695,6 +705,7 @@ class FiltersPanelController(UiPanelController):
         item.setSizeHint(self._item_size_hint_for_widget(row))
         self._list.addItem(item)
         self._list.setItemWidget(item, row)
+        self._row_sizing.watch(row)
         self._add_rule_button = button
 
     def _build_add_filter_menu(self, parent: QtWidgets.QWidget) -> QtWidgets.QMenu:
@@ -764,6 +775,9 @@ class FiltersPanelController(UiPanelController):
             apply_button.setProperty("defaultToolTip", apply_button.toolTip())
             apply_button.setCheckable(True)
             self._update_rule_apply_button_icon(apply_button)
+            apply_button.toggled.connect(
+                lambda _checked, button=apply_button: self._update_rule_apply_button_icon(button)
+            )
             apply_button.clicked.connect(
                 lambda _checked=False, button=apply_button, widget=rule: self._on_rule_button_clicked(button, widget)
             )
@@ -774,8 +788,9 @@ class FiltersPanelController(UiPanelController):
             insert_row = self._list.count()
         self._list.insertItem(insert_row, item)
         self._list.setItemWidget(item, rule)
+        self._row_sizing.watch(rule, match_height=True)
         self._ensure_add_rule_button()
-        self._show_status(f"Added {kind} filter placeholder.")
+        self._show_status('Filter added.')
         return rule
 
     @staticmethod
@@ -951,7 +966,12 @@ class FiltersPanelController(UiPanelController):
     def _save_current_preset(self) -> None:
         if self._save_preset_callback is None:
             return
-        label, ok = QtWidgets.QInputDialog.getText(self._widget, "Save Filter Preset", "Preset name:")
+        label, ok = name_dialog.prompt_name(
+            "Save Filter Preset",
+            accept_text='Save',
+            existing_names=lambda: self._preset_labels,
+            normalize=PresetRepository.label_key,
+        )
         if not ok:
             return
         name = str(label).strip()
@@ -963,10 +983,10 @@ class FiltersPanelController(UiPanelController):
 
     def _toggle_delete_mode(self) -> None:
         if self._filter_rule_count() == 0:
-            self._show_status("No filter elements available to delete.")
+            self._show_status('No filter rules to delete.')
             return
         self._set_delete_mode(not self._delete_mode)
-        self._show_status("Filter delete mode enabled." if self._delete_mode else "Filter delete mode disabled.")
+        self._show_status('')
 
     def _set_delete_mode(self, enabled: bool) -> None:
         if self._delete_mode == enabled:
@@ -1002,7 +1022,7 @@ class FiltersPanelController(UiPanelController):
         if not self._delete_mode:
             return
         self._set_delete_mode(False)
-        self._show_status("Filter delete mode disabled.")
+        self._show_status('')
 
     def _is_delete_mode_remove_button_target(self, obj: QtCore.QObject, event: QtCore.QEvent) -> bool:
         if isinstance(obj, QtWidgets.QWidget) and self._is_remove_button_or_child(obj):
@@ -1051,7 +1071,7 @@ class FiltersPanelController(UiPanelController):
                 if self._list.itemWidget(item) is widget:
                     self._list.takeItem(row)
                     delete_removed_widgets(self._list, [widget])
-                    self._show_status("Deleted filter row.")
+                    self._show_status('')
                     break
             if self._filter_rule_count() == 0:
                 self._set_delete_mode(False)
@@ -1065,10 +1085,18 @@ class FiltersPanelController(UiPanelController):
             self._emit_filters_changed()
             return
         self._update_rule_apply_button_icon(button)
-        self._show_status("Filter rule applied." if button.isChecked() else "Filter rule disabled.")
+        self._show_status('')
         self._emit_filters_changed()
 
     def _update_rule_apply_button_icon(self, button: QtWidgets.QPushButton) -> None:
+        previous_tooltip = str(button.property("defaultToolTip") or "")
+        tooltip = "Delete this filter rule" if self._delete_mode else (
+            "Pause this filter rule" if button.isChecked() else "Enable this filter rule"
+        )
+        button.setProperty("defaultToolTip", tooltip)
+        # Keep missing-field and compatibility explanations until the rule is usable.
+        if button.toolTip() == previous_tooltip or not button.toolTip():
+            button.setToolTip(tooltip)
         icon_name = "close" if self._delete_mode else ("animation_pause" if button.isChecked() else "animation_play")
         button.setText("")
         button.setProperty("iconName", icon_name)
@@ -1154,7 +1182,7 @@ class FiltersPanelController(UiPanelController):
             )
         filters: list[FilterRule] = []
         for widget in self._iter_rule_widgets():
-            if widget.property("metadataLoading"):
+            if widget.property("metadataLoading") or widget.property("metadataIncompatible"):
                 continue
             apply_button = widget.findChild(QtWidgets.QPushButton, "button_apply_element")
             if apply_button is None or not apply_button.isChecked():
@@ -1406,8 +1434,12 @@ class FiltersPanelController(UiPanelController):
         if apply_button is not None:
             apply_button.setChecked(bool(payload.get("active", False)) and not missing_column)
             apply_button.setToolTip(
-                "This field no longer exists; the rule is inactive."
-                if missing_column else str(apply_button.property("defaultToolTip") or "")
+                "This field no longer exists; the rule is inactive"
+                if missing_column else (
+                    column_combo.currentData(QtCore.Qt.ItemDataRole.ToolTipRole)
+                    if widget.property("metadataIncompatible")
+                    else str(apply_button.property("defaultToolTip") or "")
+                )
             )
             self._update_rule_apply_button_icon(apply_button)
 
@@ -1424,6 +1456,7 @@ class FiltersPanelController(UiPanelController):
         self._metadata_columns = []
         self._metadata_group_columns = set()
         self._metadata_field_labels = {}
+        self._metadata_field_sections = {}
         self._metadata_value_types = {}
         self._metadata_distinct_values = {}
         self._metadata_numeric_ranges = {}
@@ -1444,6 +1477,9 @@ class FiltersPanelController(UiPanelController):
         self._metadata_columns = [
             column.name for column in editable if column.name in self._metadata_group_columns
         ] + [column.name for column in editable if column.name not in self._metadata_group_columns]
+        self._metadata_field_sections = {
+            column.name: getattr(column, "selection_section", "Metadata") for column in editable
+        }
         self._metadata_field_labels = {
             column.name: getattr(column, "display_name", None) or column.name
             for column in columns
@@ -1459,7 +1495,7 @@ class FiltersPanelController(UiPanelController):
         for widget in self._iter_rule_widgets():
             column_combo = widget.findChild(QtWidgets.QComboBox, "combo_column")
             if column_combo is not None:
-                current = str(column_combo.currentData() or column_combo.currentText() or "")
+                current = str(column_combo.currentData() or "")
                 column_combo.blockSignals(True)
                 column_combo.clear()
                 column_combo.addItem("None", "")
@@ -1483,7 +1519,7 @@ class FiltersPanelController(UiPanelController):
                     if apply_button is not None:
                         apply_button.setChecked(False)
                         apply_button.setToolTip(
-                            "This field no longer exists; the rule is inactive."
+                            "This field no longer exists; the rule is inactive"
                         )
             self._update_rule_value_options(widget)
 
@@ -1493,19 +1529,19 @@ class FiltersPanelController(UiPanelController):
         *,
         numeric_only: bool = False,
     ) -> None:
-        columns = (
-            [name for name in self._metadata_columns if self._is_numeric_filter_column(name)]
-            if numeric_only
-            else self._metadata_columns
-        )
-        groups = [name for name in columns if name in self._metadata_group_columns]
-        metadata = [name for name in columns if name not in self._metadata_group_columns]
-        for name in groups:
-            combo.addItem(self._metadata_field_labels.get(name, name), name)
-        if groups and metadata:
-            combo.insertSeparator(combo.count())
-        for name in metadata:
-            combo.addItem(self._metadata_field_labels.get(name, name), name)
+        reasons = {}
+        if numeric_only:
+            for field in self._metadata_columns:
+                if field in self._metadata_group_columns:
+                    reasons[field] = "Custom groups represent categories; numeric filters require numeric values."
+                elif not self._is_numeric_filter_column(field):
+                    reasons[field] = (
+                        "Checking field compatibility…"
+                        if self._metadata_options.is_pending(('numeric', field))
+                        else "Numeric filters require numeric values."
+                    )
+        add_field_options(combo, self._metadata_columns, self._metadata_field_labels,
+                          self._metadata_field_sections, disabled_reasons=reasons)
 
     def _is_numeric_filter_column(self, column: str) -> bool:
         value_type = self._metadata_value_types.get(column, "").strip().casefold()
@@ -1562,6 +1598,9 @@ class FiltersPanelController(UiPanelController):
         if value_combo is None and not has_slider_filter and not has_range_filter:
             return
         column = str(column_combo.currentData() or column_combo.currentText() or "").strip()
+        item = column_combo.model().item(column_combo.currentIndex())
+        incompatible = bool(item is not None and not item.isEnabled())
+        widget.setProperty("metadataIncompatible", incompatible)
         pending = widget.property("pendingMetadataState")
         if isinstance(pending, dict) and pending.get("column") != column:
             widget.setProperty("pendingMetadataState", None)
@@ -1571,8 +1610,10 @@ class FiltersPanelController(UiPanelController):
         for name in ('combo_operator', 'combo_min_max', 'button_apply_element'):
             control = widget.findChild(QtWidgets.QWidget, name)
             if control is not None:
-                control.setEnabled(values is not None)
-        if values is None:
+                control.setEnabled(values is not None and not incompatible)
+                if name == 'button_apply_element':
+                    control.setToolTip(item.toolTip() if incompatible else str(control.property("defaultToolTip") or ""))
+        if values is None or incompatible:
             for control in (value_combo, slider, integer_spin, double_spin, range_slider,
                             range_integer_min, range_integer_max, range_double_min, range_double_max):
                 if control is not None:

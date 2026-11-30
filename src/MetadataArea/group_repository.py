@@ -75,10 +75,10 @@ class MetadataGroupRepository:
         with self._connect() as connection:
             self._initialize(connection)
             rows = connection.execute(
-                "SELECT group_set_id, name, mode FROM group_sets ORDER BY name COLLATE NOCASE"
+                "SELECT group_set_id, name, mode, producer_key FROM group_sets ORDER BY name COLLATE NOCASE"
             ).fetchall()
         return [
-            MetadataGroupSet(str(row[0]), str(row[1]), MetadataGroupSetMode(str(row[2])))
+            MetadataGroupSet(str(row[0]), str(row[1]), MetadataGroupSetMode(str(row[2])), str(row[3] or ""))
             for row in rows
         ]
 
@@ -116,7 +116,7 @@ class MetadataGroupRepository:
             if row is not None:
                 if str(row[2]) != mode.value:
                     raise ValueError("A producer-owned group set cannot change membership mode.")
-                return MetadataGroupSet(str(row[0]), str(row[1]), mode)
+                return MetadataGroupSet(str(row[0]), str(row[1]), mode, key)
             group_set_id = uuid4().hex
             available_name = self._available_name(connection, "group_sets", normalized)
             connection.execute(
@@ -124,7 +124,7 @@ class MetadataGroupRepository:
                 (group_set_id, available_name, mode.value, key),
             )
             connection.commit()
-        return MetadataGroupSet(group_set_id, available_name, mode)
+        return MetadataGroupSet(group_set_id, available_name, mode, key)
 
     def rename_group_set(self, group_set_id: str, name: str) -> None:
         normalized = self._required_name(name, "group set")
@@ -156,16 +156,16 @@ class MetadataGroupRepository:
             self._initialize(connection)
             rows = connection.execute(
                 f"""
-                SELECT g.group_id, g.group_set_id, g.name, COUNT(m.metadata_id)
+                SELECT g.group_id, g.group_set_id, g.name, COUNT(m.metadata_id), g.producer_key
                 FROM groups AS g
                 LEFT JOIN group_memberships AS m ON m.group_id = g.group_id
                 {where}
-                GROUP BY g.group_id, g.group_set_id, g.name
+                GROUP BY g.group_id, g.group_set_id, g.name, g.producer_key
                 ORDER BY g.name COLLATE NOCASE
                 """,
                 parameters,
             ).fetchall()
-        return [MetadataGroup(str(row[0]), str(row[1]), str(row[2]), int(row[3])) for row in rows]
+        return [MetadataGroup(str(row[0]), str(row[1]), str(row[2]), int(row[3]), str(row[4] or "")) for row in rows]
 
     def create_group(self, group_set_id: str, name: str) -> MetadataGroup:
         normalized = self._required_name(name, "group")
@@ -220,7 +220,7 @@ class MetadataGroupRepository:
                 count = connection.execute(
                     "SELECT COUNT(*) FROM group_memberships WHERE group_id = ?", (group_id,)
                 ).fetchone()
-                return MetadataGroup(group_id, str(group_set_id), existing_name, int(count[0]))
+                return MetadataGroup(group_id, str(group_set_id), existing_name, int(count[0]), key)
             group_id = uuid4().hex
             available_name = self._available_name(
                 connection, "groups", normalized, group_set_id=str(group_set_id)
@@ -230,7 +230,7 @@ class MetadataGroupRepository:
                 (group_id, str(group_set_id), available_name, key),
             )
             connection.commit()
-        return MetadataGroup(group_id, str(group_set_id), available_name, 0)
+        return MetadataGroup(group_id, str(group_set_id), available_name, 0, key)
 
     def delete_producer_group(self, producer_key: str) -> None:
         if not self._database_path.exists():
@@ -277,9 +277,13 @@ class MetadataGroupRepository:
             ).fetchall()
         return tuple(int(row[0]) for row in rows)
 
-    def group_set_member_count(self, group_set_id: str) -> int:
+    def group_set_member_count(self, group_set_id: str, *, producer_prefix: str | None = None) -> int:
         if not self._database_path.exists():
             return 0
+        producer_filter = " AND g.producer_key GLOB ?" if producer_prefix is not None else ""
+        parameters = (str(group_set_id),)
+        if producer_prefix is not None:
+            parameters += (producer_prefix + "*",)
         with self._connect() as connection:
             self._initialize(connection)
             row = connection.execute(
@@ -288,8 +292,8 @@ class MetadataGroupRepository:
                 FROM group_memberships AS m
                 JOIN groups AS g ON g.group_id = m.group_id
                 WHERE g.group_set_id = ?
-                """,
-                (str(group_set_id),),
+                """ + producer_filter,
+                parameters,
             ).fetchone()
         return int(row[0]) if row is not None else 0
 

@@ -109,8 +109,12 @@ class VectorDataCardController(QtCore.QObject):
         self.reduction_tab = require_child(self.widget, QtWidgets.QWidget, "tab_reduction")
         self.reduction = ReductionPanelController(self.reduction_tab, run_id, coordinator)
 
-        configure_panel_item_view(self.info)
-        configure_panel_item_view(self.cluster_tree)
+        # Match the standard table-row baseline used by Metadata's Group Panel.
+        detail_row_height = self.info.style().pixelMetric(
+            QtWidgets.QStyle.PixelMetric.PM_HeaderDefaultSectionSizeVertical, None, self.info
+        )
+        configure_panel_item_view(self.info, row_height=detail_row_height)
+        configure_panel_item_view(self.cluster_tree, row_height=detail_row_height)
         self.info.header().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         self.info.header().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.cluster_tree.header().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.Stretch)
@@ -137,7 +141,7 @@ class VectorDataCardController(QtCore.QObject):
     def dataset(self):
         return self._dataset
 
-    def update(self, run, dataset, records, model_label: str, info_loader) -> None:
+    def update(self, run, dataset, records, model_label: str, info_loader, *, reduction_source=None) -> None:
         self._execution_note = dataset.execution_note if dataset else ""
         self._run, self._dataset = run, dataset
         self._info_loader = info_loader
@@ -148,6 +152,13 @@ class VectorDataCardController(QtCore.QObject):
         self._model_label = model_label or "Imported"
         dimensions = f" · {dataset.dimensions:,} dimensions" if dataset is not None else ""
         self.header.set_text(self.summary, self._model_label + dimensions)
+        try:
+            recipe = (self._artifact_summary().get("provenance") or {}).get("reduction")
+        except (OSError, ValueError):
+            recipe = None
+        if recipe:
+            from EmbeddingsArea.reporting import reduction_lineage
+            self.header.set_text(self.summary, reduction_lineage(recipe))
         item_count = dataset.item_count if dataset is not None else max(run.processed_items, run.prepared_input_count)
         self._item_count_label = f"{item_count:,} vector{'s' if item_count != 1 else ''}"
         self._storage_tooltip = ""
@@ -159,10 +170,13 @@ class VectorDataCardController(QtCore.QObject):
             )
         self.add_clustering.setEnabled(dataset is not None and self.coordinator.active_reduction(self.run_id) is None)
         self.add_clustering.setToolTip(
-            "Run a clustering algorithm on this vector data."
-            if dataset is not None else "Clustering is available after vector data is published."
+            "Cluster this vector data"
+            if dataset is not None else "Complete or import vector data before clustering"
         )
-        self.reduction.update(run, dataset, model_label)
+        # An unpublished retry uses its original vectors only in Reduction;
+        # the card itself still represents the failed or cancelled attempt.
+        source_run, source_dataset = reduction_source or (run, dataset)
+        self.reduction.update(source_run, source_dataset, model_label)
         self._update_status()
         self._update_progress_report()
         self._pending_records = list(records)
@@ -336,7 +350,7 @@ class VectorDataCardController(QtCore.QObject):
         if reduction is not None and reduction.state in _ACTIVE:
             self._set_active_header(True)
             self.pause.setEnabled(False)
-            self.pause.setToolTip("PCA reduction cannot be paused. Use Cancel to stop it.")
+            self.pause.setToolTip("Reduction cannot be paused. Use Cancel to stop it.")
             self.cancel.setEnabled(reduction.state != "cancelling")
             self.status.setText("Reducing" if reduction.state == "running" else reduction.state.capitalize())
             self.status.setToolTip(reduction.detail)
@@ -593,7 +607,7 @@ class VectorDataCardController(QtCore.QObject):
                 status_layout.addWidget(status_label)
             button = QtWidgets.QToolButton(status_panel)
             button.setText("…")
-            button.setToolTip("Clustering options")
+            button.setToolTip("Open clustering options")
             button.clicked.connect(
                 lambda _checked=False, key=identity, anchor=button: self.on_cluster_action(
                     key, "menu", anchor
@@ -666,6 +680,29 @@ class VectorDataCardController(QtCore.QObject):
             return
         self._sizing = True
         try:
+            # Measure every page so switching tabs cannot change the height.
+            # Scrollable views contribute only their minimums; their preferred
+            # viewport sizes otherwise add empty space around the reduction form.
+            frame = self.tabs.style().pixelMetric(QtWidgets.QStyle.PixelMetric.PM_DefaultFrameWidth, None, self.tabs)
+            page_width = max(1, self.tabs.contentsRect().width() - 2 * frame)
+            page_height = 0
+            for index in range(self.tabs.count()):
+                page = self.tabs.widget(index)
+                page.ensurePolished()
+                layout = page.layout()
+                if layout is not None:
+                    layout.activate()
+                preferred = max(page.minimumSizeHint().height(), page.minimumHeight())
+                if page is self.reduction_tab:
+                    preferred = max(preferred, page.sizeHint().height())
+                if layout is not None and layout.hasHeightForWidth():
+                    preferred = max(preferred, layout.totalHeightForWidth(page_width))
+                page_height = max(page_height, preferred)
+            margins = self.tabs.contentsMargins()
+            tabs_height = (page_height + self.tabs.tabBar().sizeHint().height() + 2 * frame
+                           + margins.top() + margins.bottom())
+            if self.tabs.minimumHeight() != tabs_height or self.tabs.maximumHeight() != tabs_height:
+                self.tabs.setFixedHeight(tabs_height)
             self.widget.layout().activate()
             height = self.header.collapsed_height
             if not self._body.isHidden():

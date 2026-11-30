@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>350</width>
-    <height>347</height>
+    <width>307</width>
+    <height>364</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -27,16 +27,16 @@
     <number>0</number>
    </property>
    <property name="leftMargin">
-    <number>6</number>
+    <number>4</number>
    </property>
    <property name="topMargin">
-    <number>6</number>
+    <number>4</number>
    </property>
    <property name="rightMargin">
     <number>0</number>
    </property>
    <property name="bottomMargin">
-    <number>6</number>
+    <number>4</number>
    </property>
    <item>
     <layout class="QHBoxLayout" name="layout_appearance_header">
@@ -44,10 +44,10 @@
       <number>6</number>
      </property>
      <property name="rightMargin">
-      <number>6</number>
+      <number>4</number>
      </property>
      <property name="bottomMargin">
-      <number>6</number>
+      <number>4</number>
      </property>
      <item>
       <widget class="QLabel" name="label_appearance_icon">
@@ -79,21 +79,24 @@
       </widget>
      </item>
      <item>
-      <widget class="QToolButton" name="button_appearance_options">
+      <widget class="QPushButton" name="button_appearance_options">
+       <property name="styleSheet">
+        <string>QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }</string>
+       </property>
        <property name="minimumSize">
         <size>
          <width>22</width>
-         <height>22</height>
+         <height>0</height>
         </size>
        </property>
        <property name="maximumSize">
         <size>
          <width>22</width>
-         <height>22</height>
+         <height>16777215</height>
         </size>
        </property>
        <property name="toolTip">
-        <string>Appearance options</string>
+        <string>Open appearance options</string>
        </property>
        <property name="text">
         <string>...</string>
@@ -213,8 +216,8 @@
        <rect>
         <x>0</x>
         <y>0</y>
-        <width>344</width>
-        <height>253</height>
+        <width>303</width>
+        <height>275</height>
        </rect>
       </property>
       <property name="sizePolicy">
@@ -224,6 +227,9 @@
        </sizepolicy>
       </property>
       <layout class="QVBoxLayout" name="layout_appearance_controls_scroll">
+       <property name="spacing">
+        <number>0</number>
+       </property>
        <property name="leftMargin">
         <number>0</number>
        </property>
@@ -248,7 +254,7 @@
           <number>1</number>
          </property>
          <property name="currentIndex">
-          <number>1</number>
+          <number>0</number>
          </property>
          <widget class="QWidget" name="page_appearance_points">
           <property name="surfaceRole" stdset="0">
@@ -256,16 +262,16 @@
           </property>
           <layout class="QVBoxLayout" name="layout_appearance_points">
            <property name="spacing">
-            <number>12</number>
+            <number>9</number>
            </property>
            <property name="leftMargin">
             <number>0</number>
            </property>
            <property name="topMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <property name="rightMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <property name="bottomMargin">
             <number>0</number>
@@ -279,29 +285,29 @@
               </sizepolicy>
              </property>
              <property name="frameShape">
-              <enum>QFrame::Shape::StyledPanel</enum>
+              <enum>QFrame::Shape::NoFrame</enum>
              </property>
              <property name="frameShadow">
               <enum>QFrame::Shadow::Sunken</enum>
              </property>
              <property name="surfaceRole" stdset="0">
-              <string>group</string>
+              <string>view</string>
              </property>
              <layout class="QVBoxLayout" name="layout_point_size_controls">
               <property name="spacing">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="leftMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="topMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="rightMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="bottomMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <item>
                <widget class="QWidget" name="point_size_header" native="true">
@@ -375,7 +381,7 @@
                      </widget>
                     </item>
                     <item>
-                     <widget class="QWidget" name="widget" native="true">
+                     <widget class="QWidget" name="panel_point_size_mode_buttons" native="true">
                       <property name="sizePolicy">
                        <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
                         <horstretch>0</horstretch>
@@ -642,29 +648,29 @@
               </size>
              </property>
              <property name="frameShape">
-              <enum>QFrame::Shape::StyledPanel</enum>
+              <enum>QFrame::Shape::NoFrame</enum>
              </property>
              <property name="frameShadow">
               <enum>QFrame::Shadow::Sunken</enum>
              </property>
              <property name="surfaceRole" stdset="0">
-              <string>group</string>
+              <string>view</string>
              </property>
-             <layout class="QVBoxLayout" name="layout_fill_color_controls" stretch="0,1,0">
+             <layout class="QVBoxLayout" name="layout_fill_color_controls" stretch="0,0,1,0">
               <property name="spacing">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="leftMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="topMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="rightMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="bottomMargin">
-               <number>6</number>
+               <number>0</number>
               </property>
               <item>
                <widget class="QWidget" name="point_color_header" native="true">
@@ -855,7 +861,7 @@
                  <number>2</number>
                 </property>
                 <widget class="QWidget" name="page_fill_color_uniform">
-                 <layout class="QHBoxLayout" name="layout_fill_color_uniform">
+                 <layout class="QHBoxLayout" name="layout_fill_color_uniform" stretch="0,1,0">
                   <property name="spacing">
                    <number>0</number>
                   </property>
@@ -869,10 +875,10 @@
                    <number>0</number>
                   </property>
                   <property name="bottomMargin">
-                   <number>0</number>
+                   <number>4</number>
                   </property>
-                  <item alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop">
-                   <widget class="QWidget" name="widget" native="true">
+                  <item alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+                   <widget class="QWidget" name="panel_uniform_point_color" native="true">
                     <layout class="QHBoxLayout" name="horizontalLayout_5">
                      <property name="spacing">
                       <number>6</number>
@@ -939,6 +945,91 @@
                     </layout>
                    </widget>
                   </item>
+                  <item>
+                   <spacer name="spacer_point_single_color_opacity">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>6</width>
+                      <height>0</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QWidget" name="panel_point_color_opacity" native="true">
+                    <property name="sizePolicy">
+                     <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                      <horstretch>0</horstretch>
+                      <verstretch>0</verstretch>
+                     </sizepolicy>
+                    </property>
+                    <layout class="QHBoxLayout" name="layout_point_color_opacity_controls">
+                     <property name="spacing">
+                      <number>0</number>
+                     </property>
+                     <property name="leftMargin">
+                      <number>0</number>
+                     </property>
+                     <property name="topMargin">
+                      <number>0</number>
+                     </property>
+                     <property name="rightMargin">
+                      <number>0</number>
+                     </property>
+                     <property name="bottomMargin">
+                      <number>0</number>
+                     </property>
+                     <item>
+                      <widget class="QLabel" name="label_point_opacity_icon">
+                       <property name="toolTip">
+                        <string>Point opacity</string>
+                       </property>
+                       <property name="text">
+                        <string/>
+                       </property>
+                       <property name="pixmap">
+                        <pixmap>../../shared/icons/material/opacity.svg</pixmap>
+                       </property>
+                       <property name="iconName" stdset="0">
+                        <string>opacity</string>
+                       </property>
+                       <property name="iconSize" stdset="0">
+                        <number>20</number>
+                       </property>
+                      </widget>
+                     </item>
+                     <item>
+                      <widget class="QLabel" name="label_point_opacity_separator">
+                       <property name="text">
+                        <string>:</string>
+                       </property>
+                      </widget>
+                     </item>
+                     <item>
+                      <widget class="QSpinBox" name="spin_point_opacity">
+                       <property name="toolTip">
+                        <string>Opacity: transparent to opaque</string>
+                       </property>
+                       <property name="suffix">
+                        <string>%</string>
+                       </property>
+                       <property name="maximum">
+                        <number>100</number>
+                       </property>
+                       <property name="singleStep">
+                        <number>10</number>
+                       </property>
+                       <property name="value">
+                        <number>100</number>
+                       </property>
+                      </widget>
+                     </item>
+                    </layout>
+                   </widget>
+                  </item>
                  </layout>
                 </widget>
                 <widget class="QWidget" name="page_fill_color_mapped">
@@ -948,7 +1039,7 @@
                    <verstretch>0</verstretch>
                   </sizepolicy>
                  </property>
-                 <layout class="QVBoxLayout" name="layout_fill_color_mapped" stretch="0,0,1">
+                 <layout class="QVBoxLayout" name="layout_fill_color_mapped" stretch="0,1">
                   <property name="spacing">
                    <number>6</number>
                   </property>
@@ -985,37 +1076,24 @@
                       </property>
                      </widget>
                     </item>
-                   </layout>
-                  </item>
-                  <item>
-                   <layout class="QHBoxLayout" name="layout_point_color_mode">
                     <item>
-                     <widget class="QRadioButton" name="radio_points_categorical">
-                      <property name="toolTip">
-                       <string>One color per category</string>
-                      </property>
-                      <property name="text">
-                       <string>categorical</string>
-                      </property>
-                      <property name="checked">
-                       <bool>true</bool>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QRadioButton" name="radio_points_continuous">
-                      <property name="sizePolicy">
-                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                        <horstretch>0</horstretch>
-                        <verstretch>0</verstretch>
-                       </sizepolicy>
+                     <widget class="QComboBox" name="combo_point_color_mode">
+                      <property name="accessibleName">
+                       <string>Color mapping</string>
                       </property>
                       <property name="toolTip">
-                       <string>Color gradient by value</string>
+                       <string>Interpret values as discrete colors or a gradient</string>
                       </property>
-                      <property name="text">
-                       <string>continuous</string>
-                      </property>
+                      <item>
+                       <property name="text">
+                        <string>Discrete</string>
+                       </property>
+                      </item>
+                      <item>
+                       <property name="text">
+                        <string>Gradient</string>
+                       </property>
+                      </item>
                      </widget>
                     </item>
                    </layout>
@@ -1044,7 +1122,7 @@
                         <property name="minimumSize">
                          <size>
                           <width>0</width>
-                          <height>148</height>
+                          <height>0</height>
                          </size>
                         </property>
                         <property name="toolTip">
@@ -1111,8 +1189,8 @@
                        <number>0</number>
                       </property>
                       <item alignment="Qt::AlignmentFlag::AlignTop">
-                       <widget class="QWidget" name="widget" native="true">
-                        <layout class="QHBoxLayout" name="horizontalLayout_6">
+                       <widget class="QWidget" name="panel_point_gradient" native="true">
+                        <layout class="QVBoxLayout" name="layout_point_gradient_editor">
                          <property name="spacing">
                           <number>3</number>
                          </property>
@@ -1129,97 +1207,82 @@
                           <number>0</number>
                          </property>
                          <item>
-                          <widget class="QToolButton" name="button_point_gradient_start_color">
-                           <property name="sizePolicy">
-                            <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                             <horstretch>0</horstretch>
-                             <verstretch>0</verstretch>
-                            </sizepolicy>
+                          <layout class="QHBoxLayout" name="layout_point_gradient_values" stretch="1,1,1">
+                           <property name="spacing">
+                            <number>0</number>
                            </property>
-                           <property name="minimumSize">
-                            <size>
-                             <width>22</width>
-                             <height>22</height>
-                            </size>
+                           <property name="leftMargin">
+                            <number>0</number>
                            </property>
-                           <property name="maximumSize">
-                            <size>
-                             <width>22</width>
-                             <height>22</height>
-                            </size>
+                           <property name="rightMargin">
+                            <number>0</number>
                            </property>
-                           <property name="toolTip">
-                            <string>Low-value color</string>
-                           </property>
-                           <property name="text">
-                            <string/>
-                           </property>
-                           <property name="icon">
-                            <iconset>
-                             <normaloff>../../shared/icons/material/appearance.svg</normaloff>../../shared/icons/material/appearance.svg</iconset>
-                           </property>
-                           <property name="iconName" stdset="0">
-                            <string>appearance</string>
-                           </property>
-                          </widget>
+                           <item>
+                            <widget class="QLabel" name="label_point_gradient_start_value">
+                             <property name="text">
+                              <string>—</string>
+                             </property>
+                             <property name="alignment">
+                              <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
+                             </property>
+                             <property name="accessibleName">
+                              <string>Gradient start value</string>
+                             </property>
+                            </widget>
+                           </item>
+                           <item>
+                            <widget class="QLabel" name="label_point_gradient_middle_value">
+                             <property name="text">
+                              <string>—</string>
+                             </property>
+                             <property name="alignment">
+                              <set>Qt::AlignmentFlag::AlignHCenter|Qt::AlignmentFlag::AlignVCenter</set>
+                             </property>
+                             <property name="accessibleName">
+                              <string>Gradient middle value</string>
+                             </property>
+                            </widget>
+                           </item>
+                           <item>
+                            <widget class="QLabel" name="label_point_gradient_end_value">
+                             <property name="text">
+                              <string>—</string>
+                             </property>
+                             <property name="alignment">
+                              <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+                             </property>
+                             <property name="accessibleName">
+                              <string>Gradient end value</string>
+                             </property>
+                            </widget>
+                           </item>
+                          </layout>
                          </item>
-                         <item alignment="Qt::AlignmentFlag::AlignVCenter">
+                         <item>
                           <widget class="QFrame" name="frame_point_gradient_preview">
-                           <property name="sizePolicy">
-                            <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                             <horstretch>0</horstretch>
-                             <verstretch>0</verstretch>
-                            </sizepolicy>
-                           </property>
                            <property name="minimumSize">
                             <size>
                              <width>0</width>
-                             <height>22</height>
+                             <height>52</height>
                             </size>
                            </property>
                            <property name="maximumSize">
                             <size>
                              <width>16777215</width>
-                             <height>22</height>
+                             <height>52</height>
                             </size>
+                           </property>
+                           <property name="focusPolicy">
+                            <enum>Qt::FocusPolicy::StrongFocus</enum>
+                           </property>
+                           <property name="accessibleName">
+                            <string>Editable point color gradient</string>
+                           </property>
+                           <property name="accessibleDescription">
+                            <string>Click to add a stop. Drag to move. Double-click to change color. Right-click or Delete to remove. Arrow keys move the selected stop.</string>
                            </property>
                            <property name="frameShape">
                             <enum>QFrame::Shape::NoFrame</enum>
-                           </property>
-                          </widget>
-                         </item>
-                         <item>
-                          <widget class="QToolButton" name="button_point_gradient_end_color">
-                           <property name="sizePolicy">
-                            <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                             <horstretch>0</horstretch>
-                             <verstretch>0</verstretch>
-                            </sizepolicy>
-                           </property>
-                           <property name="minimumSize">
-                            <size>
-                             <width>22</width>
-                             <height>22</height>
-                            </size>
-                           </property>
-                           <property name="maximumSize">
-                            <size>
-                             <width>22</width>
-                             <height>22</height>
-                            </size>
-                           </property>
-                           <property name="toolTip">
-                            <string>High-value color</string>
-                           </property>
-                           <property name="text">
-                            <string/>
-                           </property>
-                           <property name="icon">
-                            <iconset>
-                             <normaloff>../../shared/icons/material/appearance.svg</normaloff>../../shared/icons/material/appearance.svg</iconset>
-                           </property>
-                           <property name="iconName" stdset="0">
-                            <string>appearance</string>
                            </property>
                           </widget>
                          </item>
@@ -1239,7 +1302,7 @@
                    <verstretch>0</verstretch>
                   </sizepolicy>
                  </property>
-                 <layout class="QVBoxLayout" name="layout_fill_color_conditional" stretch="1,0">
+                 <layout class="QVBoxLayout" name="layout_fill_color_conditional" stretch="0,1">
                   <property name="spacing">
                    <number>6</number>
                   </property>
@@ -1256,59 +1319,7 @@
                    <number>0</number>
                   </property>
                   <item>
-                   <widget class="QTableWidget" name="table_fill_color_conditions">
-                    <property name="minimumSize">
-                     <size>
-                      <width>0</width>
-                      <height>0</height>
-                     </size>
-                    </property>
-                    <property name="toolTip">
-                     <string>Right-click a rule for options</string>
-                    </property>
-                    <property name="showGrid">
-                     <bool>false</bool>
-                    </property>
-                    <property name="gridStyle">
-                     <enum>Qt::PenStyle::NoPen</enum>
-                    </property>
-                    <property name="rowCount">
-                     <number>0</number>
-                    </property>
-                    <property name="columnCount">
-                     <number>3</number>
-                    </property>
-                    <attribute name="horizontalHeaderStretchLastSection">
-                     <bool>true</bool>
-                    </attribute>
-                    <attribute name="verticalHeaderVisible">
-                     <bool>false</bool>
-                    </attribute>
-                    <attribute name="verticalHeaderMinimumSectionSize">
-                     <number>12</number>
-                    </attribute>
-                    <attribute name="verticalHeaderDefaultSectionSize">
-                     <number>18</number>
-                    </attribute>
-                    <column>
-                     <property name="text">
-                      <string>color</string>
-                     </property>
-                    </column>
-                    <column>
-                     <property name="text">
-                      <string>all</string>
-                     </property>
-                    </column>
-                    <column>
-                     <property name="text">
-                      <string>condition</string>
-                     </property>
-                    </column>
-                   </widget>
-                  </item>
-                  <item alignment="Qt::AlignmentFlag::AlignBottom">
-                   <widget class="QWidget" name="widget" native="true">
+                   <widget class="QWidget" name="panel_fill_color_condition_builder" native="true">
                     <layout class="QHBoxLayout" name="layout_fill_color_condition_builder">
                      <property name="spacing">
                       <number>6</number>
@@ -1395,78 +1406,545 @@
                     </layout>
                    </widget>
                   </item>
+                  <item>
+                   <widget class="QTableWidget" name="table_fill_color_conditions">
+                    <property name="minimumSize">
+                     <size>
+                      <width>0</width>
+                      <height>0</height>
+                     </size>
+                    </property>
+                    <property name="toolTip">
+                     <string>Right-click a rule for options</string>
+                    </property>
+                    <property name="showGrid">
+                     <bool>false</bool>
+                    </property>
+                    <property name="gridStyle">
+                     <enum>Qt::PenStyle::NoPen</enum>
+                    </property>
+                    <property name="rowCount">
+                     <number>0</number>
+                    </property>
+                    <property name="columnCount">
+                     <number>3</number>
+                    </property>
+                    <attribute name="horizontalHeaderStretchLastSection">
+                     <bool>true</bool>
+                    </attribute>
+                    <attribute name="verticalHeaderVisible">
+                     <bool>false</bool>
+                    </attribute>
+                    <attribute name="verticalHeaderMinimumSectionSize">
+                     <number>12</number>
+                    </attribute>
+                    <attribute name="verticalHeaderDefaultSectionSize">
+                     <number>18</number>
+                    </attribute>
+                    <column>
+                     <property name="text">
+                      <string>color</string>
+                     </property>
+                    </column>
+                    <column>
+                     <property name="text">
+                      <string>all</string>
+                     </property>
+                    </column>
+                    <column>
+                     <property name="text">
+                      <string>condition</string>
+                     </property>
+                    </column>
+                   </widget>
+                  </item>
                  </layout>
                 </widget>
+               </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="poin_opacity" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <layout class="QHBoxLayout" name="layout_point_opacity" stretch="0,0,0,1">
+                 <property name="spacing">
+                  <number>0</number>
+                 </property>
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                 <item alignment="Qt::AlignmentFlag::AlignBottom">
+                  <widget class="QWidget" name="panel_point_gradient_actions" native="true">
+                   <layout class="QHBoxLayout" name="layout_point_gradient_actions">
+                    <property name="leftMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="spacing">
+                     <number>6</number>
+                    </property>
+                    <item>
+                     <widget class="QToolButton" name="button_point_gradient_picker">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/color_swatch.svg</normaloff>../../shared/icons/material/color_swatch.svg</iconset>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                      <property name="toolTip">
+                       <string>Choose colors</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Choose color preset</string>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>color_swatch</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QComboBox" name="combo_point_gradient_presets">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="placeholderText">
+                       <string>Custom</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Point gradient preset</string>
+                      </property>
+                      <property name="sizeAdjustPolicy">
+                       <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                      </property>
+                      <property name="minimumContentsLength">
+                       <number>8</number>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QToolButton" name="button_point_gradient_save">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Save this gradient</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Save point color gradient</string>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/save.svg</normaloff>../../shared/icons/material/save.svg</iconset>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>save</string>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QToolButton" name="button_point_gradient_reverse">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Reverse gradient</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Reverse point color gradient</string>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/flip.svg</normaloff>../../shared/icons/material/flip.svg</iconset>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>flip</string>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                     </widget>
+                    </item>
+                    <property name="topMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>0</number>
+                    </property>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item alignment="Qt::AlignmentFlag::AlignBottom">
+                  <widget class="QWidget" name="panel_table_point_colors_palette" native="true">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <layout class="QHBoxLayout" name="layout_table_point_colors_palette_actions">
+                    <property name="spacing">
+                     <number>6</number>
+                    </property>
+                    <property name="leftMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="topMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>0</number>
+                    </property>
+                    <item>
+                     <widget class="QToolButton" name="button_table_point_colors_palette_picker">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/color_swatch.svg</normaloff>../../shared/icons/material/color_swatch.svg</iconset>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                      <property name="toolTip">
+                       <string>Choose colors</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Choose color preset</string>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>color_swatch</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QComboBox" name="combo_table_point_colors_palette">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="placeholderText">
+                       <string>Custom</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Point color palette</string>
+                      </property>
+                      <property name="sizeAdjustPolicy">
+                       <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                      </property>
+                      <property name="minimumContentsLength">
+                       <number>0</number>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QToolButton" name="button_point_palette_save">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Save this palette</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Save color palette</string>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/save.svg</normaloff>../../shared/icons/material/save.svg</iconset>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>save</string>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item alignment="Qt::AlignmentFlag::AlignBottom">
+                  <widget class="QWidget" name="panel_table_fill_color_conditions_palette" native="true">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <layout class="QHBoxLayout" name="layout_table_fill_color_conditions_palette_actions">
+                    <property name="spacing">
+                     <number>6</number>
+                    </property>
+                    <property name="leftMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="topMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>0</number>
+                    </property>
+                    <item>
+                     <widget class="QToolButton" name="button_table_fill_color_conditions_palette_picker">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/color_swatch.svg</normaloff>../../shared/icons/material/color_swatch.svg</iconset>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                      <property name="toolTip">
+                       <string>Choose colors</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Choose color preset</string>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>color_swatch</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QComboBox" name="combo_table_fill_color_conditions_palette">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="placeholderText">
+                       <string>Custom</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Conditional point color palette</string>
+                      </property>
+                      <property name="sizeAdjustPolicy">
+                       <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                      </property>
+                      <property name="minimumContentsLength">
+                       <number>0</number>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QToolButton" name="button_fill_conditions_palette_save">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Save this palette</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Save color palette</string>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/save.svg</normaloff>../../shared/icons/material/save.svg</iconset>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>save</string>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="spacer_point_palette_opacity">
+                   <property name="orientation">
+                    <enum>Qt::Orientation::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>6</width>
+                     <height>0</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                </layout>
                </widget>
               </item>
              </layout>
             </widget>
            </item>
-           <item alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignBottom">
-            <widget class="QWidget" name="poin_opacity" native="true">
-             <layout class="QHBoxLayout" name="layout_point_opacity">
-              <property name="spacing">
-               <number>0</number>
-              </property>
-              <property name="leftMargin">
-               <number>0</number>
-              </property>
-              <property name="topMargin">
-               <number>0</number>
-              </property>
-              <property name="rightMargin">
-               <number>0</number>
-              </property>
-              <property name="bottomMargin">
-               <number>0</number>
-              </property>
-              <item>
-               <widget class="QLabel" name="label_point_opacity_icon">
-                <property name="toolTip">
-                 <string>point opacity</string>
-                </property>
-                <property name="text">
-                 <string/>
-                </property>
-                <property name="pixmap">
-                 <pixmap>../../shared/icons/material/opacity.svg</pixmap>
-                </property>
-                <property name="iconName" stdset="0">
-                 <string>opacity</string>
-                </property>
-                <property name="iconSize" stdset="0">
-                 <number>20</number>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QLabel" name="label_point_opacity_separator">
-                <property name="text">
-                 <string>:</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QSpinBox" name="spin_point_opacity">
-                <property name="toolTip">
-                 <string>Opacity: transparent to opaque</string>
-                </property>
-                <property name="suffix">
-                 <string>%</string>
-                </property>
-                <property name="maximum">
-                 <number>100</number>
-                </property>
-                <property name="singleStep">
-                 <number>10</number>
-                </property>
-                <property name="value">
-                 <number>100</number>
-                </property>
-               </widget>
-              </item>
-             </layout>
-            </widget>
+           <item>
+            <spacer name="spacer_point_color_bottom">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>0</width>
+               <height>0</height>
+              </size>
+             </property>
+            </spacer>
            </item>
           </layout>
          </widget>
@@ -1482,16 +1960,16 @@
           </property>
           <layout class="QVBoxLayout" name="layout_appearance_borders">
            <property name="spacing">
-            <number>12</number>
+            <number>9</number>
            </property>
            <property name="leftMargin">
             <number>0</number>
            </property>
            <property name="topMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <property name="rightMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <property name="bottomMargin">
             <number>0</number>
@@ -1505,29 +1983,29 @@
               </sizepolicy>
              </property>
              <property name="frameShape">
-              <enum>QFrame::Shape::StyledPanel</enum>
+              <enum>QFrame::Shape::NoFrame</enum>
              </property>
              <property name="frameShadow">
               <enum>QFrame::Shadow::Raised</enum>
              </property>
              <property name="surfaceRole" stdset="0">
-              <string>group</string>
+              <string>view</string>
              </property>
              <layout class="QVBoxLayout" name="layout_border_width_controls">
               <property name="spacing">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="leftMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="topMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="rightMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="bottomMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <item>
                <widget class="QWidget" name="group_icon_border_width" native="true">
@@ -1829,29 +2307,29 @@
               </sizepolicy>
              </property>
              <property name="frameShape">
-              <enum>QFrame::Shape::StyledPanel</enum>
+              <enum>QFrame::Shape::NoFrame</enum>
              </property>
              <property name="frameShadow">
               <enum>QFrame::Shadow::Sunken</enum>
              </property>
              <property name="surfaceRole" stdset="0">
-              <string>group</string>
+              <string>view</string>
              </property>
-             <layout class="QVBoxLayout" name="layout_border_color_controls">
+             <layout class="QVBoxLayout" name="layout_border_color_controls" stretch="0,0,1,0">
               <property name="spacing">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="leftMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="topMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="rightMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="bottomMargin">
-               <number>6</number>
+               <number>0</number>
               </property>
               <item>
                <widget class="QWidget" name="border_color_header" native="true">
@@ -2021,7 +2499,7 @@
                 </property>
                </widget>
               </item>
-              <item alignment="Qt::AlignmentFlag::AlignTop">
+              <item>
                <widget class="QStackedWidget" name="stack_border_color">
                 <property name="minimumSize">
                  <size>
@@ -2033,7 +2511,7 @@
                  <number>2</number>
                 </property>
                 <widget class="QWidget" name="page_border_color_uniform">
-                 <layout class="QHBoxLayout" name="layout_border_color_uniform">
+                 <layout class="QHBoxLayout" name="layout_border_color_uniform" stretch="0,1,0">
                   <property name="spacing">
                    <number>0</number>
                   </property>
@@ -2047,10 +2525,10 @@
                    <number>0</number>
                   </property>
                   <property name="bottomMargin">
-                   <number>0</number>
+                   <number>4</number>
                   </property>
-                  <item alignment="Qt::AlignmentFlag::AlignLeft">
-                   <widget class="QWidget" name="widget" native="true">
+                  <item alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+                   <widget class="QWidget" name="panel_uniform_border_color" native="true">
                     <layout class="QHBoxLayout" name="horizontalLayout_9">
                      <property name="spacing">
                       <number>6</number>
@@ -2117,6 +2595,91 @@
                     </layout>
                    </widget>
                   </item>
+                  <item>
+                   <spacer name="spacer_border_single_color_opacity">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>6</width>
+                      <height>0</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QWidget" name="panel_border_color_opacity" native="true">
+                    <property name="sizePolicy">
+                     <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                      <horstretch>0</horstretch>
+                      <verstretch>0</verstretch>
+                     </sizepolicy>
+                    </property>
+                    <layout class="QHBoxLayout" name="layout_border_color_opacity_controls">
+                     <property name="spacing">
+                      <number>0</number>
+                     </property>
+                     <property name="leftMargin">
+                      <number>0</number>
+                     </property>
+                     <property name="topMargin">
+                      <number>0</number>
+                     </property>
+                     <property name="rightMargin">
+                      <number>0</number>
+                     </property>
+                     <property name="bottomMargin">
+                      <number>0</number>
+                     </property>
+                     <item>
+                      <widget class="QLabel" name="label_border_opacity_icon">
+                       <property name="toolTip">
+                        <string>Border opacity</string>
+                       </property>
+                       <property name="text">
+                        <string/>
+                       </property>
+                       <property name="pixmap">
+                        <pixmap>../../shared/icons/material/opacity.svg</pixmap>
+                       </property>
+                       <property name="iconName" stdset="0">
+                        <string>opacity</string>
+                       </property>
+                       <property name="iconSize" stdset="0">
+                        <number>20</number>
+                       </property>
+                      </widget>
+                     </item>
+                     <item>
+                      <widget class="QLabel" name="label_border_opacity_separator">
+                       <property name="text">
+                        <string>:</string>
+                       </property>
+                      </widget>
+                     </item>
+                     <item>
+                      <widget class="QSpinBox" name="spin_border_opacity">
+                       <property name="toolTip">
+                        <string>Opacity: transparent to opaque</string>
+                       </property>
+                       <property name="suffix">
+                        <string>%</string>
+                       </property>
+                       <property name="maximum">
+                        <number>100</number>
+                       </property>
+                       <property name="singleStep">
+                        <number>10</number>
+                       </property>
+                       <property name="value">
+                        <number>100</number>
+                       </property>
+                      </widget>
+                     </item>
+                    </layout>
+                   </widget>
+                  </item>
                  </layout>
                 </widget>
                 <widget class="QWidget" name="page_border_color_mapped">
@@ -2126,7 +2689,7 @@
                    <verstretch>0</verstretch>
                   </sizepolicy>
                  </property>
-                 <layout class="QVBoxLayout" name="layout_border_color_mapped">
+                 <layout class="QVBoxLayout" name="layout_border_color_mapped" stretch="0,1">
                   <property name="spacing">
                    <number>6</number>
                   </property>
@@ -2163,37 +2726,24 @@
                       </property>
                      </widget>
                     </item>
-                   </layout>
-                  </item>
-                  <item>
-                   <layout class="QHBoxLayout" name="layout_border_color_mode">
                     <item>
-                     <widget class="QRadioButton" name="radio_borders_categorical">
-                      <property name="toolTip">
-                       <string>One border color per category</string>
-                      </property>
-                      <property name="text">
-                       <string>categorical</string>
-                      </property>
-                      <property name="checked">
-                       <bool>true</bool>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QRadioButton" name="radio_borders_continuous">
-                      <property name="sizePolicy">
-                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                        <horstretch>0</horstretch>
-                        <verstretch>0</verstretch>
-                       </sizepolicy>
+                     <widget class="QComboBox" name="combo_border_color_mode">
+                      <property name="accessibleName">
+                       <string>Color mapping</string>
                       </property>
                       <property name="toolTip">
-                       <string>Border gradient by value</string>
+                       <string>Interpret values as discrete colors or a gradient</string>
                       </property>
-                      <property name="text">
-                       <string>continuous</string>
-                      </property>
+                      <item>
+                       <property name="text">
+                        <string>Discrete</string>
+                       </property>
+                      </item>
+                      <item>
+                       <property name="text">
+                        <string>Gradient</string>
+                       </property>
+                      </item>
                      </widget>
                     </item>
                    </layout>
@@ -2222,7 +2772,7 @@
                         <property name="minimumSize">
                          <size>
                           <width>0</width>
-                          <height>148</height>
+                          <height>0</height>
                          </size>
                         </property>
                         <property name="toolTip">
@@ -2289,8 +2839,8 @@
                        <number>0</number>
                       </property>
                       <item alignment="Qt::AlignmentFlag::AlignTop">
-                       <widget class="QWidget" name="widget" native="true">
-                        <layout class="QHBoxLayout" name="horizontalLayout_10">
+                       <widget class="QWidget" name="panel_border_gradient" native="true">
+                        <layout class="QVBoxLayout" name="layout_border_gradient_editor">
                          <property name="spacing">
                           <number>3</number>
                          </property>
@@ -2307,85 +2857,82 @@
                           <number>0</number>
                          </property>
                          <item>
-                          <widget class="QToolButton" name="button_border_gradient_start_color">
-                           <property name="minimumSize">
-                            <size>
-                             <width>22</width>
-                             <height>22</height>
-                            </size>
+                          <layout class="QHBoxLayout" name="layout_border_gradient_values" stretch="1,1,1">
+                           <property name="spacing">
+                            <number>0</number>
                            </property>
-                           <property name="maximumSize">
-                            <size>
-                             <width>22</width>
-                             <height>22</height>
-                            </size>
+                           <property name="leftMargin">
+                            <number>0</number>
                            </property>
-                           <property name="toolTip">
-                            <string>Low-value color</string>
+                           <property name="rightMargin">
+                            <number>0</number>
                            </property>
-                           <property name="text">
-                            <string/>
-                           </property>
-                           <property name="icon">
-                            <iconset>
-                             <normaloff>../../shared/icons/material/appearance.svg</normaloff>../../shared/icons/material/appearance.svg</iconset>
-                           </property>
-                           <property name="iconName" stdset="0">
-                            <string>appearance</string>
-                           </property>
-                          </widget>
+                           <item>
+                            <widget class="QLabel" name="label_border_gradient_start_value">
+                             <property name="text">
+                              <string>—</string>
+                             </property>
+                             <property name="alignment">
+                              <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
+                             </property>
+                             <property name="accessibleName">
+                              <string>Gradient start value</string>
+                             </property>
+                            </widget>
+                           </item>
+                           <item>
+                            <widget class="QLabel" name="label_border_gradient_middle_value">
+                             <property name="text">
+                              <string>—</string>
+                             </property>
+                             <property name="alignment">
+                              <set>Qt::AlignmentFlag::AlignHCenter|Qt::AlignmentFlag::AlignVCenter</set>
+                             </property>
+                             <property name="accessibleName">
+                              <string>Gradient middle value</string>
+                             </property>
+                            </widget>
+                           </item>
+                           <item>
+                            <widget class="QLabel" name="label_border_gradient_end_value">
+                             <property name="text">
+                              <string>—</string>
+                             </property>
+                             <property name="alignment">
+                              <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+                             </property>
+                             <property name="accessibleName">
+                              <string>Gradient end value</string>
+                             </property>
+                            </widget>
+                           </item>
+                          </layout>
                          </item>
                          <item>
                           <widget class="QFrame" name="frame_border_gradient_preview">
-                           <property name="sizePolicy">
-                            <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                             <horstretch>0</horstretch>
-                             <verstretch>0</verstretch>
-                            </sizepolicy>
-                           </property>
                            <property name="minimumSize">
                             <size>
                              <width>0</width>
-                             <height>22</height>
+                             <height>52</height>
                             </size>
                            </property>
                            <property name="maximumSize">
                             <size>
                              <width>16777215</width>
-                             <height>22</height>
+                             <height>52</height>
                             </size>
+                           </property>
+                           <property name="focusPolicy">
+                            <enum>Qt::FocusPolicy::StrongFocus</enum>
+                           </property>
+                           <property name="accessibleName">
+                            <string>Editable border color gradient</string>
+                           </property>
+                           <property name="accessibleDescription">
+                            <string>Click to add a stop. Drag to move. Double-click to change color. Right-click or Delete to remove. Arrow keys move the selected stop.</string>
                            </property>
                            <property name="frameShape">
                             <enum>QFrame::Shape::NoFrame</enum>
-                           </property>
-                          </widget>
-                         </item>
-                         <item>
-                          <widget class="QToolButton" name="button_border_gradient_end_color">
-                           <property name="minimumSize">
-                            <size>
-                             <width>22</width>
-                             <height>22</height>
-                            </size>
-                           </property>
-                           <property name="maximumSize">
-                            <size>
-                             <width>22</width>
-                             <height>22</height>
-                            </size>
-                           </property>
-                           <property name="toolTip">
-                            <string>High-value color</string>
-                           </property>
-                           <property name="text">
-                            <string/>
-                           </property>
-                           <property name="icon">
-                            <iconset>
-                             <normaloff>../../shared/icons/material/appearance.svg</normaloff>../../shared/icons/material/appearance.svg</iconset>
-                           </property>
-                           <property name="iconName" stdset="0">
-                            <string>appearance</string>
                            </property>
                           </widget>
                          </item>
@@ -2405,7 +2952,7 @@
                    <verstretch>0</verstretch>
                   </sizepolicy>
                  </property>
-                 <layout class="QVBoxLayout" name="layout_border_color_conditional">
+                 <layout class="QVBoxLayout" name="layout_border_color_conditional" stretch="0,1">
                   <property name="spacing">
                    <number>6</number>
                   </property>
@@ -2421,58 +2968,6 @@
                   <property name="bottomMargin">
                    <number>0</number>
                   </property>
-                  <item>
-                   <widget class="QTableWidget" name="table_border_color_conditions">
-                    <property name="minimumSize">
-                     <size>
-                      <width>0</width>
-                      <height>0</height>
-                     </size>
-                    </property>
-                    <property name="toolTip">
-                     <string>Right-click a rule for options</string>
-                    </property>
-                    <property name="showGrid">
-                     <bool>false</bool>
-                    </property>
-                    <property name="gridStyle">
-                     <enum>Qt::PenStyle::NoPen</enum>
-                    </property>
-                    <property name="rowCount">
-                     <number>0</number>
-                    </property>
-                    <property name="columnCount">
-                     <number>3</number>
-                    </property>
-                    <attribute name="horizontalHeaderStretchLastSection">
-                     <bool>true</bool>
-                    </attribute>
-                    <attribute name="verticalHeaderVisible">
-                     <bool>false</bool>
-                    </attribute>
-                    <attribute name="verticalHeaderMinimumSectionSize">
-                     <number>12</number>
-                    </attribute>
-                    <attribute name="verticalHeaderDefaultSectionSize">
-                     <number>18</number>
-                    </attribute>
-                    <column>
-                     <property name="text">
-                      <string>color</string>
-                     </property>
-                    </column>
-                    <column>
-                     <property name="text">
-                      <string>all</string>
-                     </property>
-                    </column>
-                    <column>
-                     <property name="text">
-                      <string>condition</string>
-                     </property>
-                    </column>
-                   </widget>
-                  </item>
                   <item>
                    <layout class="QHBoxLayout" name="layout_border_color_condition_builder">
                     <property name="spacing">
@@ -2547,78 +3042,545 @@
                     </item>
                    </layout>
                   </item>
+                  <item>
+                   <widget class="QTableWidget" name="table_border_color_conditions">
+                    <property name="minimumSize">
+                     <size>
+                      <width>0</width>
+                      <height>0</height>
+                     </size>
+                    </property>
+                    <property name="toolTip">
+                     <string>Right-click a rule for options</string>
+                    </property>
+                    <property name="showGrid">
+                     <bool>false</bool>
+                    </property>
+                    <property name="gridStyle">
+                     <enum>Qt::PenStyle::NoPen</enum>
+                    </property>
+                    <property name="rowCount">
+                     <number>0</number>
+                    </property>
+                    <property name="columnCount">
+                     <number>3</number>
+                    </property>
+                    <attribute name="horizontalHeaderStretchLastSection">
+                     <bool>true</bool>
+                    </attribute>
+                    <attribute name="verticalHeaderVisible">
+                     <bool>false</bool>
+                    </attribute>
+                    <attribute name="verticalHeaderMinimumSectionSize">
+                     <number>12</number>
+                    </attribute>
+                    <attribute name="verticalHeaderDefaultSectionSize">
+                     <number>18</number>
+                    </attribute>
+                    <column>
+                     <property name="text">
+                      <string>color</string>
+                     </property>
+                    </column>
+                    <column>
+                     <property name="text">
+                      <string>all</string>
+                     </property>
+                    </column>
+                    <column>
+                     <property name="text">
+                      <string>condition</string>
+                     </property>
+                    </column>
+                   </widget>
+                  </item>
                  </layout>
                 </widget>
+               </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="panel_border_opacity" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <layout class="QHBoxLayout" name="layout_border_opacity" stretch="0,0,0,1">
+                 <property name="spacing">
+                  <number>0</number>
+                 </property>
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                 <item alignment="Qt::AlignmentFlag::AlignBottom">
+                  <widget class="QWidget" name="panel_border_gradient_actions" native="true">
+                   <layout class="QHBoxLayout" name="layout_border_gradient_actions">
+                    <property name="leftMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="spacing">
+                     <number>6</number>
+                    </property>
+                    <item>
+                     <widget class="QToolButton" name="button_border_gradient_picker">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/color_swatch.svg</normaloff>../../shared/icons/material/color_swatch.svg</iconset>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                      <property name="toolTip">
+                       <string>Choose colors</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Choose color preset</string>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>color_swatch</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QComboBox" name="combo_border_gradient_presets">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="placeholderText">
+                       <string>Custom</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Border gradient preset</string>
+                      </property>
+                      <property name="sizeAdjustPolicy">
+                       <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                      </property>
+                      <property name="minimumContentsLength">
+                       <number>8</number>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QToolButton" name="button_border_gradient_save">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Save this gradient</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Save border color gradient</string>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/save.svg</normaloff>../../shared/icons/material/save.svg</iconset>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>save</string>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QToolButton" name="button_border_gradient_reverse">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Reverse gradient</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Reverse border color gradient</string>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/flip.svg</normaloff>../../shared/icons/material/flip.svg</iconset>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>flip</string>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                     </widget>
+                    </item>
+                    <property name="topMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>0</number>
+                    </property>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item alignment="Qt::AlignmentFlag::AlignBottom">
+                  <widget class="QWidget" name="panel_table_border_colors_palette" native="true">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <layout class="QHBoxLayout" name="layout_table_border_colors_palette_actions">
+                    <property name="spacing">
+                     <number>6</number>
+                    </property>
+                    <property name="leftMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="topMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>0</number>
+                    </property>
+                    <item>
+                     <widget class="QToolButton" name="button_table_border_colors_palette_picker">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/color_swatch.svg</normaloff>../../shared/icons/material/color_swatch.svg</iconset>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                      <property name="toolTip">
+                       <string>Choose colors</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Choose color preset</string>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>color_swatch</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QComboBox" name="combo_table_border_colors_palette">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="placeholderText">
+                       <string>Custom</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Border color palette</string>
+                      </property>
+                      <property name="sizeAdjustPolicy">
+                       <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                      </property>
+                      <property name="minimumContentsLength">
+                       <number>0</number>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QToolButton" name="button_border_palette_save">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Save this palette</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Save color palette</string>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/save.svg</normaloff>../../shared/icons/material/save.svg</iconset>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>save</string>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item alignment="Qt::AlignmentFlag::AlignBottom">
+                  <widget class="QWidget" name="panel_table_border_color_conditions_palette" native="true">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <layout class="QHBoxLayout" name="layout_table_border_color_conditions_palette_actions">
+                    <property name="spacing">
+                     <number>6</number>
+                    </property>
+                    <property name="leftMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="topMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>0</number>
+                    </property>
+                    <item>
+                     <widget class="QToolButton" name="button_table_border_color_conditions_palette_picker">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/color_swatch.svg</normaloff>../../shared/icons/material/color_swatch.svg</iconset>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                      <property name="toolTip">
+                       <string>Choose colors</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Choose color preset</string>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>color_swatch</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QComboBox" name="combo_table_border_color_conditions_palette">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="placeholderText">
+                       <string>Custom</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Conditional border color palette</string>
+                      </property>
+                      <property name="sizeAdjustPolicy">
+                       <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                      </property>
+                      <property name="minimumContentsLength">
+                       <number>0</number>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QToolButton" name="button_border_conditions_palette_save">
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>22</width>
+                        <height>22</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Save this palette</string>
+                      </property>
+                      <property name="accessibleName">
+                       <string>Save color palette</string>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normaloff>../../shared/icons/material/save.svg</normaloff>../../shared/icons/material/save.svg</iconset>
+                      </property>
+                      <property name="iconName" stdset="0">
+                       <string>save</string>
+                      </property>
+                      <property name="toolButtonStyle">
+                       <enum>Qt::ToolButtonStyle::ToolButtonIconOnly</enum>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="spacer_border_palette_opacity">
+                   <property name="orientation">
+                    <enum>Qt::Orientation::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>6</width>
+                     <height>0</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                </layout>
                </widget>
               </item>
              </layout>
             </widget>
            </item>
-           <item alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignBottom">
-            <widget class="QWidget" name="widget" native="true">
-             <layout class="QHBoxLayout" name="layout_border_opacity">
-              <property name="spacing">
-               <number>0</number>
-              </property>
-              <property name="leftMargin">
-               <number>0</number>
-              </property>
-              <property name="topMargin">
-               <number>0</number>
-              </property>
-              <property name="rightMargin">
-               <number>0</number>
-              </property>
-              <property name="bottomMargin">
-               <number>0</number>
-              </property>
-              <item>
-               <widget class="QLabel" name="label_border_opacity_icon">
-                <property name="toolTip">
-                 <string>border opacity</string>
-                </property>
-                <property name="text">
-                 <string/>
-                </property>
-                <property name="pixmap">
-                 <pixmap>../../shared/icons/material/opacity.svg</pixmap>
-                </property>
-                <property name="iconName" stdset="0">
-                 <string>opacity</string>
-                </property>
-                <property name="iconSize" stdset="0">
-                 <number>20</number>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QLabel" name="label_border_opacity_separator">
-                <property name="text">
-                 <string>:</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QSpinBox" name="spin_border_opacity">
-                <property name="toolTip">
-                 <string>Opacity: transparent to opaque</string>
-                </property>
-                <property name="suffix">
-                 <string>%</string>
-                </property>
-                <property name="maximum">
-                 <number>100</number>
-                </property>
-                <property name="singleStep">
-                 <number>10</number>
-                </property>
-                <property name="value">
-                 <number>100</number>
-                </property>
-               </widget>
-              </item>
-             </layout>
-            </widget>
+           <item>
+            <spacer name="spacer_border_color_bottom">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>0</width>
+               <height>0</height>
+              </size>
+             </property>
+            </spacer>
            </item>
           </layout>
          </widget>
@@ -2634,16 +3596,16 @@
           </property>
           <layout class="QVBoxLayout" name="layout_appearance_previews">
            <property name="spacing">
-            <number>12</number>
+            <number>9</number>
            </property>
            <property name="leftMargin">
             <number>0</number>
            </property>
            <property name="topMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <property name="rightMargin">
-            <number>6</number>
+            <number>4</number>
            </property>
            <property name="bottomMargin">
             <number>0</number>
@@ -2663,29 +3625,29 @@
               </size>
              </property>
              <property name="frameShape">
-              <enum>QFrame::Shape::StyledPanel</enum>
+              <enum>QFrame::Shape::NoFrame</enum>
              </property>
              <property name="frameShadow">
               <enum>QFrame::Shadow::Sunken</enum>
              </property>
              <property name="surfaceRole" stdset="0">
-              <string>group</string>
+              <string>view</string>
              </property>
              <layout class="QVBoxLayout" name="layout_fill_color_controls_2">
               <property name="spacing">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="leftMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="topMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="rightMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="bottomMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <item>
                <widget class="QWidget" name="point_color_header_2" native="true">
@@ -2807,7 +3769,7 @@
                     <item>
                      <widget class="QLabel" name="label_point_color_icon_3">
                       <property name="toolTip">
-                       <string>Previews coloring</string>
+                       <string>Preview background color</string>
                       </property>
                       <property name="text">
                        <string/>
@@ -2848,7 +3810,7 @@
                     </sizepolicy>
                    </property>
                    <property name="toolTip">
-                    <string>Choose background color for Previews</string>
+                    <string>Choose the preview background color</string>
                    </property>
                   </widget>
                  </item>
@@ -2900,7 +3862,7 @@
                     <item>
                      <widget class="QLabel" name="label_frame_opacity_icon_2">
                       <property name="toolTip">
-                       <string>Previews coloring intensity</string>
+                       <string>Preview background color intensity</string>
                       </property>
                       <property name="text">
                        <string/>
@@ -2929,7 +3891,7 @@
                  <item>
                   <widget class="QSpinBox" name="spin_preview_fill_opacity">
                    <property name="toolTip">
-                    <string>Previews coloring intensity</string>
+                    <string>Preview background color intensity</string>
                    </property>
                    <property name="suffix">
                     <string>%</string>
@@ -3000,7 +3962,7 @@
                        <item>
                         <widget class="QLabel" name="label_frame_opacity_icon_3">
                          <property name="toolTip">
-                          <string>Previews body opacity</string>
+                          <string>Preview content opacity</string>
                          </property>
                          <property name="text">
                           <string/>
@@ -3029,7 +3991,7 @@
                     <item>
                      <widget class="QSpinBox" name="spin_body_opacity">
                       <property name="toolTip">
-                       <string>Previews body opacity</string>
+                       <string>Preview content opacity</string>
                       </property>
                       <property name="suffix">
                        <string>%</string>
@@ -3066,29 +4028,29 @@
               </sizepolicy>
              </property>
              <property name="frameShape">
-              <enum>QFrame::Shape::StyledPanel</enum>
+              <enum>QFrame::Shape::NoFrame</enum>
              </property>
              <property name="frameShadow">
               <enum>QFrame::Shadow::Sunken</enum>
              </property>
              <property name="surfaceRole" stdset="0">
-              <string>group</string>
+              <string>view</string>
              </property>
              <layout class="QVBoxLayout" name="layout_border_color_controls_2">
               <property name="spacing">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="leftMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="topMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="rightMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <property name="bottomMargin">
-               <number>6</number>
+               <number>4</number>
               </property>
               <item>
                <widget class="QWidget" name="border_color_header_2" native="true">
@@ -3198,7 +4160,7 @@
                  <item>
                   <widget class="QLabel" name="label_preview_border_color_icon">
                    <property name="toolTip">
-                    <string>Previews frame coloring</string>
+                    <string>Preview border color</string>
                    </property>
                    <property name="text">
                     <string/>
@@ -3230,7 +4192,7 @@
                     </sizepolicy>
                    </property>
                    <property name="toolTip">
-                    <string>Choose border color for Previews</string>
+                    <string>Choose the preview border color</string>
                    </property>
                   </widget>
                  </item>
@@ -3300,7 +4262,7 @@
                           </sizepolicy>
                          </property>
                          <property name="toolTip">
-                          <string>Previews frame width</string>
+                          <string>Preview border width</string>
                          </property>
                          <property name="text">
                           <string/>
@@ -3341,7 +4303,7 @@
                        </sizepolicy>
                       </property>
                       <property name="toolTip">
-                       <string>Previews frame width</string>
+                       <string>Preview border width</string>
                       </property>
                       <property name="minimum">
                        <number>1</number>
@@ -3409,7 +4371,7 @@
                        <item>
                         <widget class="QLabel" name="label_frame_opacity_icon">
                          <property name="toolTip">
-                          <string>Previews frame opacity</string>
+                          <string>Preview border opacity</string>
                          </property>
                          <property name="text">
                           <string/>
@@ -3438,7 +4400,7 @@
                     <item>
                      <widget class="QSpinBox" name="spin_frame_opacity">
                       <property name="toolTip">
-                       <string>Previews frame opacity</string>
+                       <string>Preview border opacity</string>
                       </property>
                       <property name="suffix">
                        <string>%</string>

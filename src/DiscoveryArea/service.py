@@ -18,8 +18,6 @@ from DiscoveryArea.domain import (
     ItemMediaSource,
     PinnedAnnotation,
     PolygonArea,
-    PolygonAreaMetadataWritePreview,
-    PolygonAreaMetadataWriteResult,
     DiscoveryDataset,
     DiscoveryOption,
 )
@@ -86,11 +84,7 @@ class DiscoveryService:
                                    info.loading_min_bytes, info.loading_estimate_bytes)
 
     def discovery_scope_for_option(self, option: DiscoveryOption) -> str:
-        if option.is_random:
-            return "random"
-        if option.discovery_file is not None:
-            return str(option.discovery_file.resolve())
-        return str(option.key)
+        return option.scope
 
     def polygon_area_repository_for_project(self, project: "Project") -> PolygonAreaRepository:
         return PolygonAreaRepository(project.paths.state / "discovery_areas.db")
@@ -199,50 +193,6 @@ class DiscoveryService:
         count = groups.save_memberships(group.group_id, member_metadata_ids, "replace")
         return group_set.name, group.name, count
 
-    def save_polygon_areas_as_groups(
-        self,
-        *,
-        project: "Project",
-        areas: list[PolygonArea],
-        group_set_id: str | None,
-        new_group_set_name: str,
-        mode: str,
-        priority_area_ids: list[str],
-    ) -> tuple[str, int, int]:
-        groups = self.metadata_group_service_for_project(project)
-        if not group_set_id:
-            group_set = groups.create_group_set(new_group_set_name, mode)
-            group_set_id = group_set.group_set_id
-        else:
-            group_set = next(
-                (item for item in groups.list_group_sets() if item.group_set_id == group_set_id),
-                None,
-            )
-            if group_set is None:
-                raise ValueError("The selected group set no longer exists.")
-        existing = {item.name.casefold(): item for item in groups.list_groups(group_set_id)}
-        group_by_area_id = {}
-        for area in areas:
-            group = existing.get(area.label.casefold())
-            if group is None:
-                group = groups.create_group(group_set_id, area.label)
-                existing[area.label.casefold()] = group
-            group_by_area_id[area.area_id] = group
-        area_by_id = {area.area_id: area for area in areas}
-        ordered = [area_by_id[value] for value in priority_area_ids if value in area_by_id]
-        present = {area.area_id for area in ordered}
-        ordered.extend(area for area in areas if area.area_id not in present)
-        if group_set.mode.value == "exclusive":
-            ordered = list(reversed(ordered))
-        for area in ordered:
-            groups.save_memberships(
-                group_by_area_id[area.area_id].group_id,
-                area.metadata_ids,
-                "replace",
-            )
-        affected = len({int(value) for area in areas for value in area.metadata_ids})
-        return group_set.name, len(areas), affected
-
     def pin_repository_for_project(self, project: "Project") -> DiscoveryPinFileRepository:
         return DiscoveryPinFileRepository(project.paths.annotations / "discovery_pins")
 
@@ -346,200 +296,6 @@ class DiscoveryService:
 
     def remove_polygon_area(self, *, project: "Project", area_id: str) -> None:
         self.polygon_area_repository_for_project(project).remove_area(area_id=area_id)
-
-    @staticmethod
-    def polygon_area_overlap_count(areas: list[PolygonArea]) -> int:
-        membership_counts: dict[int, int] = {}
-        for area in areas:
-            for metadata_id in set(area.metadata_ids):
-                key = int(metadata_id)
-                membership_counts[key] = membership_counts.get(key, 0) + 1
-        return sum(1 for count in membership_counts.values() if count > 1)
-
-    def preview_polygon_area_metadata_write(
-        self,
-        *,
-        areas: list[PolygonArea],
-        existing_columns: list[str],
-        mode: str,
-        column_name: str = "",
-    ) -> PolygonAreaMetadataWritePreview:
-        normalized_mode = str(mode or "").strip().lower()
-        if normalized_mode not in {"single_label", "non_mutually_exclusive", "multi_label"}:
-            raise ValueError(f"Unsupported area metadata mode: {mode}")
-        binary_columns = self._resolved_area_binary_columns(areas)
-        existing_by_key = {str(column).casefold(): str(column) for column in existing_columns}
-        if normalized_mode == "non_mutually_exclusive":
-            candidates = [column for _area_id, column in binary_columns]
-        else:
-            column = str(column_name or "").strip()
-            candidates = [column] if column else []
-        overwrite_columns = tuple(
-            existing_by_key[column.casefold()]
-            for column in candidates
-            if column.casefold() in existing_by_key
-        )
-        return PolygonAreaMetadataWritePreview(
-            overlap_count=self.polygon_area_overlap_count(areas),
-            binary_columns=tuple(binary_columns),
-            overwrite_columns=overwrite_columns,
-        )
-
-    def write_polygon_areas_to_metadata(
-        self,
-        *,
-        project: "Project",
-        areas: list[PolygonArea],
-        column_name: str,
-        mode: str,
-        priority_area_ids: list[str],
-    ) -> PolygonAreaMetadataWriteResult:
-        normalized_mode = str(mode or "").strip().lower()
-        if normalized_mode not in {"single_label", "non_mutually_exclusive", "multi_label"}:
-            raise ValueError(f"Unsupported area metadata mode: {mode}")
-        column = str(column_name or "").strip()
-        if normalized_mode != "non_mutually_exclusive" and (not column or column.casefold() == "id"):
-            raise ValueError("Choose an editable metadata column name.")
-        area_by_id = {area.area_id: area for area in areas}
-        ordered_areas = [area_by_id[area_id] for area_id in priority_area_ids if area_id in area_by_id]
-        ordered_ids = {area.area_id for area in ordered_areas}
-        ordered_areas.extend(area for area in areas if area.area_id not in ordered_ids)
-
-        repository = MetadataRepository(project.paths.metadata_database, project.paths.metadata_columns)
-        metadata_rows = repository.fetch_rows(order_by="id")
-        metadata_ids = {int(row.id) for row in metadata_rows}
-        overlap_count = self.polygon_area_overlap_count(areas)
-        if normalized_mode == "single_label" and overlap_count > 0 and not priority_area_ids:
-            raise ValueError("Choose an area priority for overlapping single-label memberships.")
-        label_order = ordered_areas if normalized_mode == "single_label" else list(areas)
-        labels_by_id: dict[int, list[str]] = {}
-        for area in label_order:
-            for raw_id in area.metadata_ids:
-                metadata_id = int(raw_id)
-                if metadata_id not in metadata_ids:
-                    continue
-                labels_by_id.setdefault(metadata_id, []).append(area.label)
-
-        existing_columns = {item.name.casefold() for item in repository.list_columns()}
-        updates: dict[int, dict[str, str]] = {}
-        if normalized_mode == "non_mutually_exclusive":
-            binary_columns = self._resolved_area_binary_columns(areas)
-            member_ids_by_column = {
-                binary_column: {int(value) for value in area_by_id[area_id].metadata_ids}
-                for area_id, binary_column in binary_columns
-            }
-            for metadata_id in metadata_ids:
-                updates[metadata_id] = {
-                    binary_column: "1" if metadata_id in member_ids else "0"
-                    for binary_column, member_ids in member_ids_by_column.items()
-                }
-            target_columns = [binary_column for _area_id, binary_column in binary_columns]
-        else:
-            for metadata_id in metadata_ids:
-                labels = labels_by_id.get(metadata_id, [])
-                value = ""
-                if labels:
-                    value = labels[0] if normalized_mode == "single_label" else "; ".join(labels)
-                updates[metadata_id] = {column: value}
-            target_columns = [column]
-        repository.merge_add_columns(
-            updates,
-            [target for target in target_columns if target.casefold() not in existing_columns],
-            "",
-        )
-        overlap_count = sum(1 for labels in labels_by_id.values() if len(labels) > 1)
-        affected_count = sum(1 for labels in labels_by_id.values() if labels)
-        return PolygonAreaMetadataWriteResult(
-            affected_row_count=affected_count,
-            unmatched_row_count=max(0, len(metadata_ids) - affected_count),
-            overlap_count=overlap_count,
-            column_names=tuple(target_columns),
-            mode=normalized_mode,
-        )
-
-    def write_neighbor_group_to_metadata(
-        self,
-        *,
-        project: "Project",
-        column_name: str,
-        member_metadata_ids: tuple[int, ...],
-    ) -> tuple[str, int]:
-        """Store one nearest-neighbor result set as a binary metadata column."""
-
-        requested_column = str(column_name or "").strip()
-        if not requested_column or requested_column.casefold() == "id":
-            raise ValueError("Choose an editable metadata group label.")
-
-        repository = MetadataRepository(
-            project.paths.metadata_database,
-            project.paths.metadata_columns,
-        )
-        columns = repository.list_columns()
-        existing_by_key = {column.name.casefold(): column.name for column in columns}
-        resolved_column = existing_by_key.get(
-            requested_column.casefold(),
-            requested_column,
-        )
-        metadata_ids = set(repository.fetch_ids())
-        member_ids = {
-            int(metadata_id)
-            for metadata_id in member_metadata_ids
-            if int(metadata_id) in metadata_ids
-        }
-        updates = {
-            metadata_id: {
-                resolved_column: "1" if metadata_id in member_ids else "0"
-            }
-            for metadata_id in metadata_ids
-        }
-        repository.merge_add_columns(
-            updates,
-            [] if resolved_column.casefold() in existing_by_key else [resolved_column],
-            "0",
-        )
-        return resolved_column, len(member_ids)
-
-    @staticmethod
-    def _resolved_area_binary_columns(areas: list[PolygonArea]) -> list[tuple[str, str]]:
-        output: list[tuple[str, str]] = []
-        used: set[str] = {"id"}
-        for area in areas:
-            base = str(area.label or "").strip() or "area"
-            candidate = base
-            suffix = 2
-            while candidate.casefold() in used:
-                candidate = f"{base}_{suffix}"
-                suffix += 1
-            used.add(candidate.casefold())
-            output.append((area.area_id, candidate))
-        return output
-
-    def export_polygon_area_members(
-        self,
-        *,
-        project: "Project",
-        area: PolygonArea,
-        destination: Path,
-        export_format: str,
-        include_metadata: bool,
-    ) -> Path:
-        repository = MetadataRepository(project.paths.metadata_database, project.paths.metadata_columns)
-        metadata_columns = [item.name for item in repository.list_columns() if item.name != "id"]
-        metadata_by_id = {int(row.id): row.values for row in repository.fetch_rows(order_by="id")}
-        fieldnames = ["id", *(metadata_columns if include_metadata else [])]
-        rows: list[dict[str, object]] = []
-        for raw_id in sorted({int(value) for value in area.metadata_ids}):
-            row: dict[str, object] = {"id": raw_id}
-            if include_metadata:
-                values = metadata_by_id.get(raw_id, {})
-                row.update({column: str(values.get(column, "")) for column in metadata_columns})
-            rows.append(row)
-        return PolygonAreaRepository.export_member_rows(
-            destination=Path(destination),
-            export_format=export_format,
-            rows=rows,
-            fieldnames=fieldnames,
-        )
 
     def polygon_area_label_exists(
         self,

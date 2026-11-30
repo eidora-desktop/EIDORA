@@ -7,10 +7,10 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from DiscoveryArea.presets_repository import PresetEntry
+from DiscoveryArea.presets_repository import PresetEntry, PresetRepository
 from shared.qt.item_views import PANEL_ITEM_ROW_HEIGHT, clear_list_items, configure_panel_item_view
 from shared.qt.panel_controller import UiPanelController
-from shared.qt.ui_loader import load_ui
+from shared.qt.name_dialog import NameDialogController
 from shared.qt.widgets import require_child
 
 
@@ -42,9 +42,9 @@ class SnapshotsPanelController(UiPanelController):
         configure_panel_item_view(self._list)
         self._empty_click_filter = _SnapshotListClickFilter(self._list)
         self._add_button = require_child(self._widget, QtWidgets.QPushButton, "button_add_snapshot")
-        self._options_button = require_child(self._widget, QtWidgets.QToolButton, "button_snapshots_options")
+        self._options_button = require_child(self._widget, QtWidgets.QPushButton, "button_snapshots_options")
         self._size_spin = require_child(self._widget, QtWidgets.QSpinBox, "spin_snapshot_thumbnail_size")
-        self._dialog: QtWidgets.QWidget | None = None
+        self._name_dialog: NameDialogController | None = None
         self._entries: list[PresetEntry] = []
         self._preferred_snapshot_path: Path | None = None
         self._update_buttons: dict[str, QtWidgets.QPushButton] = {}
@@ -66,8 +66,8 @@ class SnapshotsPanelController(UiPanelController):
         QtWidgets.QApplication.instance().paletteChanged.connect(self._refresh_preview_theme)
 
     def set_project(self, project) -> None:
-        if project is not self._project and self._dialog is not None:
-            self._dialog.close()
+        if project is not self._project and self._name_dialog is not None:
+            self._name_dialog.dialog.close()
         super().set_project(project)
         enabled = project is not None
         self._add_button.setEnabled(enabled)
@@ -80,8 +80,9 @@ class SnapshotsPanelController(UiPanelController):
             QtWidgets.QApplication.instance().paletteChanged.disconnect(self._refresh_preview_theme)
         except (RuntimeError, TypeError):
             pass
-        if self._dialog is not None:
-            self._dialog.close()
+        if self._name_dialog is not None:
+            self._name_dialog.dispose()
+            self._name_dialog = None
 
     def set_snapshot_entries(self, entries: list[PresetEntry]) -> None:
         self._entries = list(entries)
@@ -268,46 +269,18 @@ class SnapshotsPanelController(UiPanelController):
         return QtGui.QIcon(self._snapshot_pixmap(snapshot_path, min(icon_size.width(), icon_size.height())))
 
     def _open_snapshot_save_dialog(self) -> None:
-        if self._dialog is not None:
-            require_child(self._dialog, QtWidgets.QLineEdit, "edit_preset_name").clear()
-            self._dialog.show()
-            self._dialog.raise_()
-            self._dialog.activateWindow()
-            return
-        self._dialog = load_ui(self.package, "ui/save_preset_dialog.ui", self._widget)
-        self._dialog.setWindowTitle("save new snapshot")
-        warning = self._dialog.findChild(QtWidgets.QLabel, "label_preset_exists_warning")
-        edit = self._dialog.findChild(QtWidgets.QLineEdit, "edit_preset_name")
-        button_box = self._dialog.findChild(QtWidgets.QDialogButtonBox, "button_box_preset_dialog")
-        ok_button = button_box.button(QtWidgets.QDialogButtonBox.StandardButton.Ok) if button_box is not None else None
-        if warning is not None:
-            warning.setText("snapshot label exists already")
-            warning.hide()
+        if self._name_dialog is None:
+            self._name_dialog = NameDialogController(
+                "Save Snapshot", parent=self._widget,
+                existing_names=lambda: [entry.label for entry in self._entries],
+                normalize=PresetRepository.label_key,
+                on_accept=self._accept_snapshot_save,
+            )
+        self._name_dialog.edit.clear()
+        self._name_dialog.show()
 
-        def _validate() -> None:
-            label = str(edit.text() if edit is not None else "").strip()
-            exists = any(entry.label.lower() == label.lower() for entry in self._entries)
-            if warning is not None:
-                warning.setVisible(bool(label) and exists)
-            if ok_button is not None:
-                ok_button.setEnabled(bool(label) and not exists)
-
-        if edit is not None:
-            edit.textChanged.connect(lambda _text: _validate())
-        if button_box is not None:
-            button_box.accepted.connect(self._accept_snapshot_save)
-            button_box.rejected.connect(self._dialog.close)
-        _validate()
-        self._dialog.show()
-
-    def _accept_snapshot_save(self) -> None:
-        label = ""
-        if self._dialog is not None:
-            edit = self._dialog.findChild(QtWidgets.QLineEdit, "edit_preset_name")
-            label = str(edit.text() if edit is not None else "").strip()
-            self._dialog.close()
-        if not label:
-            return
+    def _accept_snapshot_save(self, label: str) -> None:
+        self._name_dialog.dialog.close()
         if callable(self._save_current_callback):
             ok = bool(self._save_current_callback(label))
             if ok:
@@ -339,8 +312,6 @@ class SnapshotsPanelController(UiPanelController):
         self._action_update_selected = self._menu.addAction("Overwrite Snapshot")
         self._action_update_selected.triggered.connect(self._update_selected_snapshot)
         self._options_button.setMenu(self._menu)
-        self._options_button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        self._options_button.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
         self._refresh_menu()
 
     def _refresh_menu(self) -> None:
@@ -436,4 +407,5 @@ class SnapshotsPanelController(UiPanelController):
     @staticmethod
     def _snapshot_timestamp_tooltip(entry: PresetEntry) -> str:
         timestamp = entry.created_at if entry.created_at is not None else entry.modified_at
-        return f"Created: {datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d %H:%M:%S')}"
+        label = "Created" if entry.created_at is not None else "Modified"
+        return f"{label}: {datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d %H:%M:%S')}"

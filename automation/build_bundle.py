@@ -11,7 +11,6 @@ import sys
 from pathlib import Path
 
 from resource_inventory import inventory
-from fetch_starter_collection import fetch
 from onnx_bundle import validate_cuda_bundle
 
 
@@ -112,14 +111,12 @@ def build(
     max_mib: float | None = None,
 ) -> Path:
     root = Path(__file__).resolve().parents[1]
-    starter_archive = fetch(root)
     inventory(root)
     work_dir = work_dir.resolve()
     output_dir = output_dir.resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
     environment = dict(os.environ)
-    environment["EIDORA_STARTER_ARCHIVE"] = str(starter_archive)
     environment["EIDORA_NATIVE_STAGE"] = str(native_stage.resolve())
     if app_icon is not None:
         if not app_icon.is_file():
@@ -153,25 +150,21 @@ def build(
     report = _file_manifest(bundle)
     report_path = output_dir / "bundle-inventory.json"
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    starter_entries = [entry for entry in report["files"] if entry["path"].endswith("/project/resources/" + starter_archive.name)]
-    starter_manifest = json.loads((root / "src/project/resources/starter-collection.json").read_text())
-    if (len(starter_entries) != 1
-            or starter_entries[0]["bytes"] != starter_manifest["archive_bytes"]
-            or starter_entries[0]["sha256"] != starter_manifest["sha256"]):
-        raise RuntimeError("The bundle must contain exactly one verified starter archive.")
-    measured_mib = (report["total_bytes"] - starter_entries[0]["bytes"]) / (1024 * 1024)
-    print(f"Starter archive: {starter_entries[0]['bytes'] / 1024**2:.1f} MiB (separate from application budget)")
+    if any('project/resources/MET_Example' in entry['path'] and entry['path'].endswith('.zip')
+           for entry in report['files']):
+        raise RuntimeError("The MET example must be downloaded on demand, not bundled.")
+    measured_mib = report["total_bytes"] / (1024 * 1024)
     print("Largest bundled files (uncompressed MiB):", flush=True)
     for entry in sorted(report["files"], key=lambda entry: entry["bytes"], reverse=True)[:30]:
         print(f"  {entry['bytes'] / (1024 * 1024):8.1f}  {entry['path']}", flush=True)
     if max_mib is not None and measured_mib > max_mib:
         raise RuntimeError(
-            f"Application size {measured_mib:.1f} MiB (excluding the verified starter archive) "
+            f"Application size {measured_mib:.1f} MiB "
             f"exceeds the {max_mib:.1f} MiB release budget"
         )
     print(
         f"Built {bundle} with {report['file_count']} files "
-        f"({measured_mib:.1f} MiB application plus the pinned starter archive)."
+        f"({measured_mib:.1f} MiB application)."
     )
     return bundle
 

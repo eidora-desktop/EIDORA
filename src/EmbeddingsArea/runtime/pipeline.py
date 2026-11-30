@@ -349,8 +349,8 @@ class EmbeddingPipeline:
                         resource_transitions.append(details)
                         _emit_status(status_callback,
                                      f'Batch {inference_size}: {details["reason"]} '
-                                     f'(thermal={state.thermal}, available RAM={state.available // 1024**2} MiB, '
-                                     f'worker RSS={state.resident // 1024**2} MiB).')
+                                     f'(thermal={state.thermal}, available RAM={state.available // 1000**2} MB, '
+                                     f'worker RSS={state.resident // 1000**2} MB).')
                     previous_resource = resource_key
                     if tuner is not None and (throttle.active or state.reduce):
                         tuner.suspend()
@@ -404,7 +404,7 @@ class EmbeddingPipeline:
             if phase_callback:
                 phase_callback("persistence")
             event("saving", len(inputs))
-            _emit_status(status_callback, "Finalizing embedding artifact...")
+            _emit_status(status_callback, 'Saving vector data…')
             manifest = artifact_store.read_manifest()
             manifest["provenance"]["batching"] = {
                 "mode": batch_mode.casefold(), "requested_size": config.batch_size,
@@ -438,7 +438,7 @@ class EmbeddingPipeline:
             if progress_callback is not None:
                 progress_callback(100)
             event("complete", len(inputs))
-            _emit_status(status_callback, "Embedding artifact saved.")
+            _emit_status(status_callback, 'Vector data saved.')
             if (profile is not None and tuner is not None and tuner.profile_size is not None
                     and successful_batches.get(tuner.profile_size, 0) >= 4):
                 try:
@@ -451,7 +451,7 @@ class EmbeddingPipeline:
                 artifact_path=artifact_path,
             )
         finally:
-            _emit_status(status_callback, "Releasing model runtime...")
+            _emit_status(status_callback, 'Releasing model resources…')
             adapter.close()
             if profile is not None:
                 profile.close()

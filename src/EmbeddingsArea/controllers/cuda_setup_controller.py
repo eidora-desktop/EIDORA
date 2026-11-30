@@ -136,8 +136,8 @@ class _SetupDialog(QtCore.QObject):
         self.status.setText(
             "GPU support is already downloaded. Check that it works with your NVIDIA GPU."
             if installed_runtime() else
-            f"Download {size / 1024**3:.2f} GiB of NVIDIA GPU support? "
-            "Allow 5 GiB of free disk space during setup. CPU execution needs no download. "
+            f"Download {size / 1000**3:.2f} GB of NVIDIA GPU support? "
+            "Allow 5.4 GB of free disk space during setup. CPU execution needs no download. "
             "Requires NVIDIA driver 570.65+ on Windows or 570.26+ on Linux. "
             "NVIDIA runtime license files are included with the download."
         )

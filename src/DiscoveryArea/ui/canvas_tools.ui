@@ -81,13 +81,13 @@
           <number>6</number>
          </property>
          <property name="leftMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="topMargin">
           <number>0</number>
          </property>
          <property name="rightMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="bottomMargin">
           <number>6</number>
@@ -107,7 +107,7 @@
             <cursorShape>PointingHandCursor</cursorShape>
            </property>
            <property name="toolTip">
-            <string>pan mode</string>
+            <string>Drag to move the canvas</string>
            </property>
            <property name="text">
             <string/>
@@ -142,7 +142,7 @@
             <cursorShape>PointingHandCursor</cursorShape>
            </property>
            <property name="toolTip">
-            <string>item selection</string>
+            <string>Select items on the canvas</string>
            </property>
            <property name="text">
             <string/>
@@ -180,7 +180,7 @@
             <cursorShape>PointingHandCursor</cursorShape>
            </property>
            <property name="toolTip">
-            <string>zoom mode</string>
+            <string>Zoom the canvas</string>
            </property>
            <property name="text">
             <string/>
@@ -218,7 +218,7 @@
             <cursorShape>PointingHandCursor</cursorShape>
            </property>
            <property name="toolTip">
-            <string>lasso selection</string>
+            <string>Draw a lasso to select items</string>
            </property>
            <property name="text">
             <string/>
@@ -266,16 +266,16 @@
           <number>6</number>
          </property>
          <property name="leftMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="topMargin">
           <number>6</number>
          </property>
          <property name="rightMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <property name="bottomMargin">
-          <number>6</number>
+          <number>4</number>
          </property>
          <item>
           <widget class="QToolButton" name="button_fit_screen">
@@ -292,7 +292,7 @@
             <cursorShape>PointingHandCursor</cursorShape>
            </property>
            <property name="toolTip">
-            <string>fit center</string>
+            <string>Fit the projection in the view</string>
            </property>
            <property name="text">
             <string/>
@@ -321,7 +321,7 @@
             <cursorShape>PointingHandCursor</cursorShape>
            </property>
            <property name="toolTip">
-            <string>locate point</string>
+            <string>Find an item on the canvas</string>
            </property>
            <property name="text">
             <string/>
@@ -356,7 +356,7 @@
             <cursorShape>PointingHandCursor</cursorShape>
            </property>
            <property name="toolTip">
-            <string>background color</string>
+            <string>Choose the canvas background color</string>
            </property>
            <property name="text">
             <string/>
@@ -385,7 +385,7 @@
             <string>Quick canvas export</string>
            </property>
            <property name="toolTip">
-            <string>quick canvas export</string>
+            <string>Export the current canvas view</string>
            </property>
            <property name="text">
             <string/>

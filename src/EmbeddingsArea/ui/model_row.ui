@@ -152,7 +152,7 @@
                <bool>false</bool>
               </property>
               <property name="toolTip">
-               <string>Model options</string>
+               <string>Open model options</string>
               </property>
               <property name="accessibleName">
                <string>Model options</string>

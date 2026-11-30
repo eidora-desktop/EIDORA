@@ -1,10 +1,13 @@
 """Preview table dependencies and remove them with recoverable local rollback."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 import json
+import re
 import shutil
 import sqlite3
 import uuid
+
+from filelock import FileLock, Timeout
 
 from MetadataArea.importing.dependencies import _projection_references, _references
 from MetadataArea.table_repository import MetadataTableRepository
@@ -14,15 +17,56 @@ from shared.persistence.json_store import write_json
 
 def _copy_database(source, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(source)) as reader, closing(sqlite3.connect(destination)) as writer:
+    with closing(sqlite3.connect(Path(source).resolve().as_uri()+'?mode=ro', uri=True)) as reader, closing(sqlite3.connect(destination)) as writer:
         reader.backup(writer)
+
+
+@contextmanager
+def _table_removal_lock(root):
+    directory=Path(root)/'.recovery'
+    if directory.is_symlink() or getattr(directory,'is_junction',lambda: False)():
+        raise ValueError('Recovery cannot follow a linked folder.')
+    directory.mkdir(parents=True,exist_ok=True)
+    lock_path=directory/'table-removal.lock'
+    if lock_path.is_symlink():
+        raise ValueError('Recovery cannot follow a linked lock file.')
+    # Keep the tiny lock file stable across processes; only recovery copies expire.
+    lock=FileLock(lock_path,timeout=0)
+    try:
+        lock.acquire()
+    except Timeout as exc:
+        raise ValueError('A metadata table operation is already in progress. Try again after it finishes.') from exc
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 def recover_table_removals(root):
     """Called at project open before any repositories start reading the project."""
+    if not (Path(root)/'.recovery').exists():
+        return
+    with _table_removal_lock(root):
+        _recover_table_removals(root)
+
+
+def _recover_table_removals(root):
+    """Caller holds the lock; directories without a journal never changed data."""
     directory = Path(root)/'.recovery'
-    for journal in directory.glob('table-*/journal.json'):
+    for operation in directory.iterdir():
+        if not re.fullmatch(r'table-[0-9a-f]{32}',operation.name):
+            continue
+        if operation.is_symlink() or getattr(operation,'is_junction',lambda: False)() or not operation.is_dir():
+            raise ValueError('Invalid metadata recovery folder.')
+        journal=operation/'journal.json'
+        if journal.is_symlink():
+            raise ValueError('Invalid metadata recovery journal.')
+        if not journal.exists():
+            shutil.rmtree(operation)
+            continue
         payload=json.loads(journal.read_text(encoding='utf-8'))
+        if payload.get('phase') not in {'prepared','complete'}:
+            raise ValueError('Invalid metadata recovery phase.')
         for relative in [*payload['databases'], *payload['files']]:
             if Path(relative).is_absolute() or not (Path(root)/relative).resolve().is_relative_to(Path(root).resolve()):
                 raise ValueError('Invalid path in table recovery journal.')
@@ -164,6 +208,11 @@ class MetadataTableDeletionService:
                                  tuple((path,*value) for path,value in fingerprints.items()))
 
     def apply(self, plan):
+        with _table_removal_lock(self.project.root):
+            _recover_table_removals(self.project.root)
+            self._apply(plan)
+
+    def _apply(self, plan):
         for path,size,mtime in plan.fingerprints:
             try:
                 stat=path.stat()
@@ -178,11 +227,11 @@ class MetadataTableDeletionService:
         root=self.project.root.resolve()
         directory=root/'.recovery'/f'table-{uuid.uuid4().hex}'
         databases={self.store.database} | {database for database,_,_ in plan.statements}
-        for database in databases:_copy_database(database,directory/'databases'/database.relative_to(root))
         journal={'phase':'prepared','databases':[str(path.relative_to(root)) for path in databases],
                  'files':[str(path.relative_to(root)) for path in plan.files]}
-        write_json(directory/'journal.json',journal)
         try:
+            for database in databases:_copy_database(database,directory/'databases'/database.relative_to(root))
+            write_json(directory/'journal.json',journal)
             for path in plan.files:
                 destination=directory/'files'/path.relative_to(root)
                 destination.parent.mkdir(parents=True,exist_ok=True)
@@ -194,6 +243,6 @@ class MetadataTableDeletionService:
             self.store.delete(plan.table_id)
             journal['phase']='complete';write_json(directory/'journal.json',journal)
         except BaseException:
-            recover_table_removals(root)
+            _recover_table_removals(root)
             raise
         shutil.rmtree(directory)

@@ -4,12 +4,142 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
-- Detect macOS Qt SDK paths by their framework contents so the native renderer uses the selected PySide runtime regardless of SDK folder names.
-
 ## 0.3.0 — Prepared
 
 First public release. Earlier versions were development prototypes; compatibility
 with projects saved by those versions is not guaranteed.
+
+- Open New Projection at a compact height for normal controls, expand only for Advanced parameters, and restore the compact height when Advanced is collapsed.
+
+- Match New Projection’s reserved spaces to Run Clustering: show name errors in the footer, reserve no hidden feedback space, and fit short assessment messages to their text.
+
+- Remove the empty assessment-message gap in New Projection, giving that space back to parameters while keeping the window and action buttons stationary.
+
+- Match New Projection to Run Clustering's form spacing, parameter tables and separate footer; keep the window size stable through method changes, advanced settings and assessment updates, with scrolling for longer content.
+
+- Keep New Projection parameter rows unselectable, use the shared parameter-checkbox rendering in both themes, and standardize processing buttons to “Restore defaults”.
+
+- Add an Incremental checkbox to PCA projections for batch fitting, with mode-aware settings, memory assessment and saved methods reports.
+
+- Give Media Source, Preview Assets, Models, and Vector Data matching half-width defaults in their workspaces, while preserving user-adjusted and saved splitter sizes.
+
+- Rename Figures’ “stretch plots” option to “stretch fit” and enable it for new templates. Use whole-pixel controls and round final text, spacing and line measurements before layout and rendering, so adding subplots keeps displayed values consistent with preview and export without rounding saved design values.
+
+- Give new figure templates whole-pixel defaults with map mode enabled, tighter margins, readable labels, and 1050 × 800 publication, 1920 × 1080 presentation, and 800 × 600 animation canvases. Start new animations at 200 ms per frame while retaining existing saved settings.
+
+- Expand Vector Data’s PCA tab into Reduction with PCA/Incremental PCA, UMAP and Metric MDS, compact Designer-owned parameter tables, source lineage and method-specific reports. Show only essential settings, keep Reset defaults beside a concise vector-size estimate, keep an editable name for the new dataset, and record the internal seed and MDS fitting defaults in technical details. Keep reduction guidance in tooltips, match the clustering dialog’s parameter styling, separate the bottom action area and keep one compact height across tabs without letting scrollable views add surplus space around Restore defaults. Always save reductions as new vector datasets, preserving originals for separate deletion, resolve duplicate names automatically with numbered suffixes, and warn about insufficient MDS memory only after execution is requested, and let cancelled or failed reduction cards start again from their saved source; share PCA fitting with optional per-run clustering preparation.
+
+- Shorten prompts, hints, tours and recovery guidance; remove redundant status acknowledgements, name confirmation actions, and keep error diagnostics in expandable details.
+
+- Remove redundant control tooltips, shorten help to its useful details, and show repeated data values only when the displayed text is clipped.
+
+- Remove combobox tooltips that repeat option labels or visible palette counts; retain compatibility warnings and other additional information.
+
+- Delay interface tooltips by 1,000 ms, including when moving between controls, while preserving Discovery item preview timing.
+
+- Clarify tooltips across workspaces, explain model preparation and advanced clustering/projection settings, distinguish UMAP memory behavior by version, add help for importing, linking, PCA and storage relocation, and keep action and metric tooltips consistent with the current state.
+
+- Disable row selection in all Figures parameter tables while keeping parameter controls interactive.
+
+- Display storage sizes, memory estimates, and resource messages in decimal KB, MB, GB, and TB throughout the UI, preserving existing memory limits in bytes.
+
+- Add a subtle theme-aware shadow to the shared naming box while keeping its contents opaque, its position stable, and the full shadow within window/screen bounds.
+
+- Keep the naming popup in place when warnings or button labels change; center only when opening and retain window/screen edge protection.
+
+- Download the MET example from EIDORA’s public GitHub release on demand instead of bundling it. Show the download option and storage sizes inside the empty Project Chooser, without a startup pop-up. Delete the ZIP after extraction or failed/cancelled setup; keep only the project.
+
+- Allow edited custom palettes and gradients to overwrite their saved preset or save under a new name. Prefill the selected custom name, show an inline overwrite warning, preserve unused palette colors, and retain colors already applied elsewhere.
+
+- Preserve Settings section containers and navigation bindings when saving the form in Qt Designer, and show the theme-aware EIDORA wordmark in its sidebar.
+
+- Give the shared naming box a lighter overlay background in dark mode while preserving its current light-mode colors.
+
+- Compact fill and border color controls into swatch preview pickers with their existing categories and Custom section; keep the toolbar inside each color group, place Single opacity beside the hex field and the Custom builder above the table, and remove table-header icons. Show Discrete/Gradient only when both are available, with full-width gradients, inward-facing endpoint handles, and the mapped projection's start, midpoint and end values.
+
+- Use a centered monochrome EIDORA e in miniature windows for the Settings appearance previews, with a split light/dark System preview.
+
+- Save edited categorical colors as named Custom palettes shared across projects, fills, borders, and conditional mappings; place palette controls below the table beside opacity, with a save icon beside each picker enabled only while colors differ from their pre-edit values.
+
+- Add Okabe–Ito, Tol Bright, and Tableau 10 beside the original Krzywinski categorical palette; extend EIDORA styles to 60 colors, raise the metadata limit to 60, and use grouped palette pickers with five square color previews and capacity explanations. Preserve category colors across reordering, disappearing values, and saved appearance restoration.
+
+- Stop retaining metadata migration backups; use transactional table creation and remove recognized old copies after successful project opening. Clean temporary table-deletion copies after success, failed preparation, or recovered interruption, while protecting active operations and unresolved recovery.
+
+- Allow deleting slicer presets after importing animation frames; retain captured slices and thumbnails when restoring animations without their source preset, while protecting unresolved legacy dependencies.
+
+- Disable row selection in the Export Groups and Add to Metadata preview tables.
+
+- Organize group exports by Items or Groups independently of CSV/TSV/JSON/XML format; offer Lists, True/false columns, and Cluster numbers for Items and Add to Metadata, preserve typed memberships and qualified names, and remove repeated membership rows. Both dialogs remain editable in Designer.
+
+- Let panel ellipsis menus use the same automatic button height as text actions so header separators align across fonts and themes.
+
+- Remove the unused Canvas preset category and stop creating or requiring its project folder.
+
+- Redesign Settings with sidebar navigation, illustrated appearance choices, and visible preset categories. Group storage paths and sizes with move actions on the left and red project/model/cache cleanup actions on the right. Clear rebuildable caches in the background while protecting active embedding caches and refreshing sizes. Show current-project labels, selection scope, shared gradient previews, and a grouped deletion confirmation while retaining protected background operations.
+
+- Unify naming and renaming dialogs across presets, gradients, snapshots, groups, projects, projections, media, vector data and figures with one compact Designer-owned popup centered on the click, consistent action buttons, and inline red duplicate-name validation that respects each naming scope and storage rules. Keep the name row top-aligned, reserve its empty feedback row, and right-align the lasso group’s Include filtered checkbox. Include nearest-neighbor group saving, share duplicate validation with inline setup forms, and reserve queued preview names during renaming. Paint the shared input background and border explicitly to avoid native-frame transparency artifacts; use one clean square outer border without a native shadow, and keep the centered popup within the invoking window and screen.
+
+- Split the Groups panel’s “…” menu into Export Groups and Add to Metadata, each with an independently editable Designer form, group-type tabs, visible inline options, alternating checkbox rows, and a stable full-width preview limited to six rows with Import-style counts; use a per-tab All tri-state checkbox, start parents collapsed, and keep selections across tabs.
+
+- Use section headers without separator lines in Tooltip and Pin Groups tabs.
+
+- Match Pins Preview Assets controls to Tooltip settings with a compact loop icon button and a position dropdown, reducing the panel width while retaining saved positions and playback settings.
+
+- Split Tooltip and Pin field selection into Metadata and Groups tabs; match their field-list heights and preserve selections across both tabs when syncing or refreshing fields.
+
+- Put Metadata first in Discovery field lists; retain incompatible Appearance and Filter options as disabled entries with explanatory tooltips, including numeric and color-mode restrictions.
+
+- Rename the lasso save dialog to “Save Group” and remove its separate area-export action, dialog, and writer; export Manual groups from the Metadata workspace.
+
+- Remove the redundant Lasso “Save as Groups…” action and obsolete area/group-to-metadata dialogs and writers; saved lasso areas continue to create and update their Manual groups automatically.
+
+- Group Discovery field selectors under Clusters, Manual Groups, Nearest Neighbors, and Metadata, with non-selectable headings and separators; use current projection labels and clean NN labels while preserving saved field identities.
+
+- Show saved nearest-neighbor groups in a flat Nearest Neighbors tab with labels, item counts, and rename/remove actions; refresh the list immediately when saving from the Selection dialog.
+
+- Edit continuous point and border gradients directly in Appearance with clickable/draggable color stops, double-click color picking, right-click removal, reversal, and a compact Matplotlib preset combo; save named custom gradients across projects and manage them in Settings; preserve saved gradients and match continuous border colors in figure exports.
+
+- Separate published clustering results and lasso groups into Clusters and Manual tabs in the Groups panel; list only lasso groups under their current projection labels in Manual, matching the Metadata table layout.
+
+- Keep Clustering disclosure arrows neutral by disabling row selection while preserving mouse and keyboard expansion and per-row actions.
+
+- Add Bisecting K-Means and Spectral Clustering with remembered method settings, global CPU budgets, implementation references, and non-blocking guidance for large spectral workloads; no new dependencies.
+
+- Match the Add Filter menu arrow to the Project Chooser’s indicator size and keep it close to the label across platforms.
+
+- Match Appearance settings sections to the recessed content surfaces used by Filters and Transform, removing their raised or sunken frame edges.
+
+- Match Discovery projection rows, including queued and running projections, to the Group Panel’s standard row height.
+
+- Match Vector Data Info/Clusters and Preview Assets detail rows to the Group Panel’s standard table-row height, allowing taller content to grow.
+
+- Distinguish optional PCA from input preparation in clustering progress tooltips, and use a busy indicator during loading, preparation, PCA, and fitting while preserving compact rows.
+
+- Keep mapped and custom color swatches square on every platform by matching their column width to the row height and bypassing native header minimum widths.
+
+- Keep the Transform header and separator spacing stable when its panel grows, placing surplus height below the controls.
+
+- Keep Metadata tabs four pixels below the panel separator on all platforms by ignoring the native macOS tab layout inset.
+
+- Reduce six-pixel panel perimeter margins and gaps above and below panel header separators to four pixels while preserving other internal spacing and padding.
+
+- Match splitter-handle backgrounds to their application area on Windows and Linux in both themes, preserving native macOS painting.
+
+- Give Discovery filter forms consistent margins and compact equal heights based on the tallest minimum required by their current controls.
+
+- Remove stray coloured slider end caps from Discovery range and exact filters while preserving native macOS drawing and the selected-range highlight.
+
+- Stack standard spin-box arrows vertically on Windows and Linux with a compact shared style in both themes, preserving native macOS controls.
+
+- Let Points and Borders color tables shrink to two visible rows before Appearance scrolls, keeping opacity accessible and expanding the tables when space is available.
+
+- Size Discovery's Transform and Filters panels from their embedded controls, including native scrollbar space, so wider platform controls remain visible as rows and fonts change.
+
+- Match the main-window project-menu arrow to the Project Chooser and keep it close to short and long project names across platforms.
+
+- Keep Discovery's Tooltip, Pins, and Previews settings arrows close to their labels with shared cross-platform form spacing.
+
+- Detect macOS Qt SDK paths by their framework contents so the native renderer uses the selected PySide runtime regardless of SDK folder names.
 
 - Prevent delayed Media row resize callbacks from accessing deleted table items after source removal or project switching.
 
@@ -747,7 +877,7 @@ for macOS and Linux. Windows Store packaging was prepared separately.
 - Derive Microsoft Store package versions from the EIDORA release, adding one
   only to the major component (`0.2.0` → `1.2.0.0`). Keep installer filenames
   and Windows executable version properties on the actual application version.
-- Restore automatic MET example creation and opening on first packaged launch,
+- Restore automatic MET example creation and opening on first launch,
   followed by the welcome tour. Keep release self-tests from consuming the
   user's onboarding preference.
 - Update Pillow, certifi, and filelock to patched releases for image-processing,

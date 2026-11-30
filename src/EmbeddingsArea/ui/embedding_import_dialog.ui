@@ -103,7 +103,7 @@
         <item>
          <widget class="QLineEdit" name="edit_name">
           <property name="placeholderText">
-           <string>Name for this vector data</string>
+           <string>Vector data name</string>
           </property>
          </widget>
         </item>
@@ -159,7 +159,7 @@
           <bool>true</bool>
          </property>
          <property name="toolTip">
-          <string>Sample vectors and their automatic Items links.</string>
+          <string>Sample vectors and their automatic Items links</string>
          </property>
         </widget>
        </item>
@@ -249,7 +249,9 @@
        </widget>
       </item>
       <item row="0" column="1">
-       <widget class="QComboBox" name="combo_vector_source" />
+       <widget class="QComboBox" name="combo_vector_source" >
+        <property name="toolTip"><string>Choose the field containing the vectors to import</string></property>
+       </widget>
       </item>
       <item row="1" column="0">
        <widget class="QLabel" name="label_combo_identifier_source">
@@ -259,7 +261,9 @@
        </widget>
       </item>
       <item row="1" column="1">
-       <widget class="QComboBox" name="combo_identifier_source" />
+       <widget class="QComboBox" name="combo_identifier_source" >
+        <property name="toolTip"><string>Choose the identifiers used to link imported vectors to Items</string></property>
+       </widget>
       </item>
       <item row="2" column="0">
        <widget class="QLabel" name="label_identifier_file">
@@ -294,7 +298,9 @@
        </widget>
       </item>
       <item row="3" column="1">
-       <widget class="QComboBox" name="combo_identifier_file_key" />
+       <widget class="QComboBox" name="combo_identifier_file_key" >
+        <property name="toolTip"><string>Choose the identifier field; its values must correspond to the imported vectors</string></property>
+       </widget>
       </item>
       <item row="4" column="0">
        <widget class="QLabel" name="label_edit_sidecar_file">

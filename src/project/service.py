@@ -65,18 +65,12 @@ class ProjectService:
             known = {path for path, _ in records}
             records.extend(record for record in destination._read_recent_project_records() if record[0] not in known)
             destination._write_recent_project_records(records)
-            # Keep completed first-launch setup from running again merely
-            # because the user chose a new default project destination.
-            receipt = self._workspace_root / ".starter-collection.json"
-            target_receipt = destination.workspace_root / receipt.name
-            if receipt.is_file() and not target_receipt.exists():
-                shutil.copy2(receipt, target_receipt)
         self._workspace_root = Path(root)
         self._workspace_root.mkdir(parents=True, exist_ok=True)
         self._recent_projects_file = self._workspace_root / ".recent_projects.json"
 
     def available_project_path(self, name: str, *, parent: Path | None = None) -> Path:
-        return self._next_available_project_path(self._sanitize_name(name), parent=parent)
+        return self._next_available_project_path(self.normalize_name(name), parent=parent)
 
     def create_empty_project(self, name: str, *, parent: Path | None = None) -> Project:
         project = self._create_project_folder(name, parent=parent)
@@ -113,6 +107,8 @@ class ProjectService:
         metadata_repository = self._metadata_repository(project)
         if not metadata_repository.is_initialized():
             raise ValueError("Selected directory is not a valid EIDORA project: missing metadata/metadata.db.")
+        from MetadataArea.table_migration import cleanup_table_storage_backup
+        cleanup_table_storage_backup(path)
         self._record_recent_project(project)
         return project
 
@@ -277,7 +273,7 @@ class ProjectService:
         if not self._metadata_repository(project).is_initialized():
             raise ValueError("Selected directory is not a valid EIDORA project: missing metadata/metadata.db.")
 
-        renamed_name = self._sanitize_name(name)
+        renamed_name = self.normalize_name(name)
         version = max(project.schema_version, read_project_manifest(project.paths.manifest).schema_version)
         write_project_manifest(root, renamed_name, version)
         return Project(name=renamed_name, root=root, schema_version=version)
@@ -324,7 +320,7 @@ class ProjectService:
                 if not any(len(parts) > 1 and parts[1] == PROJECT_MANIFEST_FILENAME for _entry, parts in safe_entries):
                     raise ValueError("Project bundle is missing project.json.")
 
-                target_root = self._next_available_project_path(self._sanitize_name(top_level))
+                target_root = self._next_available_project_path(self.normalize_name(top_level))
                 target_root.mkdir(parents=True, exist_ok=False)
                 try:
                     self._extract_project_bundle_entries(archive, safe_entries, target_root)
@@ -337,7 +333,7 @@ class ProjectService:
         return project
 
     def _create_project_folder(self, name: str, *, parent: Path | None = None) -> Project:
-        project_root = self._next_available_project_path(self._sanitize_name(name), parent=parent)
+        project_root = self._next_available_project_path(self.normalize_name(name), parent=parent)
         self._ensure_project_directories(project_root)
         write_project_manifest(project_root, project_root.name)
         return Project(
@@ -433,7 +429,8 @@ class ProjectService:
         return candidate
 
     @staticmethod
-    def _sanitize_name(name: str) -> str:
+    def normalize_name(name: str) -> str:
+        """Return the stored project name for both validation and publication."""
         cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", name.strip()).strip("_")
         return cleaned or "Project"
 

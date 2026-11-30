@@ -4,6 +4,7 @@ from __future__ import annotations
 from PySide6 import QtCore, QtWidgets
 
 from shared.qt.widgets import delete_removed_widgets
+from shared.qt.tooltip_style import InterfaceTooltipStyle
 
 
 PANEL_ITEM_ROW_HEIGHT = 36
@@ -42,7 +43,7 @@ def configure_parameter_checkbox(checkbox: QtWidgets.QCheckBox) -> None:
 
 
 def _configure_checkable_style(widget: QtWidgets.QWidget) -> None:
-    style = QtWidgets.QStyleFactory.create("Fusion")
+    style = InterfaceTooltipStyle("Fusion")
     style.setParent(widget)
     widget.setStyle(style)
     # A view created lazily can retain the previous native palette when its

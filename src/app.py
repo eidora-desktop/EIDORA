@@ -34,6 +34,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     from shared.qt.branding import install_application_icon
     from shared.qt.theme import install_theme
+    from shared.qt.tooltip_style import InterfaceTooltipStyle
+    from shared.qt.tooltips import install_tooltip_visibility
     from shared.qt.icons import install_icon_palette_refresh
     from shared.qt.keyboard_focus import install_keyboard_focus
     from shared.qt.logging import configure_multimedia_logging
@@ -46,6 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     if app is None:
         application_arguments = sys.argv if argv is None else [sys.argv[0], *arguments]
         app = QtWidgets.QApplication(application_arguments)
+
+    app.setStyle(InterfaceTooltipStyle())
+    install_tooltip_visibility(app)
 
     from shared.qt.garbage_collection import install_gui_garbage_collection
 
@@ -105,12 +110,6 @@ def main(argv: list[str] | None = None) -> int:
         project = None
         if preferences["startup"] == "last_project":
             project = LoadingPanelController().run(project_service.load_last_project, prepare_project)
-        if project is None and getattr(sys, "frozen", False):
-            from MainWindow.controllers.starter_collection_controller import prepare_bundled_starter
-
-            project = prepare_bundled_starter(project_service)
-            if project is not None:
-                LoadingPanelController().run(lambda: project, prepare_project)
         if project is None:
             chooser = ProjectChooserController(project_service, prepare_project=prepare_project)
             try:

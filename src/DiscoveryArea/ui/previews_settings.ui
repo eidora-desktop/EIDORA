@@ -695,7 +695,7 @@
                </size>
               </property>
               <property name="toolTip">
-               <string>automatic</string>
+               <string>Adjust the visible preview limit automatically based on preview size</string>
               </property>
               <property name="text">
                <string/>
@@ -784,7 +784,7 @@
                <string notr="true">font: italic; font-size:10px; color: red;</string>
               </property>
               <property name="text">
-               <string>Careful: Higher density may slow things down</string>
+               <string>Higher preview density may slow the canvas.</string>
               </property>
               <property name="scaledContents">
                <bool>false</bool>

@@ -121,7 +121,7 @@
             </sizepolicy>
            </property>
            <property name="text">
-            <string>Select an image or video source.</string>
+            <string>Choose a media source.</string>
            </property>
            <property name="textFormat">
             <enum>Qt::TextFormat::PlainText</enum>
@@ -273,13 +273,13 @@
          <item>
           <widget class="QPushButton" name="button_reset_parameters">
            <property name="text">
-            <string>Reset defaults</string>
+            <string>Restore defaults</string>
            </property>
            <property name="autoDefault">
             <bool>false</bool>
            </property>
            <property name="toolTip">
-            <string>Restore basic and advanced defaults for this processing option.</string>
+            <string>Restore basic and advanced defaults for this processing option</string>
            </property>
           </widget>
          </item>

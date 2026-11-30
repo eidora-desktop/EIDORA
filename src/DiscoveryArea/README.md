@@ -1,5 +1,12 @@
 # Discovery
 
+PCA projections offer an **Incremental** checkbox, off by default, matching
+Vector Data's Reduction tab. Incremental PCA fits and transforms in bounded
+batches, with approximate results and whitening available under Advanced.
+Standard solver settings are disabled in this mode. The selected input vectors
+are still loaded into memory; batching limits fitting workspace, not source
+loading. Saved methods reports identify Incremental PCA and its batch size.
+
 Group fields use stable IDs with current display names. Refresh group-dependent
 controls after renames, and migrate conditional rule labels with their assigned
 colors and conflict resolutions so existing appearance settings stay intact.
@@ -67,21 +74,92 @@ Saved lasso areas appear only in lasso mode. Automatic colors match member point
 and preview colors inherited from points; polygons use a lighter, translucent fill.
 The active area wins overlapping point colors, while filtering opacity is preserved.
 Leaving lasso restores Appearance colors without deleting saved areas or their
-metadata groups. The Save Area dialog displays the number of items to save within
+metadata groups. The Save Group dialog displays the number of items to save within
 the polygon. Membership defaults to items included by filters and the slicer;
 Include filtered appears when excluded items exist inside the outline and adds them
 to the count and saved membership when checked. Counts and membership
 stay fixed while naming the area; later slice changes do not add new members.
 Duplicate names within a projection receive `_2`, `_3`, and so on, preserving
 existing areas and their groups.
-Right-click a polygon to rename, export, remove, or save areas as
-groups; right-click empty canvas in lasso mode to save groups. Overlapping polygons
-can be chosen through Select Area in their context menu. Areas have no layer
+Saving a lasso area automatically creates its projection-owned Manual group;
+renaming or editing the area updates that group. Export groups from the Metadata
+workspace. Right-click a polygon to rename or remove it. Overlapping polygons can be chosen through Select Area in
+their context menu. Areas have no layer
 settings, per-area visibility switches, or manual palette/opacity controls.
 
 Mapped appearance always exposes saved group fields, including clustering results
 with more categories than the ordinary metadata limit. Point and border mappings
 include every present group value and generate extra palette colors as needed.
+
+Categorical metadata colors support up to 60 distinct values. The point, border,
+and conditional color tables use grouped preview pickers: Established contains
+Krzywinski (15 original colors), Okabe–Ito (8), Tol Bright (7), and Tableau 10 (10);
+EIDORA contains Distinct, Vivid, Muted, Pastel, and Web-safe, each with 60 colors.
+Each choice previews its first five colors as square swatches and adds an ellipsis
+for longer palettes. A swatch icon opens the picker; the selected name appears in
+its tooltip and popup. The swatch column header is blank.
+Palettes too short for the table remain visible but disabled, with a short tooltip
+explaining that they have fewer colors than needed. Larger existing saved group
+mappings remain readable; none of these presets can be applied above 60 rows.
+
+Custom palettes are saved across projects under the Custom section of every picker.
+Palette controls sit below the table, left of opacity, inside the color group.
+Single color places opacity beside the hex field; Custom places its field builder
+above the table. All modes share one opacity control and value.
+The save button sits beside each swatch picker. It is enabled
+only after a swatch edit changes colors; reverting the edit, choosing a palette,
+or saving disables it again. Saved palettes retain their actual size, previews,
+and capacity tooltips. When editing a custom palette, the naming dialog starts
+with its existing name. Matching a custom name shows “Overwrite this preset or
+rename” and enables Overwrite; a unique name enables Save to create a new preset.
+Unused palette colors are retained, and saving does not reassign table colors.
+Built-in palettes remain unchanged. Other naming dialogs still require unique names.
+
+Published palettes are never padded when selected. EIDORA palettes retain their
+original first 15 colors and extend them by maximizing nearest-color Oklab distance
+within each style's lightness/chroma constraints. Reproduce the stored arrays with
+`python automation/extend_categorical_palettes.py`. Automatic assignment retains
+the original Krzywinski prefix, followed by precomputed perceptually separated
+colors; it does not perform palette generation during startup. If a selected
+fixed palette is exhausted after new categories arrive, existing assignments remain
+unchanged and additional colors are chosen by perceptual distance; the picker shows
+Custom in its tooltip rather than claiming those colors belong to the published palette.
+Saved appearances retain their palette choice for new-category assignments, and
+category mappings retain absent labels so filtering or changing projections cannot
+recycle their colors. Only explicit palette selection recolors existing categories.
+Sixty is a supported capacity, not a guarantee of perceptual or color-vision accessibility.
+
+Continuous point and border colors are edited directly in Appearance.
+The swatch picker separates Sequential, Diverging, Cyclic and Custom maps and
+shows color previews. Picker, Save and Reverse share the row below the editor,
+left of opacity. A Discrete/Gradient selector appears beside the metadata field
+only when both interpretations are available. The three values above the ramp
+show its start, midpoint and end using the current projection's finite values,
+before visibility filtering. Saved diverging centers and cyclic periods retain
+their mapping; reversing colors leaves the numeric scale unchanged. Missing
+or pending ranges display dashes. The ramp and value labels span the editor width;
+right-triangle endpoint handles stay inside its edges, with symmetric interior
+handles. Click the gradient to add a stop, drag a marker to move it,
+double-click a marker to change its color, or right-click to remove it. At least
+two stops remain. Moving the outer stops inward holds their colors to the edges.
+Reverse mirrors the colors and marker positions on every click. Named presets
+retain their exact Matplotlib colors until a stop is edited, then become a custom
+RGB gradient using the nine sampled handles. Newly selected presets span the
+field's numeric range; existing saved center/period mappings remain compatible.
+Edits apply immediately. During dragging, plot updates are limited to one every
+50 ms, with the final position applied on release. Preset swatches load on demand.
+The Save icon opens the same name prompt as snapshots. Named gradients appear
+under **Custom** in both selectors and persist across projects and application
+restarts. Blank names are rejected. Edited custom gradients prefill their saved
+name and use the same overwrite-or-rename flow as palettes. Saving or selecting
+a custom gradient disables Save until it differs from the saved definition.
+Overwriting updates the reusable preset without changing other applied appearances
+or snapshots. Delete saved gradients through
+**Settings → Presets → Across all projects → Custom Gradients**; already-applied
+colors remain intact. Editing a saved gradient creates an unsaved custom variant.
+The complete gradient is saved with Appearance and snapshots. Legacy start/end
+colors load as a two-stop custom gradient. Discovery and Figures share the color
+mapping in `shared/color_gradients.py`, including continuous border colors.
 
 The automatic Random view stays selectable alongside saved projections and
 running jobs. The canvas always loads the highlighted projection, and refreshing
@@ -167,6 +245,9 @@ Appearance is saved with pin display settings; loaded excerpts are transient.
 Pins accept the same generated Preview Assets with explicit Play/Pause and a
 clickable progress track. Audio shows a red playhead; audio/video use the Pins
 Loop setting (off by default), while GIFs retain their encoded repeat settings.
+Pins use the same compact loop icon and top/bottom/left/right position dropdown
+as Tooltip settings; the position dropdown retains the saved thumbnail position
+and defaults to left for Pins.
 Playback continues when the pointer leaves. Starting another pin releases the
 previous decoder and remembers its position. Hidden, removed, fully covered, or
 offscreen pins stop playback, as do project changes and leaving Discovery.
@@ -192,3 +273,27 @@ Word documents are not supported. JSONL record sources show only the linked
 record. Text reads run off the GUI thread and preview up to 200,000 characters,
 with an explicit notice when truncated. Switching sources cancels pending text
 reads and stops playback without changing the canvas preview source.
+
+## Field selectors
+
+Appearance mappings and conditions, Filters, and Slicer use **Metadata**,
+**Clusters**, **Manual Groups**, and **Nearest Neighbors** sections, in that order. Only nonempty sections appear; headings and separators are not fields.
+Lasso fields use `Projection / Group`, and NN fields use the saved group label.
+Saved selections retain stable field IDs, and earlier `Areas:` and nearest-neighbor
+container labels remain readable aliases. Projection renames refresh these
+labels without changing memberships or mapped colors. Tooltip and Pin settings
+use Designer-owned **Metadata** and **Groups** tabs, with Metadata first. The
+Groups tab retains Clusters, Manual Groups, and Nearest Neighbors sections.
+Both forms use the same field-list height policy. Move buttons act on the active
+tab; selection persistence, catalog refresh, and syncing include both tabs.
+Fields can be reordered within their section.
+
+Appearance and Filter selectors retain every catalog field, disabling incompatible
+options with brief explanatory tooltips. Available options and conditional values
+do not repeat their labels in tooltips; palette counts stay in the option labels.
+Numeric mappings and numeric filters
+exclude categorical group identities even when their labels look numeric. Color
+fields remain selectable when either categorical or continuous color is supported;
+the interpretation selector is hidden when only one mode is supported. Compatibility checks retain pending
+selections as disabled loading options. Mapped pages remain inspectable when no
+field is compatible and use uniform styling until a valid field is selected.

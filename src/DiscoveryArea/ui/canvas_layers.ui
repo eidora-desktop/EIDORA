@@ -6,14 +6,14 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>656</width>
-    <height>38</height>
+    <width>651</width>
+    <height>32</height>
    </rect>
   </property>
   <property name="minimumSize">
    <size>
     <width>0</width>
-    <height>38</height>
+    <height>32</height>
    </size>
   </property>
   <property name="windowTitle">
@@ -33,13 +33,25 @@
     <number>0</number>
    </property>
    <property name="rightMargin">
-    <number>6</number>
+    <number>4</number>
    </property>
    <property name="bottomMargin">
     <number>0</number>
    </property>
    <item alignment="Qt::AlignmentFlag::AlignLeft">
     <widget class="QWidget" name="panel_layers_container" native="true">
+     <property name="styleSheet">
+      <string notr="true">QCheckBox {
+    border: none;
+    margin: 0px;
+    padding: 0px;
+    spacing: 6px;
+}
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+}</string>
+     </property>
      <property name="surfaceRole" stdset="0">
       <string>panel</string>
      </property>
@@ -62,7 +74,7 @@
       <item>
        <layout class="QHBoxLayout" name="layout_tooltip_controls">
         <property name="spacing">
-         <number>3</number>
+         <number>0</number>
         </property>
         <item>
          <widget class="QCheckBox" name="checkbox_show_tooltips">
@@ -71,9 +83,6 @@
             <horstretch>0</horstretch>
             <verstretch>0</verstretch>
            </sizepolicy>
-          </property>
-          <property name="toolTip">
-           <string>Show or hide item tooltips</string>
           </property>
           <property name="accessibleDescription">
            <string>Space toggles visibility. Enter opens settings; Escape closes settings. Right-click also opens the settings menu.</string>
@@ -88,6 +97,12 @@
         </item>
         <item>
          <widget class="QPushButton" name="button_tooltip_settings">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
           <property name="minimumSize">
            <size>
             <width>20</width>
@@ -101,7 +116,7 @@
            </size>
           </property>
           <property name="toolTip">
-           <string>Tooltip settings</string>
+           <string>Configure item tooltips</string>
           </property>
           <property name="accessibleName">
            <string>Tooltip settings</string>
@@ -122,7 +137,7 @@
       <item>
        <layout class="QHBoxLayout" name="layout_pins_controls">
         <property name="spacing">
-         <number>3</number>
+         <number>0</number>
         </property>
         <item>
          <widget class="QCheckBox" name="checkbox_show_pins">
@@ -131,9 +146,6 @@
             <horstretch>0</horstretch>
             <verstretch>0</verstretch>
            </sizepolicy>
-          </property>
-          <property name="toolTip">
-           <string>Show or hide pins</string>
           </property>
           <property name="accessibleDescription">
            <string>Space toggles visibility. Enter opens settings; Escape closes settings. Right-click also opens the settings menu.</string>
@@ -148,6 +160,12 @@
         </item>
         <item>
          <widget class="QPushButton" name="button_pins_settings">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
           <property name="minimumSize">
            <size>
             <width>20</width>
@@ -161,7 +179,7 @@
            </size>
           </property>
           <property name="toolTip">
-           <string>Pins settings</string>
+           <string>Configure pins</string>
           </property>
           <property name="accessibleName">
            <string>Pins settings</string>
@@ -182,7 +200,7 @@
       <item>
        <layout class="QHBoxLayout" name="layout_previews_controls">
         <property name="spacing">
-         <number>3</number>
+         <number>0</number>
         </property>
         <item>
          <widget class="QCheckBox" name="checkbox_show_thumbnails">
@@ -191,9 +209,6 @@
             <horstretch>0</horstretch>
             <verstretch>0</verstretch>
            </sizepolicy>
-          </property>
-          <property name="toolTip">
-           <string>Show or hide Preview Assets</string>
           </property>
           <property name="accessibleDescription">
            <string>Space toggles visibility. Enter opens settings; Escape closes settings. Right-click also opens the settings menu.</string>
@@ -208,6 +223,12 @@
         </item>
         <item>
          <widget class="QPushButton" name="button_previews_settings">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
           <property name="minimumSize">
            <size>
             <width>20</width>
@@ -221,7 +242,7 @@
            </size>
           </property>
           <property name="toolTip">
-           <string>Preview Assets settings</string>
+           <string>Configure Preview Assets</string>
           </property>
           <property name="accessibleName">
            <string>Preview Assets settings</string>
@@ -285,7 +306,7 @@
          </sizepolicy>
         </property>
         <property name="toolTip">
-         <string>camera view</string>
+         <string>Choose a camera view</string>
         </property>
         <property name="text">
          <string/>
@@ -335,16 +356,25 @@
          <item>
           <widget class="QComboBox" name="combo_camera_preset">
            <property name="sizePolicy">
-            <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+            <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
              <horstretch>0</horstretch>
              <verstretch>0</verstretch>
             </sizepolicy>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>130</width>
+             <height>16777215</height>
+            </size>
            </property>
            <property name="toolTip">
             <string>Fit items or restore a view</string>
            </property>
            <property name="accessibleName">
             <string>Camera preset</string>
+           </property>
+           <property name="sizeAdjustPolicy">
+            <enum>QComboBox::SizeAdjustPolicy::AdjustToContents</enum>
            </property>
            <property name="frame">
             <bool>true</bool>
@@ -367,7 +397,10 @@
           </widget>
          </item>
          <item>
-          <widget class="QToolButton" name="button_add_camera_preset">
+          <widget class="QPushButton" name="button_add_camera_preset">
+           <property name="styleSheet">
+            <string>QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }</string>
+           </property>
            <property name="sizePolicy">
             <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
              <horstretch>0</horstretch>
@@ -377,11 +410,11 @@
            <property name="maximumSize">
             <size>
              <width>22</width>
-             <height>22</height>
+             <height>16777215</height>
             </size>
            </property>
            <property name="toolTip">
-            <string>Camera presets</string>
+            <string>Choose or manage camera presets</string>
            </property>
            <property name="accessibleName">
             <string>Camera presets</string>
@@ -427,7 +460,7 @@
          </sizepolicy>
         </property>
         <property name="toolTip">
-         <string>crop</string>
+         <string>Choose a snapshot aspect ratio</string>
         </property>
         <property name="text">
          <string/>
@@ -477,10 +510,16 @@
          <item>
           <widget class="QComboBox" name="combo_crop_preset">
            <property name="sizePolicy">
-            <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+            <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
              <horstretch>0</horstretch>
              <verstretch>0</verstretch>
             </sizepolicy>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>100</width>
+             <height>16777215</height>
+            </size>
            </property>
            <property name="toolTip">
             <string>Set snapshot aspect ratio</string>
@@ -518,7 +557,7 @@
             </size>
            </property>
            <property name="toolTip">
-            <string>hide crop bars</string>
+            <string>Hide crop bars</string>
            </property>
            <property name="accessibleName">
             <string>Hide crop bars</string>

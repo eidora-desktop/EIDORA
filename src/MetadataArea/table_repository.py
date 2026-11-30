@@ -91,6 +91,7 @@ class MetadataTableRepository:
         identity = f"table_{uuid.uuid4().hex}"
         repo = MetadataRepository(self.database, table_id=identity)
         with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.execute('BEGIN IMMEDIATE')
             self._ensure_catalog(connection)
             connection.execute("INSERT INTO metadata_tables SELECT ?,?,COALESCE(MAX(position),0)+1 FROM metadata_tables", (identity,name))
             connection.execute(f"CREATE TABLE {identity} (id INTEGER PRIMARY KEY AUTOINCREMENT)")

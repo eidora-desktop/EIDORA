@@ -6,14 +6,14 @@
   <property name="geometry"><rect><x>0</x><y>0</y><width>760</width><height>560</height></rect></property>
   <layout class="QVBoxLayout" name="layout_report">
    <item><widget class="QLabel" name="label_instructions">
-    <property name="text"><string>EIDORA never shares your data or sends diagnostic reports. Reports are stored locally, and sharing them is entirely your choice. If you encounter a problem, we would appreciate your help improving EIDORA by forwarding the diagnostics report with a short description to &lt;a href="mailto:mail@eidora.org"&gt;&lt;b&gt;mail@eidora.org&lt;/b&gt;&lt;/a&gt;.</string></property>
+    <property name="text"><string>Diagnostic reports stay on your device unless you choose to share them. To report a problem, email the report and a short description to &lt;a href=&quot;mailto:mail@eidora.org&quot;&gt;mail@eidora.org&lt;/a&gt;.</string></property>
     <property name="textFormat"><enum>Qt::RichText</enum></property>
     <property name="wordWrap"><bool>true</bool></property>
     <property name="textInteractionFlags"><set>Qt::TextSelectableByMouse|Qt::LinksAccessibleByMouse|Qt::LinksAccessibleByKeyboard</set></property>
     <property name="openExternalLinks"><bool>true</bool></property>
    </widget></item>
    <item><widget class="QLabel" name="label_privacy">
-    <property name="text"><string>The report contains recent technical diagnostics, not your project files. Paths are masked where possible. Remove any remaining personal information before sharing.</string></property>
+    <property name="text"><string>Reports contain technical diagnostics, not project files. Some paths may remain visible; review personal information before sharing.</string></property>
     <property name="wordWrap"><bool>true</bool></property>
    </widget></item>
    <item><widget class="QPlainTextEdit" name="edit_report">

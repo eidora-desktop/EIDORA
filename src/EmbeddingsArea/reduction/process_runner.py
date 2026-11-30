@@ -8,6 +8,8 @@ def _child(sender, path, directory, request, source_id, source_label):
         from EmbeddingsArea.reduction.pipeline import compute
         result = compute(path, directory, request, source_id, lambda message: sender.send(("status", message)), source_label=source_label)
         sender.send(("result", result))
+    except MemoryError:
+        sender.send(("memory_error", "Not enough available RAM to complete the reduction. Use PCA or fewer vectors."))
     except BaseException as exc:
         sender.send(("error", f"{type(exc).__name__}: {exc}"))
     finally:
@@ -34,6 +36,8 @@ def run_isolated(path, directory, request, source_id, cancelled, status, *, sour
                     return value
                 if kind == "error":
                     raise RuntimeError(value)
+                if kind == "memory_error":
+                    raise MemoryError(value)
                 status(value)
             elif not process.is_alive():
                 raise RuntimeError(f"Reduction process exited unexpectedly ({process.exitcode}).")

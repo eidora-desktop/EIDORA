@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 import sys
@@ -17,6 +17,7 @@ from DiscoveryArea.nearest_neighbors import NeighborSearchRequest, NeighborSearc
 from DiscoveryArea.thumbnails.service import DecodedThumbnail, ThumbnailDecodeFailure
 from shared.qt.icons import apply_icon_color
 from shared.qt.message_dialogs import show_error
+from shared.qt.name_dialog import NameDialogController
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
 
@@ -169,6 +170,7 @@ class SelectionActionsDialogController(QtCore.QObject):
         self._request_neighbors: NeighborRequester | None = None
         self._cancel_neighbors: NeighborCanceller | None = None
         self._save_neighbor_group: NeighborGroupSaver | None = None
+        self._neighbor_group_names: Callable[[], Iterable[str]] | None = None
         self._highlight_neighbor: NeighborHighlighter | None = None
         self._pending: dict[str, tuple[int, str, int]] = {}
         self._metadata_label: QtWidgets.QLabel | None = None
@@ -211,6 +213,7 @@ class SelectionActionsDialogController(QtCore.QObject):
         highlight_neighbor: NeighborHighlighter | None = None,
         dialog_shown: DialogShownCallback | None = None,
         set_pin_scope: PinScopeSetter | None = None,
+        neighbor_group_names: Callable[[], Iterable[str]] | None = None,
     ) -> SelectionActionsResult | None:
         dialog = load_ui("DiscoveryArea", "ui/selection_actions_dialog.ui", None)
         if not isinstance(dialog, QtWidgets.QDialog):
@@ -223,6 +226,7 @@ class SelectionActionsDialogController(QtCore.QObject):
             self._request_neighbors = request_neighbors
             self._cancel_neighbors = cancel_neighbors
             self._save_neighbor_group = save_neighbor_group
+            self._neighbor_group_names = neighbor_group_names
             self._highlight_neighbor = highlight_neighbor
             self._neighbor_query_id = int(data.metadata_id)
             dialog.setWindowFlag(QtCore.Qt.WindowType.Tool, True)
@@ -393,6 +397,7 @@ class SelectionActionsDialogController(QtCore.QObject):
         cancel, self._cancel_neighbors = self._cancel_neighbors, None
         highlight, self._highlight_neighbor = self._highlight_neighbor, None
         self._save_neighbor_group = None
+        self._neighbor_group_names = None
         for callback, args in ((cancel, ()), (highlight, (None,))):
             if callback is not None:
                 try:
@@ -550,8 +555,6 @@ class SelectionActionsDialogController(QtCore.QObject):
         self._connect(top_k_spin.valueChanged, self._reset_neighbor_save_button)
         self._connect(radius_spin.valueChanged, self._update_neighbor_group_default)
         self._connect(radius_spin.valueChanged, self._reset_neighbor_save_button)
-        group_edit = require_child(dialog, QtWidgets.QLineEdit, "line_nn_group")
-        self._connect(group_edit.textChanged, self._reset_neighbor_save_button)
         self._configure_neighbor_radius_for_metric()
         self._update_neighbor_save_controls()
 
@@ -560,7 +563,7 @@ class SelectionActionsDialogController(QtCore.QObject):
             not self._neighbor_item_count_by_embedding
             or self._request_neighbors is None
         ):
-            unavailable = "No completed embeddings are available."
+            unavailable = "Complete an embedding run or import vectors to find similar items"
         if unavailable:
             page_button = require_child(
                 dialog,
@@ -889,8 +892,10 @@ class SelectionActionsDialogController(QtCore.QObject):
         )
         if metric == "cosine":
             radius.setRange(-1.0, 1.0)
+            radius.setToolTip("Keep neighbors with similarity at least this value")
         else:
             radius.setRange(0.0, 99.0)
+            radius.setToolTip("Keep neighbors within this distance")
 
     def _update_neighbor_save_controls(self, *_args: object) -> None:
         if self._dialog is None:
@@ -921,17 +926,7 @@ class SelectionActionsDialogController(QtCore.QObject):
     def _update_neighbor_group_default(self, *_args: object) -> None:
         if self._dialog is None:
             return
-        label_edit = require_child(
-            self._dialog,
-            QtWidgets.QLineEdit,
-            "line_nn_group",
-        )
-        new_default = self._default_neighbor_group_label()
-        current_label = label_edit.text().strip()
-        if not current_label or current_label == self._neighbor_default_group_label:
-            with QtCore.QSignalBlocker(label_edit):
-                label_edit.setText(new_default)
-        self._neighbor_default_group_label = new_default
+        self._neighbor_default_group_label = self._default_neighbor_group_label()
 
     def _default_neighbor_group_label(self) -> str:
         if self._dialog is None:
@@ -965,7 +960,7 @@ class SelectionActionsDialogController(QtCore.QObject):
             QtWidgets.QPushButton,
             "button_save_nn_group",
         )
-        button.setText("Save as group")
+        button.setText("Save as Group…")
         button.setToolTip("")
 
     def _save_current_neighbor_group(self) -> None:
@@ -975,26 +970,28 @@ class SelectionActionsDialogController(QtCore.QObject):
             or self._save_neighbor_group is None
         ):
             return
-        label_edit = require_child(self._dialog, QtWidgets.QLineEdit, "line_nn_group")
-        label = label_edit.text().strip()
-        if not label:
-            label_edit.setFocus()
-            label_edit.setToolTip("Enter a group label.")
-            return
+        dialog = self._dialog
         member_ids = self._neighbor_member_ids_for_save()
         button = require_child(
             self._dialog,
             QtWidgets.QPushButton,
             "button_save_nn_group",
         )
-        try:
-            message = self._save_neighbor_group(label, member_ids)
-        except Exception as exc:
-            button.setText("Save failed")
-            button.setToolTip(str(exc))
-            return
-        button.setText("Group saved")
-        button.setToolTip(str(message))
+        def save(label):
+            if self._dialog is not dialog or self._save_neighbor_group is None:
+                return "The selection is no longer available."
+            try:
+                message = self._save_neighbor_group(label, member_ids)
+            except Exception as exc:
+                return str(exc)
+            button.setText("Group saved")
+            button.setToolTip(str(message))
+            return None
+
+        NameDialogController(
+            "Save Nearest-Neighbor Group", text=self._neighbor_default_group_label,
+            existing_names=self._neighbor_group_names or (), on_accept=save,
+        ).exec()
 
     def _neighbor_member_ids_for_save(self) -> tuple[int, ...]:
         if self._dialog is None or self._neighbor_results is None:

@@ -1,10 +1,13 @@
 from __future__ import annotations
+from shared.qt import message_dialogs
 
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6 import QtCore, QtWidgets
+
+from shared.qt import name_dialog
 
 from shared.qt import file_dialogs
 
@@ -185,7 +188,7 @@ class MainWindowController:
         return wait_for_saves
 
     def _refresh_preset_menus(self, project) -> None:
-        if self._project is None or project.root != self._project.root:
+        if project is not None and (self._project is None or project.root != self._project.root):
             return
         from DiscoveryArea.controllers import DiscoveryAreaController
         from FiguresArea.controllers import FiguresAreaController
@@ -535,15 +538,6 @@ class MainWindowController:
 
         embeddings_area.set_show_groups_callback(show_clustering_groups)
 
-        def refresh_after_discovery_metadata() -> None:
-            self._refresh_discovery_availability()
-            metadata_area.refresh()
-            media_area.refresh_media_sources()
-            media_area.refresh_thumbnail_variants()
-            embeddings_area.refresh_embedding_inputs()
-
-        discovery_area.set_metadata_changed_callback(refresh_after_discovery_metadata)
-
         def refresh_after_discovery_groups() -> None:
             metadata_area.refresh()
             embeddings_area.refresh_clustering_groups()
@@ -592,7 +586,7 @@ class MainWindowController:
             self._show_status("Import metadata or run an analysis on media to enable Discovery")
             return False
         if index == 4 and not self._figures_has_snapshots and not self._tour_controller.is_active:
-            self._show_status("Create a snapshot to enable Figures")
+            self._show_status("Create a snapshot in Discovery to use Figures")
             return False
         self._stack.setCurrentIndex(index)
         if index == 4:
@@ -659,7 +653,7 @@ class MainWindowController:
             if index == 4:
                 available = available and (self._figures_has_snapshots or touring)
                 item.button.setToolTip("" if self._figures_has_snapshots or touring else
-                                       "Create a snapshot to enable Figures")
+                                       "Create a snapshot in Discovery to use Figures")
             item.button.setEnabled(available)
         self._tour_controller.update_availability(not self._shutdown and len(self._areas) == len(self._navigation_items))
 
@@ -706,7 +700,7 @@ class MainWindowController:
             "Project Bundles (*.zip);;All Files (*)",
         )
         if not bundle_path:
-            self._show_status("Export project bundle cancelled")
+            self._show_status('')
             return
         activity = self._activity.progress("Preparing project bundle…", value=0, total=100)
         try:
@@ -723,7 +717,7 @@ class MainWindowController:
 
     def _delete_project(self, project: Project, *, confirm: bool = True) -> bool:
         if confirm and not self._confirm_delete_project(project):
-            self._show_status("Delete project cancelled")
+            self._show_status('')
             return False
         is_active = self._project is not None and self._same_project_root(self._project.root, project.root)
         if is_active:
@@ -735,7 +729,7 @@ class MainWindowController:
             if is_active and project.root.exists():
                 self.set_project(project)
             show_error(self.window, "Delete Project Failed", str(exc))
-            self._show_status("Delete project failed")
+            self._show_status('')
             return False
         self._show_status(f"Deleted project {deleted_project.name}")
         if is_active and not self._chooser_open:
@@ -747,11 +741,15 @@ class MainWindowController:
             self.window.close()
 
     def _rename_project(self, project: Project) -> None:
-        project_name, accepted = QtWidgets.QInputDialog.getText(
-            self.window, "Rename Project", "Project name:", text=project.name
+        project_name, accepted = name_dialog.prompt_name(
+            "Rename Project",
+            text=project.name,
+            accept_text='Rename',
+            existing_names=[item.name for item in self._project_service.list_known_projects() if item.root != project.root],
+            normalize=lambda name: self._project_service.normalize_name(name).casefold(),
         )
         if not accepted:
-            self._show_status("Rename project cancelled")
+            self._show_status('')
             return
         if self._project is not None and not self._project_saves.confirm_leave():
             return
@@ -760,7 +758,7 @@ class MainWindowController:
         except Exception as exc:
             self._project_saves.cancel_leave()
             show_error(self.window, "Rename Project Failed", str(exc))
-            self._show_status("Rename project failed")
+            self._show_status('')
             return
         if self._project is not None and self._same_project_root(self._project.root, renamed_project.root):
             self.set_project(renamed_project)
@@ -789,7 +787,7 @@ class MainWindowController:
             f"{project.root}\n\n"
             "This includes metadata databases, embeddings, discovery, Preview Assets, and figures."
         )
-        answer = QtWidgets.QMessageBox.warning(
+        answer = message_dialogs.confirm_warning(
             self.window,
             "Delete Project",
             message,

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from shared.qt import message_dialogs
 
 import shutil
 from collections.abc import Callable
@@ -178,7 +179,7 @@ class LocalModelsPanelController(_BaseModelsPanelController):
             if not executable:
                 row.status.setText("Requires repackaging")
                 row.status.show()
-                row.run.setToolTip("This legacy model package must be repackaged with the EIDORA schema v3 contract.")
+                row.run.setToolTip("Install a model package compatible with EIDORA schema v3")
             row.run.clicked.connect(lambda _checked=False, model=installed: self._on_run_installed_model(model))
             row.options.clicked.connect(lambda _checked=False, model=installed, button=row.options:
                                         self._open_local_more_menu(model, button))
@@ -196,7 +197,7 @@ class LocalModelsPanelController(_BaseModelsPanelController):
         if pending is None:
             return
         self._install_coordinator.cancel(install_id)
-        self._show_status(f"Aborting install of {pending.label}...")
+        self._show_status(f'Cancelling installation of {pending.label}…')
         self.refresh()
 
     def shutdown(self) -> None:
@@ -205,9 +206,9 @@ class LocalModelsPanelController(_BaseModelsPanelController):
 
     def _on_remove_installed_model(self, installed: InstalledModel) -> None:
         if not installed.is_removable:
-            self._show_status("This installed model cannot be removed from the app yet.")
+            self._show_status('This model cannot be removed through EIDORA.')
             return
-        decision = QtWidgets.QMessageBox.question(
+        decision = message_dialogs.confirm_action(
             self._widget,
             "Remove Model",
             f"Remove '{installed.descriptor.label}' from local storage?",
@@ -215,7 +216,7 @@ class LocalModelsPanelController(_BaseModelsPanelController):
             QtWidgets.QMessageBox.StandardButton.No,
         )
         if decision != QtWidgets.QMessageBox.StandardButton.Yes:
-            self._show_status("Model removal cancelled")
+            self._show_status('')
             return
         try:
             self._catalog().remove_local_model(installed.descriptor.id)

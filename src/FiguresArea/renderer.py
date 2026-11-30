@@ -20,6 +20,7 @@ from DiscoveryArea.filters import (
     required_filter_columns,
 )
 
+from shared.color_gradients import map_gradient
 from shared.plot_fonts import initialize_plot_fonts
 
 initialize_plot_fonts()
@@ -37,7 +38,7 @@ from matplotlib.textpath import TextToPath
 
 from FiguresArea.appearance_units import diameter_pixels_to_matplotlib_area, pixels_to_points, signed_percent_to_scale
 from FiguresArea.compact_metadata import CompactMetadata
-from FiguresArea.measurements import output_measurements, plot_element
+from FiguresArea.measurements import output_measurements, plot_element, rounded_figure, whole_pixels
 from FiguresArea.domain import FigureComposition, FigureElement, FigurePlotSettings, PlotCell
 
 
@@ -206,6 +207,7 @@ class FigureMatplotlibRenderer:
             progress_callback("Figure export complete", 100)
 
     def build(self, composition: FigureComposition) -> FigureRenderResult:
+        composition = rounded_figure(composition)
         settings = composition.settings
         self._preview_draw_keys = {}
         cells = composition.plot_cells or {(0, 0): PlotCell(row=0, column=0)}
@@ -224,6 +226,8 @@ class FigureMatplotlibRenderer:
             figure.set_dpi(dpi)
         from FiguresArea.page_layout import measure_page
         page = measure_page(self, composition, figure)
+        if page.figure_elements is not None:
+            composition = replace(composition, figure_elements=page.figure_elements)
         figure_width_in, figure_height_in = page.width, page.height
         legends = page.legends
         cells = {key: cells.get(key, PlotCell(*key)) for key in page.plots}
@@ -332,7 +336,8 @@ class FigureMatplotlibRenderer:
                 pin_anchor_points_px=pin_anchor_points,
                 pin_box_anchor_points_px=pin_box_anchor_points,
                 pin_geometries=pin_geometries,
-                plot_measurements={key: output_measurements(rect[4]) for key, rect in page.plots.items()},
+                plot_measurements={key: output_measurements(rect[4], rounded=settings.layout_version >= 2)
+                                   for key, rect in page.plots.items()},
             ),
         )
 
@@ -543,13 +548,16 @@ class FigureMatplotlibRenderer:
             local_settings = (plot_settings or {}).get(element.source_cell, composition.settings)
             element = plot_element(element, local_settings)
             scale = getattr(local_settings, "content_scale", 1.0)
+            if composition.settings.layout_version >= 2:
+                element = replace(element, font_size=whole_pixels(
+                    element.font_size * figure.dpi / 72 * scale, local_settings, 'subtitle_size') * 72 / figure.dpi / scale)
             reference_width = None
             rect = self._element_rect(element, plot_rects, canvas_size_px, local_settings)
             if scale != 1.0 and element.source_cell in plot_rects:
                 x, y, width, height = plot_rects[element.source_cell]
                 reference_width = (local_settings.width_mm if element.direction in {"top", "bottom"} else local_settings.height_mm) / 25.4 * figure.dpi
                 band = self._element_band_px_for_width(element, local_settings, width_px=round(reference_width)) * scale
-                margin = self._element_margin_px(element, local_settings) * scale
+                margin = self._element_margin_mm(element, local_settings) / 25.4 * figure.dpi * scale
                 rect = {"top": (x, y - margin - band, width, band),
                         "bottom": (x, y + height + margin, width, band),
                         "left": (x - margin - band, y, band, height),
@@ -1215,6 +1223,8 @@ class FigureMatplotlibRenderer:
         else:
             edge_colors = [to_rgba(self._mapped_color(border, metadata_id, metadata, base_color), opacity)
                            for metadata_id in metadata_ids]
+        if str(border.get("mode") or "categorical").lower() == "continuous":
+            edge_colors = self._continuous_point_colors(border, metadata_ids, metadata, edge_colors, opacity)
         return self._apply_filtered_opacity(state, metadata_ids, metadata, edge_colors), width
 
     def _point_colors_from_state(
@@ -1283,45 +1293,24 @@ class FigureMatplotlibRenderer:
         column = str(point_colors.get("column") or "").strip()
         if not column:
             return fallback_colors
-        if isinstance(metadata, CompactMetadata):
-            def number(value):
-                try:
-                    result = float(value)
-                    return result if math.isfinite(result) else np.nan
-                except (TypeError, ValueError):
-                    return np.nan
-            values = metadata.map_values(column, metadata_ids, number)
-            valid = np.isfinite(values)
-            if not valid.any():
-                return fallback_colors
-            minimum, maximum = np.min(values[valid]), np.max(values[valid])
-            ratio = (values[valid] - minimum) / max(maximum - minimum, 1e-9)
-            start = np.asarray(to_rgba(str(point_colors.get('gradient_start') or '#3b82f6'), opacity))
-            end = np.asarray(to_rgba(str(point_colors.get('gradient_end') or '#ef4444'), opacity))
-            colors = np.asarray(fallback_colors).copy()
-            colors[valid] = start + ratio[:, None] * (end - start)
-            return colors
-        values: list[float | None] = []
-        for metadata_id in metadata_ids:
+        def number(value):
             try:
-                value = float(metadata.get(metadata_id, {}).get(column, ""))
-            except (TypeError, ValueError):
-                value = None
-            values.append(value if value is not None and math.isfinite(value) else None)
-        finite_values = [value for value in values if value is not None]
-        if not finite_values:
+                return float(value)
+            except (ValueError, TypeError):
+                return np.nan
+
+        if isinstance(metadata, CompactMetadata):
+            values = metadata.map_values(column, metadata_ids, number)
+        else:
+            values = np.asarray([number(metadata.get(item, {}).get(column)) for item in metadata_ids])
+        rgb = map_gradient(values, point_colors)
+        if rgb is None:
             return fallback_colors
-        minimum, maximum = min(finite_values), max(finite_values)
-        span = max(maximum - minimum, 1e-9)
-        start = to_rgba(str(point_colors.get("gradient_start") or "#3b82f6"), opacity)
-        end = to_rgba(str(point_colors.get("gradient_end") or "#ef4444"), opacity)
-        colors = list(fallback_colors)
-        for index, value in enumerate(values):
-            if value is None:
-                continue
-            ratio = (value - minimum) / span
-            colors[index] = tuple(start[channel] + (ratio * (end[channel] - start[channel])) for channel in range(4))
-        return colors
+        colors = np.asarray(fallback_colors).copy()
+        valid = np.isfinite(values)
+        colors[valid, :3] = rgb[valid]
+        colors[valid, 3] = opacity
+        return colors if isinstance(metadata, CompactMetadata) else [tuple(row) for row in colors]
 
     def _point_markers_from_state(
         self,

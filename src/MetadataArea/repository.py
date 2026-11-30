@@ -656,7 +656,7 @@ class MetadataRepository:
 
     def merge_add_columns(
         self,
-        updates_by_row_id: dict[int, dict[str, str]],
+        updates_by_row_id: dict[int, dict[str, MetadataValue]],
         columns_to_add: list[str],
         fill_value: str,
     ) -> None:
@@ -1092,7 +1092,7 @@ class MetadataRepository:
         self,
         connection: sqlite3.Connection,
         row_id: int,
-        values: dict[str, str],
+        values: dict[str, MetadataValue],
     ) -> None:
         if not values:
             return

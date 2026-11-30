@@ -64,7 +64,7 @@ parameters:
     default: euclidean
     label: Distance
     advanced: false
-    info: Distance between input vectors.
+    info: "Distance between input vectors"
     choices:
     - euclidean
     - cosine
@@ -78,8 +78,7 @@ parameters:
     default: auto
     label: Learning rate
     advanced: true
-    info: Auto uses item count divided by exaggeration in each phase. openTSNE learning rates are four
-      times scikit-learn t-SNE rates for equivalent settings.
+    info: "Auto uses item count divided by exaggeration in each phase. openTSNE learning rates are four times scikit-learn t-SNE rates for equivalent settings"
     automatic: auto
     min: 1.0e-06
   early_exaggeration_iter:
@@ -88,7 +87,7 @@ parameters:
     default: 250
     label: Early iterations
     advanced: true
-    info: Iterations in the early exaggeration phase, in addition to normal iterations.
+    info: "Iterations in the early exaggeration phase, in addition to normal iterations"
     min: 0
   early_exaggeration:
     ui: number_optional
@@ -96,7 +95,7 @@ parameters:
     default: auto
     label: Early exaggeration
     advanced: true
-    info: Auto uses at least 12, or the normal exaggeration if larger.
+    info: "Auto uses at least 12, or the normal exaggeration if larger"
     automatic: auto
     min: 1.0e-06
   n_iter:
@@ -105,7 +104,7 @@ parameters:
     default: 500
     label: Normal iterations
     advanced: true
-    info: Optimization iterations after the early exaggeration phase; the default total is 750.
+    info: "Optimization iterations after the early exaggeration phase; the default total is 750"
     min: 1
   exaggeration:
     ui: number_optional
@@ -122,7 +121,7 @@ parameters:
     default: 1.0
     label: Degrees of freedom
     advanced: true
-    info: Tail weight of the embedding kernel; 1 is standard t-SNE.
+    info: "Control how quickly similarity decreases with distance; 1 uses standard t-SNE"
     min: 1.0e-06
     decimals: 6
   negative_gradient_method:
@@ -131,7 +130,7 @@ parameters:
     default: auto
     label: Optimization method
     advanced: true
-    info: Auto uses Barnes-Hut below 10,000 items and FFT interpolation for larger inputs.
+    info: "Auto uses Barnes-Hut below 10,000 items and FFT interpolation for larger inputs"
     choices:
     - auto
     - bh
@@ -142,7 +141,7 @@ parameters:
     default: 0.5
     label: Barnes-Hut angle
     advanced: true
-    info: Larger values are faster and less exact; used only by Barnes-Hut.
+    info: "Larger values are faster and less exact; used only by Barnes-Hut"
     min: 0.0
     max: 1.0
     decimals: 4
@@ -152,7 +151,7 @@ parameters:
     default: 3
     label: Interpolation points
     advanced: true
-    info: Interpolation points per grid cell for FFT optimization; the recommended value is 3.
+    info: "Interpolation points per grid cell for FFT optimization; the recommended value is 3"
     min: 1
   min_num_intervals:
     ui: spin_box
@@ -160,7 +159,7 @@ parameters:
     default: 50
     label: Minimum grid intervals
     advanced: true
-    info: Minimum grid size for FFT optimization.
+    info: "Minimum grid size for FFT optimization"
     min: 1
   ints_in_interval:
     ui: double_spin_box
@@ -168,7 +167,7 @@ parameters:
     default: 1.0
     label: Grid interval size
     advanced: true
-    info: FFT grid cell size; smaller values improve accuracy at greater cost.
+    info: "FFT grid cell size; smaller values improve accuracy at greater cost"
     min: 1.0e-06
     decimals: 6
   initialization:
@@ -188,7 +187,7 @@ parameters:
     default: null
     label: Distance parameters
     advanced: true
-    info: Optional distance settings as a JSON object, or None.
+    info: "Optional distance settings as a JSON object, or None"
     nullable: true
     json_kind: object
   initial_momentum:
@@ -197,7 +196,7 @@ parameters:
     default: 0.8
     label: Early momentum
     advanced: true
-    info: Momentum used during this optimization phase.
+    info: "Momentum used during this optimization phase"
     min: 0.0
     max: 1.0
     decimals: 4
@@ -207,7 +206,7 @@ parameters:
     default: 0.8
     label: Normal momentum
     advanced: true
-    info: Momentum used during this optimization phase.
+    info: "Momentum used during this optimization phase"
     min: 0.0
     max: 1.0
     decimals: 4
@@ -217,7 +216,7 @@ parameters:
     default: null
     label: Maximum gradient norm
     advanced: true
-    info: Optional gradient clipping; None disables it.
+    info: "Optional gradient clipping; None disables it"
     nullable: true
     min: 1.0e-06
   max_step_norm:
@@ -226,7 +225,7 @@ parameters:
     default: 5.0
     label: Maximum step norm
     advanced: true
-    info: Limit point movement per iteration; None disables clipping.
+    info: "Limit point movement per iteration; None disables clipping"
     nullable: true
     min: 1.0e-06
   n_jobs:
@@ -235,8 +234,7 @@ parameters:
     default: 1
     label: Workers
     advanced: true
-    info: 1 matches the library default. -1 uses the projection CPU budget; positive requests are capped
-      to that budget. 0 is invalid.
+    info: "Set parallel workers; -1 uses the projection CPU budget. Positive values are capped; 0 is invalid."
     min: -1
   neighbors:
     ui: combo_box
@@ -256,7 +254,7 @@ parameters:
     default: null
     label: Random seed
     advanced: true
-    info: None uses unseeded library randomness. Set an integer for repeatable results.
+    info: "Set an integer seed for repeatability in the same environment. None leaves randomness unseeded."
     nullable: true
     min: 0
     max: 2147483647
@@ -266,6 +264,5 @@ parameters:
     default: 50
     label: PCA dimensions
     advanced: true
-    info: Recommended preprocessing for wide embeddings. 0 disables it; this is an EIDORA preprocessing
-      option.
+    info: "Reduce vector dimensions before projection; 0 disables this preprocessing"
     min: 0

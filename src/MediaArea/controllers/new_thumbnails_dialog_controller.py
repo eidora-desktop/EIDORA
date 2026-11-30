@@ -13,6 +13,7 @@ from MediaArea.preview_names import default_preview_name
 from MediaArea.clip_options import PREVIEW_KINDS
 from MediaArea.controllers.preview_parameters_panel_controller import PreviewParametersPanelController
 from shared.qt.ui_loader import load_ui
+from shared.naming import name_error
 from shared.qt.widgets import require_child
 
 
@@ -191,10 +192,10 @@ class NewThumbnailsDialogController:
         selected = self._selected_input()
         if not self._inputs:
             self._availability.setText(
-                "No eligible input is available. Link an image, video, audio, or text source to Items first."
+                'Link a media source to Items to create Preview Assets.'
             )
         elif selected is None:
-            self._availability.setText("Choose an eligible media source or existing Preview Assets.")
+            self._availability.setText('Choose a media source or existing Preview Assets.')
         elif selected.kind == ProcessInputKind.ARTIFACT:
             self._availability.setText(
                 "The largest stored Preview Asset is used for each Item."
@@ -207,10 +208,8 @@ class NewThumbnailsDialogController:
         name = self._name.text().strip()
         error = ""
         if selected is not None:
-            if not name:
-                error = "Enter an output name."
-            elif name.casefold() in self._existing_names:
-                error = "That name is already used by Preview Assets or a pending job."
+            error = name_error(name, self._existing_names, empty_message="Enter an output name.",
+                               duplicate_message="That name is already used by Preview Assets or a pending job.")
         self._error.setText(error)
         self._error.setVisible(bool(error))
         self._start.setEnabled(selected is not None and not error)

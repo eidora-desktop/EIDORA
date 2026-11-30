@@ -62,7 +62,7 @@
          </sizepolicy>
         </property>
         <property name="toolTip">
-         <string>thumbnails</string>
+         <string>Preview Assets</string>
         </property>
         <property name="text">
          <string/>
@@ -315,7 +315,7 @@
             </size>
            </property>
            <property name="toolTip">
-            <string>take fields from Pins</string>
+            <string>Replace selected fields with the selection from Pins</string>
            </property>
            <property name="text">
             <string/>
