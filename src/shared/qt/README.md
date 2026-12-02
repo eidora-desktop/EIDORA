@@ -216,11 +216,20 @@ expandable details. Short validation messages remain visible. `confirm_action`
 names the action, defaults to Cancel, and preserves existing confirmation return
 codes. Error and confirmation dialogs are unparented and application-modal.
 
-`widgets.fit_scrolled_dialog_to_contents` fits the initial run/creation dialog to
-its visible form and available screen. Call it only on opening; parameter viewport stretch and
-scrollbars handle later edits and user resizing without stretching descriptions.
+`widgets.fit_parameter_dialog_to_contents` fits fixed setup and footer fields
+around one scrolling parameter tree. Run dialogs have no outer scroll area;
+resizing gives the remaining space to the parameter view. The tree has an
+Expanding vertical policy, and the window minimum includes wrapped setup text
+so the footer cannot clip the tree at narrow widths.
 
-`item_views.update_parameter_sections` sizes stacked parameter tables to their
-visible rows and hides empty sections inside one Designer-owned scroll area.
-Its viewport uses an Ignored vertical size policy and explicit minimum height;
-initial dialog fitting includes that minimum without adopting full content height.
+`parameter_layout` gives run dialogs one Designer-owned `tree_parameters` view
+with Basic and Advanced groups. It uses the same Parameter/Value headers as
+Figure Settings. When only one section has visible parameters, its rows appear
+directly without a section heading or tree indentation. Changing parameter
+availability restores grouping without replacing editors.
+The interactive divider shares the available viewport width
+between both columns and retains that proportion when the view is resized.
+Horizontal scrolling is disabled. A non-transient scrollbar style keeps a visible track outside
+the editors on every platform; numeric controls follow their column width.
+The tree owns scrolling, and wheel events over cell editors scroll the view
+without changing numeric values. Keyboard focus brings the current row into view.

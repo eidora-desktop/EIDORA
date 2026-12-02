@@ -4,6 +4,76 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Add Points opacity (1–100%) in Figures. Start from snapshot opacity, show Mixed for differing snapshots, and save manual figure-wide overrides without changing snapshot data.
+
+- Simplify the embedding run dialog to input counts, with source paths and combination details in tooltips. Show matching guidance only for multiple selected modalities and remove the redundant footer description.
+
+- Improve Figures disclosure-link contrast in dark mode, right-align show more/show less without ellipses, and place pin connector line width under Pins. Show all Pins controls without a disclosure link.
+
+- Organize Figure Settings into Layout, Text, Markers and Legend tabs. Combine titles and captions, group Points/Pins/Connectors together, and place show more.../show less... links in each group header's Value column using the shared parameter-table layout.
+
+- Use one parameter view in model runs, Preview Assets, clustering, dimensionality reduction, and projections. Show Basic/Advanced headings only when both sections have available parameters. Keep Parameter/Value headers visible and resizable, with an always-visible vertical scrollbar outside the cells, including Figure Settings. Fit both columns to the panel without horizontal scrolling and keep model parameters clear of the fixed footer. Forward optional numeric edits consistently on Linux.
+
+- Measure Figures map-label spacing and caption wrapping with rendered font metrics. Apply horizontal page margins to captions in Custom layouts too, wrap long identifiers, and reserve caption height at the final text size.
+
+- Add inside-plot placement for Categories and Color scales, using side/alignment controls and inset margins. Add an independent Align plots checkbox to keep plot boxes aligned despite different outside legend sizes, including Compact auto-height layouts.
+
+- Show Appearance built-in color palettes together without section headers, keep the Custom section, and make Vivid the first choice and default for new color mappings.
+
+- Share matching Figures color scales in Shared/Auto scope even when subplot point or border opacity differs; draw color scales at full opacity while preserving plot appearance.
+
+- Check final visible page bounds for Figures overflow warnings, avoiding false warnings in Compact (auto height) layouts with different subplot legend sizes.
+
+- Rename the figure caption action to “generate caption”, omit panel prefixes from individual subplot captions, and reduce new caption defaults to 28 px for Journal, 14 px for Presentation and 12 px for Animation.
+
+- Refine Figures defaults and controls: Journal uses Compact (auto height), new figures stretch-fit, subplot gaps and tick labels are smaller, and plot text scales with available cell space. Move units into Main Figure details, add panel-label font/size controls, use shared checkbox styling, remove category headings, allow canvas editing of color-scale axis labels, and clear bottom ticks when positioning subplot captions.
+
+- Start figure captions with generated, single-paragraph text and add optional A/B/C subplot labels with matching caption references. Turning labels off uses row,column references; manual caption edits remain intact and can be reset to generated text.
+
+- Balance Figures starting profiles by export type: use 16–18 px screen labels, smaller screen titles/captions, readable Journal text at 300 DPI, lighter grids and roomier outer margins. Center category legends, left-align captions, and add length-aware Auto color-scale ticks while preserving saved figures and manual settings. Reflow Auto category columns into grid cells, let single legend groups use the mixed grid, prevent legends on different edges from displacing one another, and respect outer margins for figure text.
+
+- Prioritize model identity, key analysis settings and references in Methods & Citations. Add separate copy actions for Methods text and figure captions, short linked EIDORA ONNX attribution, and distinct package/checkpoint versions. Draft figure captions from saved analysis facts and current display settings, with review notes kept outside manuscript text.
+
+- Exclude models tagged `legacy` from the Model Zoo.
+
+- Keep Figure/Titles/Legend/Caption tabs in Figures with independent show more.../show less... links inside parameter groups, Categories and Color scales together, consistent parameter rows, and display-unit conversion. Add Comparison and Compact auto-height layouts, semantic Auto legend sharing with labeled compatible groups, and ordered same-side legend stacks with adaptive scale lengths. Preserve existing saved layout settings until changed.
+
+- Simplify Figures settings by default, with an Advanced toggle retaining all placement, style and spacing controls without resetting values. Add Auto category columns for new figures, preserve saved manual choices, and balance entries across every requested column instead of adding empty columns. Keep plots usable when a fixed legend exceeds its cell rather than collapsing them along that edge.
+
+- Remove the static preprocessing summary from embedding run parameters; keep multimodal matching and combination guidance beside the input selectors. Saved run details retain preprocessing information.
+
+- Keep stretch-fit plot text and markers at a consistent scale when legends switch to individual scope. Reserve fixed legend space by adjusting plot geometry instead of repeatedly shrinking plot styles.
+
+- Separate Figures Categories and Color scales settings with independent visibility, scope, side, alignment and margin. Keep both types apart in mixed layouts and remove the obsolete shape checkbox.
+
+- Match Figures gradient tick labels to the metadata field type, rounding integer labels like Discovery while preserving the scale. Read right-side gradient axis titles top-to-bottom and left-side titles bottom-to-top.
+
+- Add adaptive gradient legends in Figures: vertical on the left/right and horizontal above/below, with plot-edge length percentages, pixel thickness, axis-label visibility and tick controls. Keep categorical and gradient settings available together for mixed legends and preserve them in saved figures.
+
+- Clip figure pins and connectors to their own plots, including in overflow previews and exports. Keep hidden pin content out of preview sizing and pointer targets, and show overflow directly on the panel background.
+
+- Show integer gradient range labels and tooltips in Appearance for integer metadata such as years, while retaining decimals for float fields and preserving the exact color-mapping scale.
+
+- Keep Figures previews editable when annotations do not fit: show overflow around an outlined page while retaining the selected export dimensions. Keep individual categorical and gradient legends with their plots when switching scope, and prevent stale point tiles from corrupting expanded previews.
+
+- Fit shared figure legends to the available page width, accounting for marker and column spacing. Show numeric gradient scales for continuous fill and border colors instead of stale categorical entries; preserve snapshot gradients in individual and shared legends and exports.
+
+- Add Spectral and RdYlBu gradient presets and use Spectral as the default fill and border gradient instead of the unnamed legacy ramp. Preserve saved gradients and keep default previews free of Matplotlib startup imports.
+
+- Remove Distinct from the palette picker and refine the 60-color Vivid, Muted, Pastel, and Web-safe palettes. Keep Vivid bright and saturated; use CIEDE2000 separation and alternating hues to balance contrast with the previous color against separation from every earlier color. Retain colors already saved in projects.
+
+- Scale figure pins from the snapshot's captured viewport so thumbnails, text and padding retain roughly the same proportions. Correct thumbnail DPI conversion in raster and vector exports, and limit oversized pin boxes in older snapshots. Reset empty subplot axes after removing a plot.
+
+- Keep reference-map grid lines but hide row/column labels when less than 25% of the cell span is visible or no plotted points occupy that row/column in the camera crop. Preserve cell numbering and reuse bounded occupancy summaries for previews.
+
+- Fill legend columns sequentially from top to bottom, balancing entries across the requested populated columns. Omit border legend entries for zero-width and single-color borders, including Global.
+
+- Allow fractional Figures grid resolution. Start new animations without a grid; give Journal and Presentation figures a 1 px axis box, 18 px legend text, 12 px legend markers and margins, and 2 px grid lines. Keep legend sizes fixed when subplot rows or columns change.
+
+- Share Discovery's existing 5% fit margins with the Figures map reference, removing the separate padding that left a narrow strip before cell A1 in fitted snapshots. Preserve captured camera crops and window-aspect expansion.
+
+- Anchor Figures maps to the full projection's top-left reference so matching grid resolutions keep cell addresses consistent across zoom, camera crops, filters, and export sizes. Keep **grid cell size** as a decimal control without pixel units; snapshots capture reference bounds and older snapshots recover them from saved coordinates.
+
 ## 0.3.0 — Prepared
 
 First public release. Earlier versions were development prototypes; compatibility

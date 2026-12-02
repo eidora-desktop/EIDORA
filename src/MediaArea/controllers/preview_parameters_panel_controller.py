@@ -1,4 +1,4 @@
-"""Bind basic/advanced preview tables without owning generation or persistence."""
+"""Bind the grouped preview parameter tree without owning generation or persistence."""
 from PySide6 import QtCore, QtWidgets
 
 from MediaArea.domain import THUMBNAIL_RESIZE_MODES, THUMBNAIL_VIDEO_FRAME_MODES
@@ -6,7 +6,8 @@ from MediaArea.clip_options import LOOP_MODES, POSITIONS, clip_parameters, compr
 from MediaArea.thumbnail_options import image_parameters
 from MediaArea.text_options import text_parameters, text_description
 from shared.qt.widgets import require_child
-from shared.qt.item_views import configure_parameter_checkbox, update_parameter_sections
+from shared.qt.item_views import configure_parameter_checkbox
+from shared.qt.parameter_layout import add_parameter_row, create_parameter_groups, update_parameter_tree
 
 # key, label, object name, default, choices or numeric range, explanation
 BASIC = (
@@ -40,24 +41,12 @@ class PreviewParametersPanelController(QtCore.QObject):
         super().__init__(dialog)
         self._kind, self._media = "image", "image"
         self._editors, self._rows, self._connections = {}, {}, []
-        self._basic = require_child(dialog, QtWidgets.QTableWidget, "table_basic_parameters")
-        self._advanced = require_child(dialog, QtWidgets.QTableWidget, "table_advanced_parameters")
-        self._scroll = require_child(dialog, QtWidgets.QScrollArea, "scroll_parameters")
+        self._tree = require_child(dialog, QtWidgets.QTreeWidget, "tree_parameters")
+        basic, advanced = create_parameter_groups(self._tree)
         self._reset = require_child(dialog, QtWidgets.QPushButton, "button_reset_parameters")
         self._summary = require_child(dialog, QtWidgets.QLabel, "label_parameter_summary")
-        for table, specs in ((self._basic, BASIC), (self._advanced, ADVANCED)):
-            table.setColumnCount(2)
-            table.setHorizontalHeaderLabels(["Parameter", "Value"])
-            table.setRowCount(len(specs))
-            table.horizontalHeader().setStretchLastSection(True)
-            table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-            table.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-            table.setColumnWidth(0, 210)
-            for row, (key, label, name, default, choices, tip) in enumerate(specs):
-                item = QtWidgets.QTableWidgetItem(label)
-                item.setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
-                item.setToolTip(tip)
-                table.setItem(row, 0, item)
+        for group, specs in ((basic, BASIC), (advanced, ADVANCED)):
+            for key, label, name, default, choices, tip in specs:
                 if choices is None:
                     editor = QtWidgets.QCheckBox()
                     configure_parameter_checkbox(editor)
@@ -75,9 +64,8 @@ class PreviewParametersPanelController(QtCore.QObject):
                 editor.setObjectName(name)
                 editor.setToolTip(tip)
                 editor.setAccessibleName(label)
-                table.setCellWidget(row, 1, editor)
                 self._editors[key] = editor
-                self._rows[key] = (table, row)
+                self._rows[key] = add_parameter_row(group, label, editor, key=key, tooltip=tip)
                 self._set_value(editor, default)
                 self._connect(signal, self._changed)
         self._connect(self._reset.clicked, self.reset)
@@ -99,13 +87,13 @@ class PreviewParametersPanelController(QtCore.QObject):
         parameters["mute_video"] = not bool(parameters.get("include_audio", True))
         for key, _label, _name, default, _choices, _tip in (*BASIC, *ADVANCED):
             self._set_value(self._editors[key], parameters.get(key, default))
-        self._scroll.verticalScrollBar().setValue(0)
+        self._tree.verticalScrollBar().setValue(0)
         self._changed()
 
     def reset(self):
-        position = self._scroll.verticalScrollBar().value()
+        position = self._tree.verticalScrollBar().value()
         self.configure(self._kind, self._media)
-        self._scroll.verticalScrollBar().setValue(position)
+        self._tree.verticalScrollBar().setValue(position)
 
     @staticmethod
     def _set_value(editor, value):
@@ -159,8 +147,8 @@ class PreviewParametersPanelController(QtCore.QObject):
                 visible.update(("audio_bitrate", "audio_channels"))
             if self._kind == "animated_gif":
                 visible.update(("loop", "gif_fps", "max_edge", "gif_colors", "gif_dither"))
-        for key, (table, row) in self._rows.items():
-            table.setRowHidden(row, key not in visible)
+        for key, row in self._rows.items():
+            row.setHidden(key not in visible)
             self._editors[key].setVisible(key in visible)
         parameters = self.parameters()
         summary = (f"WebP · Quality {parameters['image_quality']} · Output sizes: 32, 64, 128 and 256 px"
@@ -169,5 +157,5 @@ class PreviewParametersPanelController(QtCore.QObject):
         if parameters.get("loop") == "ping_pong":
             summary += "\nPing-Pong plays forward and backward, then repeats."
         self._summary.setText(summary)
-        update_parameter_sections(self._scroll, (self._basic, self._advanced))
+        update_parameter_tree(self._tree)
         self.changed.emit()

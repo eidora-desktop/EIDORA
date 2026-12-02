@@ -26,7 +26,7 @@ class OptionalNumberEditor(QtWidgets.QWidget):
         self.mode.setCurrentIndex(int(custom))
         self.number.setEnabled(custom)
         self.mode.currentIndexChanged.connect(self._mode_changed)
-        self.number.valueChanged.connect(self.valueChanged.emit)
+        self.number.valueChanged.connect(lambda _value: self.valueChanged.emit())
 
     def _mode_changed(self, index):
         self.number.setEnabled(index == 1)
@@ -101,13 +101,8 @@ def parameter_signal(editor):
     return editor.valueChanged
 
 
-def bind_pca_mode(tables):
+def bind_pca_mode(editors):
     """Keep standard solver settings editable only for ordinary PCA."""
-    editors = {
-        table.item(row, 0).data(QtCore.Qt.ItemDataRole.UserRole): table.cellWidget(row, 1)
-        for table in tables if table is not None
-        for row in range(table.rowCount())
-    }
     incremental = editors.get("incremental")
     if not isinstance(incremental, QtWidgets.QCheckBox):
         return

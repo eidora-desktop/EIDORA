@@ -3,7 +3,9 @@ from __future__ import annotations
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from html.parser import HTMLParser
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -22,9 +24,13 @@ from DiscoveryArea.filters import (
 
 from shared.color_gradients import map_gradient
 from shared.plot_fonts import initialize_plot_fonts
+from shared.projection_bounds import projection_reference_bounds, valid_reference_bounds
+from FiguresArea.reference_map import map_axis_ticks, occupied_map_indices, reference_map_axes
+from FiguresArea.legend_data import capture_ranges, continuous_columns, numeric_values, scales_for_element
 
 initialize_plot_fonts()
 
+from FiguresArea.gradient_legend import add_gradient_scales
 from matplotlib.colors import to_rgba
 from matplotlib.figure import Figure
 from matplotlib import font_manager
@@ -32,9 +38,10 @@ from matplotlib import image as mpimg
 from matplotlib.backends.backend_agg import FigureCanvasAgg, RendererAgg
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
-from matplotlib.offsetbox import AnnotationBbox, HPacker, OffsetImage, TextArea, VPacker
+from matplotlib.offsetbox import AnchoredOffsetbox, AnnotationBbox, HPacker, OffsetImage, TextArea, VPacker
 from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter
-from matplotlib.textpath import TextToPath
+from matplotlib.text import Text
+from matplotlib.transforms import Bbox, TransformedBbox
 
 from FiguresArea.appearance_units import diameter_pixels_to_matplotlib_area, pixels_to_points, signed_percent_to_scale
 from FiguresArea.compact_metadata import CompactMetadata
@@ -67,6 +74,14 @@ class FigureLayoutMap:
     pin_box_anchor_points_px: dict[tuple[int, int], dict[str, tuple[float, float]]] = field(default_factory=dict)
     pin_geometries: dict[tuple[int, int], dict[str, FigurePinGeometry]] = field(default_factory=dict)
     plot_measurements: dict[tuple[int, int], dict[str, float]] = field(default_factory=dict)
+    legend_ranges: dict[tuple[int, int], dict] = field(default_factory=dict)
+    legend_columns: dict[str, int] = field(default_factory=dict)
+    preview_rect_px: tuple[int, int, int, int] | None = None
+    overflow: bool = False
+
+    @property
+    def preview_size_px(self) -> tuple[int, int]:
+        return self.preview_rect_px[2:] if self.preview_rect_px else self.canvas_size_px
 
 
 @dataclass(frozen=True)
@@ -103,6 +118,8 @@ class FigureMatplotlibRenderer:
         from FiguresArea.data_repository import FigureDataCache
         self._data_cache = FigureDataCache()
         self._dataset_summaries = OrderedDict()
+        self._map_occupancy = OrderedDict()
+        self._legend_range_cache = OrderedDict()
         self._reuse_page = reuse_page
         self._preview_figure = None
         self._preview_layout = None
@@ -111,9 +128,11 @@ class FigureMatplotlibRenderer:
         from FiguresArea.partial_page import PartialPage
         self._partial_page = PartialPage() if reuse_page and partial_draw else None
         self._preview_draw_keys = {}
+        self._restore_preview_bounds = None
 
     def discard_preview(self) -> None:
         """Retire the sole retained page, including partially built requests."""
+        self._restore_page_bounds()
         if self._preview_figure is not None:
             self._preview_figure.clear()
         self._preview_figure = None
@@ -126,10 +145,12 @@ class FigureMatplotlibRenderer:
 
     def draw_preview(self, result):
         figure = result.figure
-        if self._partial_page is None:
+        if self._partial_page is None or result.layout_map.preview_rect_px is not None:
+            if self._partial_page is not None:
+                self._partial_page.clear()
             figure.canvas.draw()
             return {'partial': False, 'groups': len(figure.axes) + len(figure.texts) + len(figure.legends),
-                    'pixels': math.prod(result.layout_map.canvas_size_px)}
+                    'pixels': math.prod(figure.canvas.get_width_height())}
         groups = []
         for axes in figure.axes:
             cell = self._axes_cell_from_label(axes.get_label())
@@ -206,8 +227,45 @@ class FigureMatplotlibRenderer:
         if progress_callback is not None:
             progress_callback("Figure export complete", 100)
 
-    def build(self, composition: FigureComposition) -> FigureRenderResult:
+    def _restore_page_bounds(self):
+        if self._restore_preview_bounds is not None:
+            self._restore_preview_bounds()
+            self._restore_preview_bounds = None
+
+    def build(self, composition: FigureComposition, *, preview: bool = False) -> FigureRenderResult:
+        self._restore_page_bounds()
         composition = rounded_figure(composition)
+        if composition.settings.point_opacity_percent > 0:
+            opacity = min(composition.settings.point_opacity_percent, 100.) / 100
+            cells = {}
+            for key, cell in composition.plot_cells.items():
+                appearance = dict(cell.render_state.get('appearance', {}))
+                appearance['point'] = dict(appearance.get('point', {}), opacity=opacity)
+                cells[key] = replace(cell, render_state=dict(cell.render_state, appearance=appearance))
+            composition = replace(composition, plot_cells=cells)
+        # A scale summarizes the same metadata population as point coloring.
+        # Retain this small result for subsequent data-free measurement edits.
+        cells_with_ranges = {}
+        for key, cell in composition.plot_cells.items():
+            columns = continuous_columns(cell)
+            if columns and not cell.reserved_only:
+                identity = cell.data_ref or cell.data_key
+                range_key = (identity, tuple(sorted(columns)))
+                ranges = self._legend_range_cache.pop(range_key, None) if identity else None
+                if ranges is None:
+                    self._data_cache.hydrate(cell)
+                cell = replace(cell, render_state=dict(cell.render_state))
+                if ranges is None:
+                    capture_ranges(cell)
+                    ranges = cell.render_state['legend_ranges']
+                cell.render_state['legend_ranges'] = ranges
+                if identity:
+                    self._legend_range_cache[range_key] = ranges
+                    while len(self._legend_range_cache) > 256:
+                        self._legend_range_cache.popitem(last=False)
+            cells_with_ranges[key] = cell
+        from FiguresArea.legend_groups import resolve_legends
+        composition = resolve_legends(replace(composition, plot_cells=cells_with_ranges))
         settings = composition.settings
         self._preview_draw_keys = {}
         cells = composition.plot_cells or {(0, 0): PlotCell(row=0, column=0)}
@@ -294,7 +352,8 @@ class FigureMatplotlibRenderer:
             if self._partial_page is not None:
                 legend.set_gid(element.element_id)
                 effective_settings = page.plots[element.source_cell][4] if element.source_cell is not None else settings
-                self._preview_draw_keys[element_id] = repr((effective_settings, element, self._legend_entries_for_element(element, composition)))
+                self._preview_draw_keys[element_id] = repr((effective_settings, element,
+                    self._legend_entries_for_element(element, composition), scales_for_element(element, composition)))
             legend.set_bbox_to_anchor((x / figure_width_in, y / figure_height_in), transform=figure.transFigure)
             element_rects[element_id] = (
                 round(x * dpi), round((figure_height_in - y - height_in) * dpi),
@@ -312,7 +371,8 @@ class FigureMatplotlibRenderer:
             self._preview_cells = next_cells
             self._preview_pins = pin_geometries
         pin_rects = {
-            cell: {annotation_id: geometry.bbox_px for annotation_id, geometry in annotations.items()}
+            cell: {annotation_id: geometry.bbox_px for annotation_id, geometry in annotations.items()
+                   if geometry.bbox_px[2] > 0 and geometry.bbox_px[3] > 0}
             for cell, annotations in pin_geometries.items()
         }
         pin_anchor_points = {
@@ -326,6 +386,10 @@ class FigureMatplotlibRenderer:
             }
             for cell, annotations in pin_geometries.items()
         }
+        preview_rect = None
+        if preview:
+            from FiguresArea.overflow_preview import expand_preview
+            preview_rect, self._restore_preview_bounds = expand_preview(figure)
         return FigureRenderResult(
             figure=figure,
             layout_map=FigureLayoutMap(
@@ -338,6 +402,12 @@ class FigureMatplotlibRenderer:
                 pin_geometries=pin_geometries,
                 plot_measurements={key: output_measurements(rect[4], rounded=settings.layout_version >= 2)
                                    for key, rect in page.plots.items()},
+                legend_columns={name: artist._ncols for name, (_, artist, _, _) in page.legends.items() if hasattr(artist, '_ncols')},
+                legend_ranges={key: cell.render_state.get('legend_ranges', {}) for key, cell in cells.items()},
+                preview_rect_px=preview_rect,
+                # Final visible bounds decide the preview warning. Provisional
+                # slot/rounding checks can fail even when the finished page fits.
+                overflow=(preview_rect is not None) if preview else page.overflow,
             ),
         )
 
@@ -360,7 +430,7 @@ class FigureMatplotlibRenderer:
             coordinates = np.asarray(cell.coordinates, dtype=np.float64)
             limits = (self._axis_limits(coordinates[:, 0]), self._axis_limits(coordinates[:, 1])) if len(coordinates) else None
             valid_ids = requested_ids.intersection(map(int, cell.metadata_ids)) if requested_ids else set()
-            summary = (limits, valid_ids)
+            summary = (limits, valid_ids, projection_reference_bounds(coordinates))
         if identity:
             self._dataset_summaries[key] = summary
             while len(self._dataset_summaries) > 256:
@@ -370,7 +440,7 @@ class FigureMatplotlibRenderer:
     def _render_plot_cell(self, axes, cell, settings, *, render_data=None):
         if render_data is None:
             render_data = {}
-        limits, pin_ids = self._dataset_summary(cell, render_data)
+        limits, pin_ids, fallback_bounds = self._dataset_summary(cell, render_data)
         if limits is not None:
             camera = self._safe_dict(cell.render_state.get("camera"))
             axes.set_xlim(*self._camera_or_axis_limits(camera, "x", limits[0]))
@@ -380,24 +450,65 @@ class FigureMatplotlibRenderer:
                 create_collections()
             else:
                 self._point_cache.add(axes, cell, settings, create_collections)
+        else:
+            # A cleared/reused axes can retain the previous camera limits.
+            axes.set_xlim(0, 1)
+            axes.set_ylim(0, 1)
         axes.set_aspect("auto")
         axes.margins(0)
-        self._apply_grid_mode(axes, settings)
+        reference_bounds = valid_reference_bounds(cell.render_state.get("map_reference_bounds")) or fallback_bounds
+        occupied = (self._occupied_map_axes(cell, settings, reference_bounds, axes, render_data)
+                    if settings.grid_mode == "map" and reference_bounds else (frozenset(), frozenset()))
+        self._apply_grid_mode(axes, settings, reference_bounds, occupied)
         return self._render_pin_annotations(axes, cell, settings, metadata_ids=pin_ids)
 
+    def _occupied_map_axes(self, cell, settings, bounds, axes, render_data):
+        appearance = self._safe_dict(cell.render_state.get("appearance"))
+        point = self._safe_dict(appearance.get("point"))
+        border = self._safe_dict(appearance.get("border"))
+        has_fill = self._clamped_float(point.get("opacity", 1), 0, 1, 1) > 0
+        has_border = (self._clamped_float(border.get("width", 0), 0, 1000000, 0) > 0
+                      and self._clamped_float(border.get("opacity", 1), 0, 1, 1) > 0)
+        if not has_fill and not has_border:
+            return frozenset(), frozenset()
+        state = {name: cell.render_state.get(name) for name in ("filters", "slicer_selection")}
+        identity = cell.data_ref or cell.data_key
+        # Slicer selections can contain many IDs. Retain only their digest in
+        # this bounded cache, not another copy of the selection payload.
+        state_key = (hashlib.sha256(json.dumps(state, sort_keys=True, separators=(",", ":")).encode()).digest()
+                     if identity else None)
+        key = (identity, bounds, settings.grid_cell_size, axes.get_xlim(), axes.get_ylim(),
+               state_key)
+        occupied = self._map_occupancy.pop(key, None) if identity else None
+        if occupied is None:
+            self._data_cache.hydrate(cell, render_data=render_data)
+            filtered_opacity = self._clamped_float(
+                self._safe_dict(cell.render_state.get("filters")).get("filtered_opacity", 1), 0, 1, 1)
+            visible = (self._filter_mask_from_state(cell.render_state, cell.metadata_ids, cell.metadata)
+                       if filtered_opacity == 0 else None)
+            occupied = occupied_map_indices(cell.coordinates, bounds, settings.grid_cell_size,
+                                            axes.get_xlim(), axes.get_ylim(), visible)
+        if identity:
+            self._map_occupancy[key] = occupied
+            while len(self._map_occupancy) > 256:
+                self._map_occupancy.popitem(last=False)
+        return occupied
+
     def _point_collections_factory(self, axes, cell, settings, render_data):
+        dpi = axes.figure.dpi
         def create_collections():
             # Called only on a cache miss, including changed overlapping content.
             self._data_cache.hydrate(cell, render_data=render_data)
             coordinates = np.asarray(cell.coordinates, dtype=np.float64)
-            return self._render_points(axes, cell, settings, coordinates[:, 0], coordinates[:, 1])
+            return self._render_points(axes, cell, settings, coordinates[:, 0], coordinates[:, 1], dpi=dpi)
         return create_collections
 
-    def _render_points(self, axes, cell, settings, xs, ys):
+    def _render_points(self, axes, cell, settings, xs, ys, *, dpi=None):
+        dpi = axes.figure.dpi if dpi is None else dpi
         colors = self._point_colors_from_state(cell.render_state, cell.metadata_ids, cell.metadata)
-        edge_colors, border_width = self._point_border_from_state(cell.render_state, cell.metadata_ids, cell.metadata, settings, axes.figure.dpi)
+        edge_colors, border_width = self._point_border_from_state(cell.render_state, cell.metadata_ids, cell.metadata, settings, dpi)
         markers = self._point_markers_from_state(cell.render_state, cell.metadata_ids, cell.metadata)
-        point_size = self._point_size_from_state(cell.render_state, settings, axes.figure.dpi)
+        point_size = self._point_size_from_state(cell.render_state, settings, dpi)
         scale = getattr(settings, "content_scale", 1.0)
         point_size *= scale ** 2
         border_width *= scale
@@ -431,7 +542,7 @@ class FigureMatplotlibRenderer:
     def _subplot_margin_inches(settings: FigurePlotSettings) -> float:
         return FigureMatplotlibRenderer._margin_mm_to_inches(getattr(settings, "subplot_margin_mm", 0.0))
 
-    def _apply_grid_mode(self, axes: Any, settings: FigurePlotSettings) -> None:
+    def _apply_grid_mode(self, axes: Any, settings: FigurePlotSettings, reference_bounds=None, occupied=(None, None)) -> None:
         scale = getattr(settings, "content_scale", 1.0)
         grid_mode = str(getattr(settings, "grid_mode", "off") or "off").lower()
         if grid_mode not in {"off", "lines", "map"}:
@@ -462,29 +573,23 @@ class FigureMatplotlibRenderer:
 
         xlim = axes.get_xlim()
         ylim = axes.get_ylim()
-        cell_size_mm = self._grid_cell_size_mm(settings)
         tick_label_size = max(float(getattr(settings, "tick_label_size", 10)), 0.000001) * scale
         map_labels = grid_mode == "map"
-        for axis, limits, axis_mm, horizontal in (
-            (axes.xaxis, xlim, self._mm_to_inches(settings.width_mm) * 25.4, True),
-            (axes.yaxis, ylim, self._mm_to_inches(settings.height_mm) * 25.4, False),
+        # Empty plot placeholders have no projection yet. Their unit reference
+        # is independent of page dimensions, just like populated plots.
+        x_reference, y_reference = reference_map_axes(reference_bounds or (0, 1, 0, 1), settings.grid_cell_size)
+        for axis, limits, reference, horizontal, occupied_indices in (
+            (axes.xaxis, xlim, x_reference, True, occupied[0]),
+            (axes.yaxis, ylim, y_reference, False, occupied[1]),
         ):
-            start, end = limits
-            units_per_mm = (end - start) / axis_mm
-            cell_count = self._grid_cell_count(axis_mm, cell_size_mm)
-            axis.set_major_locator(FixedLocator([
-                start + index * cell_size_mm * units_per_mm
-                for index in range(1, cell_count)
-            ]))
+            boundaries, visible_cells = map_axis_ticks(*reference, limits, occupied_indices)
+            axis.set_major_locator(FixedLocator(boundaries))
             axis.set_major_formatter(NullFormatter())
             centers = []
             labels = []
             if map_labels:
-                for index in range(cell_count):
-                    cell_start_mm = index * cell_size_mm
-                    visible_size_mm = min(cell_size_mm, axis_mm - cell_start_mm)
-                    center_mm = cell_start_mm + visible_size_mm / 2
-                    centers.append(start + center_mm * units_per_mm)
+                for center, index in visible_cells:
+                    centers.append(center)
                     labels.append(str(index + 1) if horizontal else self._index_to_alpha_label(index))
             axis.set_minor_locator(FixedLocator(centers))
             axis.set_minor_formatter(FixedFormatter(labels) if map_labels else NullFormatter())
@@ -541,6 +646,21 @@ class FigureMatplotlibRenderer:
         plot_settings: dict | None = None,
     ) -> dict[str, tuple[int, int, int, int]]:
         element_rects: dict[str, tuple[int, int, int, int]] = {}
+        from FiguresArea.caption_service import panel_references
+        references = panel_references(composition.plot_cells)
+        if composition.settings.panel_labels_show and len(references) > 1:
+            for key, label in references.items():
+                if key not in plot_rects:
+                    continue
+                x, y, _width, _height = plot_rects[key]
+                local = (plot_settings or {}).get(key, composition.settings)
+                font = local.panel_label_size * getattr(local, 'content_scale', 1.)
+                gap = .3 * font * figure.dpi / 72
+                text = figure.text(x / canvas_size_px[0], 1 - (y - gap) / canvas_size_px[1],
+                                  label, fontsize=font, fontfamily=local.panel_label_font, fontweight='bold', ha='left', va='bottom')
+                name = f'panel_label_{key[0]}_{key[1]}'
+                text.set_gid(name)
+                self._preview_draw_keys[name] = repr((label, x, y, font, local.panel_label_font))
         for element in sorted(composition.figure_elements.values(), key=lambda item: item.order):
             if not element.visible or element.kind == "legend":
                 continue
@@ -551,21 +671,25 @@ class FigureMatplotlibRenderer:
             if composition.settings.layout_version >= 2:
                 element = replace(element, font_size=whole_pixels(
                     element.font_size * figure.dpi / 72 * scale, local_settings, 'subtitle_size') * 72 / figure.dpi / scale)
-            reference_width = None
             rect = self._element_rect(element, plot_rects, canvas_size_px, local_settings)
             if scale != 1.0 and element.source_cell in plot_rects:
                 x, y, width, height = plot_rects[element.source_cell]
-                reference_width = (local_settings.width_mm if element.direction in {"top", "bottom"} else local_settings.height_mm) / 25.4 * figure.dpi
-                band = self._element_band_px_for_width(element, local_settings, width_px=round(reference_width)) * scale
+                element = replace(element, font_size=element.font_size * scale)
+                band = self._element_band_px_for_width(element, local_settings,
+                    width_px=width if element.direction in {'top', 'bottom'} else height)
                 margin = self._element_margin_mm(element, local_settings) / 25.4 * figure.dpi * scale
+                if element.kind == 'caption' and element.direction == 'bottom':
+                    margin += self._axis_decoration_bands_inches(local_settings, scale)['bottom'] * figure.dpi
                 rect = {"top": (x, y - margin - band, width, band),
                         "bottom": (x, y + height + margin, width, band),
                         "left": (x - margin - band, y, band, height),
                         "right": (x + width + margin, y, band, height)}[element.direction]
                 rect = tuple(round(value) for value in rect)
-                if element.direction in {"left", "right"}:
-                    reference_width = band / scale
-                element = replace(element, font_size=element.font_size * scale)
+            if (element.kind == 'plot_title' and element.direction == 'top'
+                    and composition.settings.panel_labels_show and len(references) > 1):
+                x, y, width, height = rect
+                label_space = round(1.5 * local_settings.panel_label_size * scale * figure.dpi / 72)
+                rect = (x + label_space, y, max(width - label_space, 1), height)
             element_rects[element.element_id] = rect
             center_x, center_y, horizontal_alignment, vertical_alignment = self._text_anchor_for_element(
                 element,
@@ -573,8 +697,7 @@ class FigureMatplotlibRenderer:
                 canvas_size_px,
             )
             if element.kind == "caption":
-                self._render_caption_element(figure, element, rect, canvas_size_px,
-                                             wrap_width_px=reference_width, content_scale=scale)
+                self._render_caption_element(figure, element, rect, canvas_size_px)
             else:
                 figure.text(
                     center_x,
@@ -598,9 +721,6 @@ class FigureMatplotlibRenderer:
         element: FigureElement,
         rect: tuple[int, int, int, int],
         canvas_size_px: tuple[int, int],
-        *,
-        wrap_width_px: float | None = None,
-        content_scale: float = 1.0,
     ) -> None:
         x, y, width, height = rect
         alignment = str(getattr(element, "alignment", "center") or "center")
@@ -610,17 +730,18 @@ class FigureMatplotlibRenderer:
         font_size = max(float(element.font_size), 0.000001)
         lines = self._wrapped_caption_text_lines(
             self._caption_plain_text(element),
-            width if wrap_width_px is None else round(wrap_width_px),
-            font_size / content_scale,
+            width,
+            font_size,
             figure.dpi,
             element.font_family,
+            break_long_words=True,
         )
         if not lines:
             return
         if alignment == "justify":
             lines = self._justified_caption_text_lines(lines, width, font_size, figure.dpi, element.font_family)
-        line_height_px = self._caption_line_height_px_for_font_size(font_size, element, figure.dpi)
-        text_height_px = len(lines) * line_height_px
+        text_height_px = self._text_height_px('\n'.join(lines), font_size, figure.dpi,
+                                              element.font_family, element.line_spacing)
         y_top = y + max((height - text_height_px) / 2.0, 0.0)
         if text_alignment == "left":
             x_anchor = float(x)
@@ -637,43 +758,102 @@ class FigureMatplotlibRenderer:
             multialignment=text_alignment,
             fontsize=font_size,
             fontfamily=element.font_family,
+            parse_math=False,
             linespacing=max(float(getattr(element, "line_spacing", 1.25)), 0.1),
             transform=figure.transFigure,
+            # A caption narrower than one glyph still stays inside its column.
+            clip_on=True,
+            clip_box=TransformedBbox(Bbox.from_bounds(x / canvas_size_px[0], 0,
+                                      width / canvas_size_px[0], 1), figure.transFigure),
         )
 
     def _create_legend(
         self, figure: Figure, element: FigureElement, composition: FigureComposition, width_in: float,
-    ) -> Legend | None:
-        handles, labels = self._legend_handles_for_element(element, composition)
-        if not handles:
+        height_in: float | None = None,
+    ) -> Legend | AnchoredOffsetbox | None:
+        from FiguresArea.legend_data import legend_settings
+        handles, labels = ([], []) if element.legend_type == 'scale' else self._legend_handles_for_element(element, composition)
+        scales = [] if element.legend_type == 'categories' else scales_for_element(element, composition)
+        if not handles and not scales:
             return None
-        settings = composition.settings
+        settings = legend_settings(composition.settings, element)
         font_size = max(float(settings.legend_font_size), 0.000001)
-        columns = min(max(int(settings.legend_columns), 1), len(labels))
+        plot_width_in, plot_height_in = width_in, height_in
+        if settings.legend_inside:
+            inset = max(settings.legend_margin_mm, 0.) / 25.4
+            width_in = max(width_in - 2 * inset, 1 / figure.dpi)
+            if height_in is not None:
+                height_in = max(height_in - 2 * inset, 1 / figure.dpi)
+        if (element.legend_type == 'scale' and settings.legend_gradient_length_percent == 0
+                and settings.legend_placement[0] in {'left', 'right'} and height_in is not None):
+            siblings = [other for other in composition.figure_elements.values()
+                        if other.visible and other.kind == 'legend' and other.source_cell == element.source_cell
+                        and legend_settings(composition.settings, other).legend_inside == settings.legend_inside
+                        and legend_settings(composition.settings, other).legend_placement[0] == settings.legend_placement[0]]
+            if len(siblings) > 1:
+                metrics = RendererAgg(1, 1, figure.dpi)
+                occupied = 0.
+                for other in siblings:
+                    if other.legend_type == 'categories':
+                        category = self._create_legend(figure, other, composition, plot_width_in, plot_height_in)
+                        if category is not None:
+                            occupied += category.get_window_extent(metrics).height / figure.dpi
+                            category.remove()
+                count = sum(other.legend_type == 'scale' for other in siblings)
+                gap = max(settings.legend_margin_mm, 0) / 25.4
+                height_in = max((height_in - occupied - gap * (len(siblings) - 1)) / max(count, 1)
+                                - .8 * font_size / 72, font_size * 2 / 72)
+        columns = min(max(int(settings.legend_columns), 1), max(len(labels), 1))
         font_family = font_manager.FontProperties().get_family()[0]
-        # Give each column a readable line length, allowing the page to grow when needed.
-        label_width = max(width_in * figure.dpi / columns, 8 * font_size * figure.dpi / 72)
-        labels = [
-            "\n".join(self._wrapped_caption_text_lines(label, label_width, font_size, figure.dpi, font_family))
-            if self._caption_text_width_px(label, font_size, figure.dpi, font_family) > label_width
-            else label
-            for label in labels
-        ]
-        return figure.legend(
-            handles,
-            labels,
-            loc="lower left",
-            frameon=settings.legend_frame,
-            fontsize=font_size,
-            ncols=columns,
-            borderaxespad=0.0,
-            handlelength=1.2,
-            handletextpad=0.5,
-        )
+        def wrap(text, width):
+            return '\n'.join(self._wrapped_caption_text_lines(text, width, font_size, figure.dpi, font_family))
+        def create(texts):
+            # Matplotlib fills down each column and balances column lengths.
+            # Padding to equal lengths creates empty columns for counts like 12/5.
+            return figure.legend(handles, texts, loc='lower left', frameon=settings.legend_frame,
+                                 fontsize=font_size, ncols=columns, borderaxespad=0.,
+                                 title_fontsize=font_size,
+                                 borderpad=.4, columnspacing=2., handlelength=1.2, handletextpad=.5)
+        legend = None
+        if handles:
+            metrics = RendererAgg(1, 1, figure.dpi)
+            available = max((width_in - (.8 * font_size / 72 if scales else 0)) * figure.dpi, 1.)
+            def fitted():
+                candidate = create(labels)
+                if candidate.get_window_extent(metrics).width > available:
+                    padding_pt = (.8 + 2 * (columns - 1) + 1.7 * columns) * font_size
+                    label_width = max((available - padding_pt * figure.dpi / 72) / columns - 1, 1.)
+                    candidate.remove()
+                    candidate = create([wrap(label, label_width) for label in labels])
+                return candidate
+            if settings.legend_columns == 0:
+                # Choose a compact layout using actual wrapped text bounds.
+                # Below/above minimize height; side legends minimize width
+                # while respecting the available height. Ties use fewer columns.
+                horizontal = settings.legend_placement[0] in {'top', 'bottom'}
+                best_size = float('inf')
+                for columns in range(1, min(len(labels), 24) + 1):
+                    candidate = fitted()
+                    box = candidate.get_window_extent(metrics)
+                    size = box.height if horizontal else box.width
+                    fits = box.width <= available and (horizontal or height_in is None
+                                                        or box.height <= height_in * figure.dpi)
+                    if fits and size < best_size:
+                        if legend is not None:
+                            legend.remove()
+                        legend, best_size = candidate, size
+                    else:
+                        candidate.remove()
+                if legend is None:
+                    columns = 1
+            if legend is None:
+                legend = fitted()
+        return add_gradient_scales(figure, legend, scales, settings, width_in,
+                                   height_in if height_in is not None else settings.height_mm / 25.4, wrap) if scales else legend
 
     @staticmethod
     def _layout_legends(
-        legends: list[tuple[FigureElement, Legend, float, float]],
+        legends: list[tuple[FigureElement, Legend | AnchoredOffsetbox, float, float]],
         settings: FigurePlotSettings,
         width: float,
         height: float,
@@ -681,27 +861,81 @@ class FigureMatplotlibRenderer:
         dpi: int,
     ) -> tuple[dict[str, float], dict[str, tuple[float, float]]]:
         """Reserve each measured box relative to the lower left of its plot or plot grid."""
-        side, alignment = settings.legend_placement
-        horizontal_fraction, vertical_fraction = {
-            "start": (0.0, 1.0), "center": (0.5, 0.5), "end": (1.0, 0.0),
-        }[alignment]
-        gap = max(settings.legend_margin_mm, 0.0) / 25.4
         # Keep the frame stroke and rounding inside the exported canvas.
         padding = max(1.0 / dpi, 1.0 / 72.0)
         reserved = bands.copy()
         origins = {}
+        occupied_by_cell = {}
+        from FiguresArea.legend_data import legend_settings
+        side_groups = {}
+        for entry in legends:
+            placement = legend_settings(settings, entry[0])
+            side = placement.legend_placement[0]
+            side_groups.setdefault((entry[0].source_cell, side, placement.legend_inside), []).append(entry)
         for element, _legend, legend_width, legend_height in legends:
+            placement = legend_settings(settings, element)
+            side, alignment = placement.legend_placement
+            # A wide bottom key must not push a right-hand scale sideways.
+            occupied = occupied_by_cell.setdefault((element.source_cell, side), bands.copy())
+            horizontal_fraction, vertical_fraction = {
+                "start": (0.0, 1.0), "center": (0.5, 0.5), "end": (1.0, 0.0),
+            }[alignment]
+            gap = max(placement.legend_margin_mm, 0.0) / 25.4
+            group = side_groups[element.source_cell, side, placement.legend_inside]
+            if placement.legend_inside:
+                # Inside boxes overlay the plot and never reserve outside bands.
+                group_settings = legend_settings(settings, group[0][0])
+                group_gap = max(group_settings.legend_margin_mm, 0.) / 25.4
+                x = gap + (width - 2 * gap - legend_width) * horizontal_fraction
+                y = gap + (height - 2 * gap - legend_height) * vertical_fraction
+                prior = 0.
+                for entry in group:
+                    if entry[0].element_id == element.element_id:
+                        break
+                    prior += entry[3] + group_gap
+                if side in {'left', 'right'}:
+                    total = sum(entry[3] for entry in group) + group_gap * (len(group) - 1)
+                    fraction = {'start': 1., 'center': .5, 'end': 0.}[group_settings.legend_placement[1]]
+                    y = group_gap + (height - 2 * group_gap - total) * fraction + total - prior - legend_height
+                    x = gap if side == 'left' else width - gap - legend_width
+                else:
+                    y = gap + prior if side == 'bottom' else height - gap - prior - legend_height
+                origins[element.element_id] = (x, y)
+                continue
             x = (width - legend_width) * horizontal_fraction
             y = (height - legend_height) * vertical_fraction
-            if side == "left":
-                x = -bands["left"] - gap - legend_width
-            elif side == "right":
-                x = width + bands["right"] + gap
-            elif side == "top":
-                y = height + bands["top"] + gap
+            edge_padding = getattr(_legend, 'edge_padding_points', 0.) / 72
+            if side in {'top', 'bottom'}:
+                x += (2 * horizontal_fraction - 1) * edge_padding
             else:
-                y = -bands["bottom"] - gap - legend_height
+                y += (2 * vertical_fraction - 1) * edge_padding
+            if side == "left":
+                x = -occupied["left"] - gap - legend_width
+            elif side == "right":
+                x = width + occupied["right"] + gap
+            elif side == "top":
+                y = height + occupied["top"] + gap
+            else:
+                y = -occupied["bottom"] - gap - legend_height
+            if side in {'left', 'right'} and len(group) > 1:
+                first_settings = legend_settings(settings, group[0][0])
+                group_gap = max(first_settings.legend_margin_mm, 0) / 25.4
+                total = sum(entry[3] for entry in group) + group_gap * (len(group) - 1)
+                fraction = {'start': 1., 'center': .5, 'end': 0.}[first_settings.legend_placement[1]]
+                top = (height - total) * fraction + total
+                for entry in group:
+                    top -= entry[3]
+                    if entry[0].element_id == element.element_id:
+                        break
+                    top -= group_gap
+                y = top
+                x = (-bands['left'] - gap - legend_width if side == 'left'
+                     else width + bands['right'] + gap)
             origins[element.element_id] = (x, y)
+            occupied['left'] = max(occupied['left'], -x + padding)
+            occupied['right'] = max(occupied['right'], x + legend_width - width + padding)
+            occupied['bottom'] = max(occupied['bottom'], -y + padding)
+            occupied['top'] = max(occupied['top'], y + legend_height - height + padding)
             reserved["left"] = max(reserved["left"], -x + padding)
             reserved["right"] = max(reserved["right"], x + legend_width - width + padding)
             reserved["bottom"] = max(reserved["bottom"], -y + padding)
@@ -710,7 +944,8 @@ class FigureMatplotlibRenderer:
 
     @staticmethod
     def _caption_plain_text(element: FigureElement) -> str:
-        return "".join(run.text for run in FigureMatplotlibRenderer._caption_runs(element)).strip() or str(element.text)
+        text = "".join(run.text for run in FigureMatplotlibRenderer._caption_runs(element)).strip() or str(element.text)
+        return ' '.join(text.split())
 
     @staticmethod
     def _caption_runs(element: FigureElement) -> list[_CaptionRun]:
@@ -724,17 +959,6 @@ class FigureMatplotlibRenderer:
         return [_CaptionRun(str(element.text))]
 
     @classmethod
-    def _caption_line_count(cls, element: FigureElement, width_px: int, dpi: float, *, font_size: float | None = None) -> int:
-        lines = cls._wrapped_caption_text_lines(
-            cls._caption_plain_text(element),
-            width_px,
-            float(element.font_size) if font_size is None else font_size,
-            dpi,
-            element.font_family,
-        )
-        return max(len(lines), 1)
-
-    @classmethod
     def _wrapped_caption_text_lines(
         cls,
         text: str,
@@ -742,8 +966,10 @@ class FigureMatplotlibRenderer:
         font_size: float,
         dpi: float,
         font_family: str,
+        *,
+        break_long_words: bool = False,
     ) -> list[str]:
-        max_width = max(float(width_px), 1.0)
+        max_width = max(float(width_px) - 1., 1.0)
         normalized = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
         if not normalized.strip():
             return []
@@ -753,11 +979,24 @@ class FigureMatplotlibRenderer:
             if not words:
                 lines.append("")
                 continue
-            current = words[0]
-            for word in words[1:]:
-                candidate = f"{current} {word}"
+            current = ''
+            for word in words:
+                candidate = f"{current} {word}" if current else word
                 if cls._caption_text_width_px(candidate, font_size, dpi, font_family) > max_width:
-                    lines.append(current)
+                    if current:
+                        lines.append(current)
+                    # Preserve long metadata identifiers/URLs by wrapping within
+                    # a word only when it cannot fit on an otherwise empty line.
+                    while break_long_words and len(word) > 1 and cls._caption_text_width_px(word, font_size, dpi, font_family) > max_width:
+                        low, high = 1, len(word)
+                        while low < high:
+                            middle = (low + high + 1) // 2
+                            if cls._caption_text_width_px(word[:middle], font_size, dpi, font_family) <= max_width:
+                                low = middle
+                            else:
+                                high = middle - 1
+                        lines.append(word[:low])
+                        word = word[low:]
                     current = word
                 else:
                     current = candidate
@@ -765,19 +1004,21 @@ class FigureMatplotlibRenderer:
         return lines
 
     @staticmethod
+    @lru_cache(maxsize=2048)
     def _caption_text_width_px(text: str, font_size: float, dpi: float, font_family: str) -> float:
         if not text:
             return 0.0
-        try:
-            prop = font_manager.FontProperties(family=font_family, size=max(float(font_size), 0.000001))
-            width_pt, _height_pt, _descent_pt = TextToPath().get_text_width_height_descent(
-                str(text),
-                prop,
-                ismath=False,
-            )
-            return max((float(width_pt) * max(float(dpi), 1.0)) / 72.0, 0.0)
-        except Exception:
-            return len(str(text)) * max(float(font_size), 0.000001) * 0.52 * max(float(dpi), 1.0) / 72.0
+        prop = font_manager.FontProperties(family=font_family, size=max(float(font_size), 0.000001))
+        return RendererAgg(1, 1, dpi).get_text_width_height_descent(text, prop, ismath=False)[0]
+
+    @staticmethod
+    @lru_cache(maxsize=256)
+    def _text_height_px(text, font_size, dpi, font_family, line_spacing=None):
+        # Use Matplotlib's actual font/line layout rather than a font-size ratio.
+        artist = Text(text=text, fontsize=font_size, fontfamily=font_family,
+                      linespacing=line_spacing, parse_math=False)
+        artist.set_figure(Figure(figsize=(1 / dpi, 1 / dpi), dpi=dpi))
+        return artist.get_window_extent(RendererAgg(1, 1, dpi)).height
 
     @classmethod
     def _justified_caption_text_lines(
@@ -797,7 +1038,7 @@ class FigureMatplotlibRenderer:
                 justified.append(line)
                 continue
             current_width = cls._caption_text_width_px(" ".join(words), font_size, dpi, font_family)
-            extra_spaces = max(int(round((max_width - current_width) / space_width)), 0)
+            extra_spaces = max(int((max_width - 1 - current_width) / space_width), 0)
             gaps = len(words) - 1
             base_extra, remainder = divmod(extra_spaces, gaps)
             pieces: list[str] = []
@@ -807,11 +1048,6 @@ class FigureMatplotlibRenderer:
             pieces.append(words[-1])
             justified.append("".join(pieces))
         return justified
-
-    @staticmethod
-    def _caption_line_height_px_for_font_size(font_size: float, element: FigureElement, dpi: float) -> float:
-        line_spacing = max(float(getattr(element, "line_spacing", 1.25)), 0.1)
-        return max(float(font_size), 0.000001) * line_spacing * max(float(dpi), 1.0) / 72.0
 
     @staticmethod
     def _text_anchor_for_element(
@@ -861,10 +1097,13 @@ class FigureMatplotlibRenderer:
         x, y, width, height = source_rect
         band = self._element_band_px_for_width(element, settings, width_px=width if element.direction in {"top", "bottom"} else height)
         margin = self._element_margin_px(element, settings)
+        if element.kind == 'caption' and element.direction == 'bottom':
+            margin += round(self._axis_decoration_bands_inches(settings)['bottom'] * settings.export_dpi)
         if element.direction == "top":
             return x, max(y - margin - band, 0), width, band
         if element.direction == "bottom":
-            return x, min(y + height + margin, canvas_size_px[1] - band), width, band
+            return x, (y + height + margin if element.kind == "caption"
+                       else min(y + height + margin, canvas_size_px[1] - band)), width, band
         if element.direction == "left":
             return max(x - margin - band, 0), y, band, height
         return min(x + width + margin, canvas_size_px[0] - band), y, band, height
@@ -876,19 +1115,21 @@ class FigureMatplotlibRenderer:
         settings: FigurePlotSettings,
     ) -> tuple[int, int, int, int]:
         width, height = canvas_size_px
+        outer_margin = FigureMatplotlibRenderer._figure_margin_px(settings)
+        inset = outer_margin
+        text_width, text_height = max(width - 2 * inset, 1), max(height - 2 * inset, 1)
         band = FigureMatplotlibRenderer._element_band_px_for_width(
             element,
             settings,
-            width_px=width if element.direction in {"top", "bottom"} else height,
+            width_px=text_width if element.direction in {"top", "bottom"} else text_height,
         )
-        outer_margin = FigureMatplotlibRenderer._figure_margin_px(settings)
         if element.direction == "top":
-            return 0, min(outer_margin, max(height - band, 0)), width, band
+            return inset, min(outer_margin, max(height - band, 0)), text_width, band
         if element.direction == "bottom":
-            return 0, max(height - band - outer_margin, 0), width, band
+            return inset, max(height - band - outer_margin, 0), text_width, band
         if element.direction == "left":
-            return min(outer_margin, max(width - band, 0)), 0, band, height
-        return max(width - band - outer_margin, 0), 0, band, height
+            return min(outer_margin, max(width - band, 0)), inset, band, text_height
+        return max(width - band - outer_margin, 0), inset, band, text_height
 
     def _reserved_margins_inches(
         self,
@@ -934,23 +1175,39 @@ class FigureMatplotlibRenderer:
             )
         return bands
 
+    def _cell_content_bands_inches(self, composition, *, caption_width_in, scale=1.):
+        settings = composition.settings
+        measured = replace(composition, settings=replace(settings,
+            subtitle_margin_mm=settings.subtitle_margin_mm * scale,
+            caption_margin_mm=settings.caption_margin_mm * scale),
+            figure_elements={key: replace(element, font_size=element.font_size * scale)
+                             for key, element in composition.figure_elements.items()})
+        text = self._cell_element_bands_inches(measured, caption_width_in=caption_width_in)
+        axes = self._axis_decoration_bands_inches(settings, scale)
+        return {side: max(text[side] + axes[side], saved / 25.4 * scale)
+                for side, saved in zip(('left', 'right', 'top', 'bottom'), settings.cell_content_padding_mm)}
+
     def _axis_decoration_bands_inches(
         self,
         settings: FigurePlotSettings,
+        scale: float = 1.0,
     ) -> dict[str, float]:
         grid_mode = str(getattr(settings, "grid_mode", "off") or "off").lower()
+        top = (1.5 * settings.panel_label_size * scale / 72
+               if settings.panel_labels_show and settings.rows * settings.columns > 1 else 0.)
         if grid_mode != "map":
-            return {"top": 0.0, "left": 0.0, "right": 0.0, "bottom": 0.0}
-        tick_label_size = max(float(getattr(settings, "tick_label_size", 10)), 0.000001)
-        tick_label_margin = max(float(getattr(settings, "tick_label_margin_pt", 0.0)), 0.0)
-        height_mm = self._mm_to_inches(settings.height_mm) * 25.4
-        row_count = self._grid_cell_count(height_mm, self._grid_cell_size_mm(settings))
-        max_y_chars = len(self._index_to_alpha_label(row_count - 1))
+            return {"top": top, "left": 0.0, "right": 0.0, "bottom": 0.0}
+        tick_label_size = max(float(getattr(settings, "tick_label_size", 10)) * scale, 0.000001)
+        tick_label_margin = max(float(getattr(settings, "tick_label_margin_pt", 0.0)), 0.0) * scale
+        row_count = math.ceil(settings.grid_cell_size)
+        dpi = max(settings.export_dpi, 36)
+        family = font_manager.FontProperties().get_family()[0]
+        label_width = max(self._caption_text_width_px(self._index_to_alpha_label(index), tick_label_size, dpi, family)
+                          for index in range(row_count))
         pad_in = tick_label_margin / 72.0
-        safety_in = 2.0 / 72.0
-        bottom_in = (tick_label_size / 72.0) + pad_in + safety_in
-        left_in = ((tick_label_size * max_y_chars) / 72.0) + pad_in + safety_in
-        return {"top": 0.0, "left": left_in, "right": 0.0, "bottom": bottom_in}
+        bottom_in = (self._text_height_px('0', tick_label_size, dpi, family) + 1) / dpi + pad_in
+        left_in = (label_width + 1) / dpi + pad_in
+        return {"top": top, "left": left_in, "right": 0.0, "bottom": bottom_in}
 
     @staticmethod
     def _element_margin_mm(element: FigureElement, settings: FigurePlotSettings) -> float:
@@ -1002,8 +1259,11 @@ class FigureMatplotlibRenderer:
         dpi = max(float(settings.export_dpi), 1.0)
         base_font_size = max(float(element.font_size), 0.000001)
         base_width_px = max(int(round(float(width_px))), 1)
-        line_count = FigureMatplotlibRenderer._caption_line_count(element, base_width_px, dpi, font_size=base_font_size)
-        height_px = line_count * FigureMatplotlibRenderer._caption_line_height_px_for_font_size(base_font_size, element, dpi)
+        lines = FigureMatplotlibRenderer._wrapped_caption_text_lines(
+            FigureMatplotlibRenderer._caption_plain_text(element), base_width_px, base_font_size, dpi,
+            element.font_family, break_long_words=True)
+        height_px = FigureMatplotlibRenderer._text_height_px('\n'.join(lines), base_font_size, dpi,
+                                                             element.font_family, element.line_spacing)
         return max(int(math.ceil(height_px)), 1)
 
     @staticmethod
@@ -1018,10 +1278,7 @@ class FigureMatplotlibRenderer:
         dpi = max(float(settings.export_dpi), 1.0)
         base_width_in = max(float(width_in), 0.01)
         base_width_px = max(int(round(base_width_in * dpi)), 1)
-        base_font_size = max(float(element.font_size), 0.000001)
-        line_count = FigureMatplotlibRenderer._caption_line_count(element, base_width_px, dpi, font_size=base_font_size)
-        base_height_px = line_count * FigureMatplotlibRenderer._caption_line_height_px_for_font_size(base_font_size, element, dpi)
-        return max(base_height_px / dpi, 1.0 / dpi)
+        return FigureMatplotlibRenderer._element_band_px_for_width(element, settings, width_px=base_width_px) / dpi
 
     @staticmethod
     def _figure_margin_px(settings: FigurePlotSettings) -> int:
@@ -1062,11 +1319,8 @@ class FigureMatplotlibRenderer:
         return handles, [entry.label for entry in entries]
 
     def _legend_entries_for_element(self, element: FigureElement, composition: FigureComposition) -> list[_LegendEntry]:
-        if element.source_cell is None:
-            cells = [composition.plot_cells[key] for key in sorted(composition.plot_cells)]
-        else:
-            cell = composition.plot_cells.get(element.source_cell)
-            cells = [] if cell is None else [cell]
+        from FiguresArea.legend_groups import legend_cells
+        cells = [cell for _, cell in legend_cells(element, composition)]
         entries: list[_LegendEntry] = []
         for cell in cells:
             entries.extend(self._legend_entries_for_cell(cell, composition.settings))
@@ -1087,11 +1341,13 @@ class FigureMatplotlibRenderer:
             entries.extend(self._color_legend_entries(appearance, "point_colors", "point color", fill=True))
         if getattr(settings, "legend_include_border_color", True):
             border = self._safe_dict(appearance.get("border"))
-            try:
-                edge_width = max(float(border.get("width", 1.0)), 0.6)
-            except (TypeError, ValueError):
-                edge_width = 1.0
-            entries.extend(self._color_legend_entries(appearance, "border", "border color", fill=False, edge_width=edge_width))
+            width = self._clamped_float(border.get("width", 0.0), 0.0, 1000000.0, 0.0)
+            column = str(border.get("resolved_column") or border.get("column") or "Global").lower()
+            if width > 0 and column != "global" and border.get("mode", "categorical") != "continuous":
+                colors = {to_rgba(str(color)) for _, color in self._categorical_mapping_items(border)}
+                if len(colors) > 1:
+                    entries.extend(self._color_legend_entries(
+                        appearance, "border", "border color", fill=False, edge_width=max(width, 0.6)))
         if getattr(settings, "legend_include_shape", True):
             entries.extend(self._shape_legend_entries(appearance))
         return entries
@@ -1106,6 +1362,8 @@ class FigureMatplotlibRenderer:
         edge_width: float = 0.0,
     ) -> list[_LegendEntry]:
         style = self._safe_dict(appearance.get(key))
+        if str(style.get("mode") or "categorical").lower() == "continuous":
+            return []
         mapping = self._categorical_mapping_items(style)
         if not mapping:
             return []
@@ -1161,16 +1419,6 @@ class FigureMatplotlibRenderer:
     @staticmethod
     def _margin_mm_to_inches(value_mm: float) -> float:
         return max(float(value_mm), 0.0) / 25.4
-
-    @staticmethod
-    def _grid_cell_count(axis_mm: float, cell_size_mm: float) -> int:
-        # Round up only when at least a quarter of the last cell is visible.
-        return min(math.floor(axis_mm / cell_size_mm + 0.75 + 1e-9), 2000)
-
-    @staticmethod
-    def _grid_cell_size_mm(settings: FigurePlotSettings) -> float:
-        size = settings.grid_cell_size_mm
-        return min(max(size, 0.001), 100000.0) if math.isfinite(size) else 10.0
 
     @staticmethod
     def _index_to_alpha_label(index: int) -> str:
@@ -1293,16 +1541,7 @@ class FigureMatplotlibRenderer:
         column = str(point_colors.get("column") or "").strip()
         if not column:
             return fallback_colors
-        def number(value):
-            try:
-                return float(value)
-            except (ValueError, TypeError):
-                return np.nan
-
-        if isinstance(metadata, CompactMetadata):
-            values = metadata.map_values(column, metadata_ids, number)
-        else:
-            values = np.asarray([number(metadata.get(item, {}).get(column)) for item in metadata_ids])
+        values = numeric_values(metadata, metadata_ids, column)
         rgb = map_gradient(values, point_colors)
         if rgb is None:
             return fallback_colors
@@ -1355,6 +1594,14 @@ class FigureMatplotlibRenderer:
         if not isinstance(annotations, list) or not annotations:
             return pin_specs
         style = self._pin_style_for_settings(self._normalized_pin_style(self._safe_dict(pinboard.get("style"))), settings)
+        reference = self._safe_dict(pinboard.get("reference_frame"))
+        reference_size = self._point_pair(reference.get("size_px"))
+        style["render_scale"] = getattr(settings, "content_scale", 1.0)
+        if reference_size and all(math.isfinite(value) and value > 0 for value in reference_size):
+            style["render_scale"] = min(current / source for current, source in
+                                         zip(self._axes_size_px(axes), reference_size))
+        font_dpi = self._clamped_float(reference.get("font_dpi", 96), 36, 600, 96)
+        style["font_dpi"] = font_dpi if math.isfinite(font_dpi) else 96
         if metadata_ids is None:
             metadata_ids = {int(value) for value in cell.metadata_ids}
         for annotation in annotations:
@@ -1371,16 +1618,17 @@ class FigureMatplotlibRenderer:
             if point is None or offset is None or not all(math.isfinite(value) for value in (*point, *offset)):
                 continue
             annotation_id = str(annotation.get("annotation_id") or "").strip()
-            offset = tuple(value * getattr(settings, "content_scale", 1.0) for value in offset)
+            offset = tuple(value * style["render_scale"] for value in offset)
             box_anchor = self._box_anchor_data_for_pin(axes, annotation, point=point, offset=offset)
             if not annotation_id or box_anchor is None:
                 continue
+            annotation_style = dict(style)
             artist = self._render_single_pin_annotation(
                 axes,
                 annotation,
                 point=point,
                 box_anchor=box_anchor,
-                style=style,
+                style=annotation_style,
                 settings=settings,
             )
             if artist is not None:
@@ -1390,7 +1638,7 @@ class FigureMatplotlibRenderer:
                     "annotation": annotation,
                     "point": point,
                     "box_anchor": box_anchor,
-                    "style": style,
+                    "style": annotation_style,
                     "settings": settings,
                 }
         return pin_specs
@@ -1407,6 +1655,21 @@ class FigureMatplotlibRenderer:
     ) -> Any | None:
         dpi = max(float(settings.export_dpi), 1.0)
         box = self._pin_content_box(axes, annotation, style=style, settings=settings)
+        for _ in range(5):
+            if box is None:
+                break
+            # Bound the complete text/thumbnail box, not just its image. This
+            # also protects older snapshots with no captured viewport size.
+            box.set_figure(axes.figure)
+            bounds = box.get_bbox(axes.figure.canvas.get_renderer())
+            padding = 12 * self._pin_visual_scale(style, settings)
+            width, height = self._axes_size_px(axes)
+            fit = min(1.0, width * .8 / max(bounds.width + padding, 1),
+                      height * .8 / max(bounds.height + padding, 1))
+            if fit >= 1:
+                break
+            style["render_scale"] = style.get("render_scale", getattr(settings, "content_scale", 1.0)) * fit * .98
+            box = self._pin_content_box(axes, annotation, style=style, settings=settings)
         offset_points = (0.0, 0.0)
         box_xy = box_anchor
         box_xycoords = "data"
@@ -1419,7 +1682,8 @@ class FigureMatplotlibRenderer:
             box_visible = bool(style.get("box_visible", True))
             box_alpha = self._clamped_float(style.get("box_opacity", 0.96), 0.0, 1.0, 0.96) if box_visible else 0.0
             border_width = (
-                pixels_to_points(self._clamped_float(style.get("border_width", 1.0), 0.0, 100.0, 1.0), dpi) * getattr(settings, "content_scale", 1.0)
+                pixels_to_points(self._clamped_float(style.get("border_width", 1.0), 0.0, 100.0, 1.0)
+                                 * self._pin_visual_scale(style, settings), dpi)
                 if box_visible
                 else 0.0
             )
@@ -1432,7 +1696,7 @@ class FigureMatplotlibRenderer:
                 box_alignment=box_alignment,
                 frameon=box_visible,
                 pad=0.35,
-                fontsize=10.0 * getattr(settings, "content_scale", 1.0),
+                fontsize=pixels_to_points(6.0 / .35 * self._pin_visual_scale(style, settings), dpi),
                 bboxprops={
                     "facecolor": str(style.get("box_color") or "#f0f0f0"),
                     "edgecolor": str(style.get("border_color") or "#666666"),
@@ -1445,6 +1709,7 @@ class FigureMatplotlibRenderer:
                 zorder=20,
             )
             axes.add_artist(ab)
+            self._clip_pin_to_axes(ab, axes)
             ab._eidora_connector_visible = connector_visible
             ab._eidora_connector_color = connector_color
             ab._eidora_connector_width = connector_width
@@ -1466,8 +1731,24 @@ class FigureMatplotlibRenderer:
                 },
                 zorder=20,
             )
+            self._clip_pin_to_axes(annotation_artist, axes)
             return annotation_artist
         return None
+
+    @staticmethod
+    def _clip_pin_to_axes(artist, axes):
+        # Offset boxes draw their children directly, so clipping only the
+        # annotation does not clip its image, text or frame. Keep the clip
+        # attached to the axes transform, including in expanded previews.
+        for child in artist.findobj():
+            child.set_clip_on(True)
+            child.set_clip_path(axes.patch)
+        arrow = getattr(artist, 'arrow_patch', None)
+        if arrow is not None:
+            arrow.set_clip_on(True)
+            arrow.set_clip_path(axes.patch)
+        # A clipped pin cannot extend the layout beyond its owning axes.
+        artist.set_in_layout(False)
 
     def _pin_content_box(
         self,
@@ -1500,7 +1781,7 @@ class FigureMatplotlibRenderer:
         if len(pieces) == 1:
             return pieces[0]
         position = str(style.get("thumbnail_position") or "left").lower()
-        gap = pixels_to_points(6.0, dpi) * getattr(settings, "content_scale", 1.0)
+        gap = pixels_to_points(6.0 * self._pin_visual_scale(style, settings), dpi)
         if position == "right":
             return HPacker(children=[text_box, thumbnail], align="top", pad=0, sep=gap)
         if position == "top":
@@ -1532,25 +1813,27 @@ class FigureMatplotlibRenderer:
         thumbnail_size = self._scaled_pin_thumbnail_size_px(axes, style, settings)
         height = float(getattr(image, "shape", [thumbnail_size])[0] or thumbnail_size)
         width = float(getattr(image, "shape", [thumbnail_size, thumbnail_size])[1] or thumbnail_size)
-        zoom = min(thumbnail_size / max(height, width, 1.0), getattr(settings, "content_scale", 1.0))
+        # OffsetImage measures its source pixels in points. Convert the
+        # desired output pixels once, so both Agg and vector exports agree.
+        zoom = pixels_to_points(thumbnail_size, settings.export_dpi) / max(height, width, 1.0)
         imagebox = OffsetImage(image, zoom=zoom)
         return imagebox
 
     def _scaled_pin_thumbnail_size_px(self, axes: Any, style: dict[str, Any], settings: FigurePlotSettings) -> float:
         base_size = self._clamped_float(style.get("thumbnail_size", 96), 1.0, 1000.0, 96.0)
-        base_size *= self._clamped_float(style.get("size_scale", 1.0), 0.05, 6.0, 1.0)
         axes_width_px, axes_height_px = self._axes_size_px(axes)
-        scale = getattr(settings, "content_scale", 1.0)
-        max_size = max(min(axes_width_px, axes_height_px) / scale * 0.32, 1.0)
-        return min(base_size, max_size) * scale
+        return min(base_size * self._pin_visual_scale(style, settings),
+                   min(axes_width_px, axes_height_px) * .32)
 
     def _scaled_pin_font_size(self, axes: Any, style: dict[str, Any], settings: FigurePlotSettings) -> float:
         base_size = self._clamped_float(style.get("font_size", 11), 1.0, 200.0, 11.0)
-        base_size *= self._clamped_float(style.get("size_scale", 1.0), 0.05, 6.0, 1.0)
-        axes_width_px, axes_height_px = self._axes_size_px(axes)
-        content_scale = getattr(settings, "content_scale", 1.0)
-        scale = min(max(min(axes_width_px, axes_height_px) / content_scale / 220.0, 0.55), 1.0)
-        return max(base_size * scale, 5.0) * content_scale
+        source_pixels = base_size * float(style.get("font_dpi", 96)) / 72.0
+        return pixels_to_points(source_pixels * self._pin_visual_scale(style, settings), settings.export_dpi)
+
+    @staticmethod
+    def _pin_visual_scale(style, settings):
+        return (style.get("render_scale", getattr(settings, "content_scale", 1.0))
+                * style.get("size_scale", 1.0))
 
     def _pin_geometries_from_artists(
         self,
@@ -1583,12 +1866,13 @@ class FigureMatplotlibRenderer:
                     continue
                 if bbox is None or not all(math.isfinite(float(value)) for value in bbox.bounds):
                     continue
-                x0 = max(int(math.floor(float(bbox.x0))), 0)
-                y0 = max(int(math.floor(float(canvas_height) - float(bbox.y1))), 0)
-                x1 = min(int(math.ceil(float(bbox.x1))), int(canvas_width))
-                y1 = min(int(math.ceil(float(canvas_height) - float(bbox.y0))), int(canvas_height))
-                width = max(x1 - x0, 1)
-                height = max(y1 - y0, 1)
+                plot_box = axes.bbox
+                x0 = max(math.floor(bbox.x0), math.ceil(plot_box.x0))
+                y0 = max(math.floor(canvas_height - bbox.y1), math.ceil(canvas_height - plot_box.y1))
+                x1 = min(math.ceil(bbox.x1), math.floor(plot_box.x1))
+                y1 = min(math.ceil(canvas_height - bbox.y0), math.floor(canvas_height - plot_box.y0))
+                width = max(x1 - x0, 0)
+                height = max(y1 - y0, 0)
                 connector_start = (float(point_display[0]), float(canvas_height) - float(point_display[1]))
                 style = self._safe_dict(spec.get("style"))
                 settings = spec.get("settings")
@@ -1654,7 +1938,7 @@ class FigureMatplotlibRenderer:
                         color=geometry.connector_color,
                         linewidth=geometry.connector_width,
                         zorder=19,
-                        clip_on=False,
+                        clip_on=True,
                     )
                 )
 

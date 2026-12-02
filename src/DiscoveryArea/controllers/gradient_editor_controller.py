@@ -26,6 +26,7 @@ class GradientEditorController(QtCore.QObject):
         self._connections = []
         self._selected = 0
         self._value_range = None
+        self._integer_values = False
         self.gradient = self._editable_gradient(gradient)
         self._source_preset_id = self.gradient.get('preset_id')
         self.presets = require_child(panel, QtWidgets.QComboBox, f"combo_{target}_gradient_presets")
@@ -62,15 +63,25 @@ class GradientEditorController(QtCore.QObject):
         self.refresh_custom_presets()
         self._ensure_preset_icons()
 
-    def set_value_range(self, value_range):
+    def set_value_range(self, value_range, *, integer_values=False):
         self._value_range = value_range
+        self._integer_values = integer_values
         self._refresh_value_labels()
 
     def _refresh_value_labels(self):
         ticks = gradient_value_ticks(self.gradient, self._value_range)
         for label, value in zip(self._value_labels, ticks or (None, None, None)):
-            label.setText(f'{value:.6g}' if value is not None else '—')
-            label.setToolTip(f'{value:.15g}' if value is not None else "No numeric range available for this projection")
+            if value is None:
+                label.setText('—')
+                label.setToolTip("No numeric range available for this projection")
+            elif self._integer_values:
+                # Only presentation is rounded; the gradient keeps its exact scale.
+                text = str(round(value))
+                label.setText(text)
+                label.setToolTip(text)
+            else:
+                label.setText(f'{value:.6g}')
+                label.setToolTip(f'{value:.15g}')
 
     def set_gradient(self, gradient):
         """Restore saved state without publishing a user edit."""

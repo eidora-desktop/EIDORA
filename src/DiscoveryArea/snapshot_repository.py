@@ -13,6 +13,7 @@ from DiscoveryArea.presets_repository import PresetEntry, PresetRepository
 from DiscoveryArea.snapshot_settings import snapshot_component_states
 from DiscoveryArea.snapshots import DiscoverySnapshot, DiscoverySnapshotProjection
 from shared.persistence import json_store
+from shared.projection_bounds import projection_reference_bounds
 from project.portable_paths import ProjectPaths
 
 
@@ -79,6 +80,7 @@ class SnapshotRepository:
             stored_projection = replace(
                 projection,
                 coordinates_ref=self._relative_ref(coordinate_path),
+                reference_bounds=projection_reference_bounds(coordinates) or (),
             )
             pinboard_state = dict(snapshot.pinboard_state)
             if "last_discovery_key" in pinboard_state:

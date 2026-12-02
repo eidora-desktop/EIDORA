@@ -32,7 +32,7 @@
       <property name="bottomMargin">
        <number>0</number>
       </property>
-      <item><widget class="QPushButton" name="button_insert_snapshot_caption"><property name="text"><string>Insert Snapshot Methods</string></property><property name="toolTip"><string>Append methods, settings, and citations from the saved snapshots used by this figure</string></property></widget></item>
+      <item><widget class="QPushButton" name="button_insert_snapshot_caption"><property name="text"><string>generate caption</string></property><property name="toolTip"><string>Replace the caption with a generated paragraph describing the saved analysis and current figure display</string></property></widget></item>
       <item>
        <widget class="QToolButton" name="button_caption_bold">
         <property name="toolTip">
@@ -87,6 +87,9 @@
       </item>
      </layout>
     </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="label_caption_notes"><property name="text"><string>Review notes</string></property><property name="wordWrap"><bool>true</bool></property><property name="textFormat"><enum>Qt::PlainText</enum></property></widget>
    </item>
    <item>
     <widget class="QTextEdit" name="text_caption_editor">

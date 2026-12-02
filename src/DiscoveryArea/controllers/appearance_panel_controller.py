@@ -84,6 +84,7 @@ class AppearancePanelController(UiPanelController):
         self._metadata_column_values: dict[str, list[str]] = {}
         self._metadata_column_counts: dict[str, list[tuple[str, int]]] = {}
         self._metadata_numeric_columns: dict[str, bool] = {}
+        self._metadata_integer_columns: set[str] = set()
         self._pending_metadata_columns: set[str] = set()
         self._metadata_unique_counts: dict[str, int] = {}
         self._metadata_color_column_order: list[str] = []
@@ -408,6 +409,7 @@ class AppearancePanelController(UiPanelController):
         self._metadata_column_values = {}
         self._metadata_column_counts = {}
         self._metadata_numeric_columns = {}
+        self._metadata_integer_columns = set()
         self._metadata_unique_counts = {}
         self._metadata_color_column_order = []
         self._metadata_group_columns = set()
@@ -446,6 +448,8 @@ class AppearancePanelController(UiPanelController):
                         getattr(access, "is_group_field", lambda _name: False)(name)
                     )
                     value_type = str(column.value_type or "").strip().lower()
+                    if value_type in {"int", "integer"}:
+                        self._metadata_integer_columns.add(name)
                     is_numeric = value_type in {
                         "int",
                         "integer",
@@ -1728,6 +1732,10 @@ class AppearancePanelController(UiPanelController):
             "border": self.border_style(),
             "previews": self.preview_style(),
         }
+        for channel in ("point_colors", "border"):
+            column = payload[channel].get("column")
+            if self._metadata_numeric_columns.get(column):
+                payload[channel]["value_type"] = "int" if column in self._metadata_integer_columns else "float"
         payload["custom_color_lists"] = {
             target: (
                 [
@@ -2727,7 +2735,8 @@ class AppearancePanelController(UiPanelController):
         for target, editor in self._gradient_editors.items():
             column, value_range = ranges.get(target, ('', None))
             editor.set_value_range(value_range if column == self._current_combo_text(
-                f'combo_{target}_color_column') else None)
+                f'combo_{target}_color_column') else None,
+                integer_values=column in self._metadata_integer_columns)
 
     def _distinct_palette(self, count: int, *, fallback: list[str] | None = None) -> list[str]:
         return distinct_palette(count, fallback=fallback)

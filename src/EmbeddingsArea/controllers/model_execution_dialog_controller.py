@@ -10,8 +10,9 @@ from EmbeddingsArea.domain import (
 )
 from DiscoveryArea.thumbnails.repository import ThumbnailVariantRepository
 from shared.qt.ui_loader import load_ui
-from shared.qt.widgets import fit_scrolled_dialog_to_contents, require_child
-from shared.qt.item_views import configure_parameter_checkbox, update_parameter_sections
+from shared.qt.widgets import fit_parameter_dialog_to_contents, require_child
+from shared.qt.item_views import configure_parameter_checkbox
+from shared.qt.parameter_layout import add_parameter_row, create_parameter_groups, parameter_editors, update_parameter_tree
 
 
 class ModelExecutionDialogController:
@@ -36,12 +37,7 @@ class ModelExecutionDialogController:
         self._model_label = require_child(self.dialog, QtWidgets.QLabel, "label_model_value")
         self._inputs = require_child(self.dialog, QtWidgets.QFormLayout, "form_inputs")
         self._execution = require_child(self.dialog, QtWidgets.QFormLayout, "form_execution")
-        self._parameters = require_child(self.dialog, QtWidgets.QTableWidget, "table_basic_parameters")
-        self._advanced_parameters = require_child(self.dialog, QtWidgets.QTableWidget, "table_advanced_parameters")
-        self._parameter_scroll = require_child(self.dialog, QtWidgets.QScrollArea, "scroll_parameters")
-        for table in (self._parameters, self._advanced_parameters):
-            table.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-            table.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self._parameters = require_child(self.dialog, QtWidgets.QTreeWidget, "tree_parameters")
         self._batch_mode = require_child(self.dialog, QtWidgets.QComboBox, "combo_batch_mode")
         self._preparation_summary = require_child(self.dialog, QtWidgets.QLabel, "label_preparation_summary")
         self._thumbnails = require_child(self.dialog, QtWidgets.QCheckBox, "check_create_thumbnails")
@@ -93,8 +89,7 @@ class ModelExecutionDialogController:
         device.setCurrentIndex(device.findData("cuda"))
 
     def _fit_dialog_to_screen(self) -> None:
-        scroll = require_child(self.dialog, QtWidgets.QScrollArea, "scroll_run_form")
-        fit_scrolled_dialog_to_contents(self.dialog, scroll)
+        fit_parameter_dialog_to_contents(self.dialog)
 
     def _load(self, configuration) -> None:
         self._name.setText(configuration.run.label)
@@ -131,9 +126,9 @@ class ModelExecutionDialogController:
     def _rebuild(self, configuration) -> None:
         self._clear_form(self._inputs)
         self._clear_form(self._execution)
-        self._parameters.setRowCount(0)
-        self._advanced_parameters.setRowCount(0)
+        self._basic_group, self._advanced_group = create_parameter_groups(self._parameters)
         self._preparation_summary.hide()
+        require_child(self.dialog, QtWidgets.QLabel, "label_source_summary").hide()
         self._input_combos = {}
         self._required_input_ids = set()
         self._parameter_readers = {}
@@ -142,7 +137,7 @@ class ModelExecutionDialogController:
         model = self._model
         require_child(self.dialog, QtWidgets.QPushButton, "button_reset_preparation").setEnabled(False)
         require_child(self.dialog, QtWidgets.QWidget, "panel_execution_device").hide()
-        self._parameter_scroll.hide()
+        self._parameters.hide()
         self._batch_mode.clear()
         if model is None:
             return
@@ -233,47 +228,46 @@ class ModelExecutionDialogController:
             self._batch_mode.addItem(batch_value, batch_value)
         self._batch_mode.setCurrentIndex(self._batch_mode.findData(batch_value))
         self._parameter_readers[("run", "batch_size")] = lambda: str(self._batch_mode.currentData())
-        if model.runtime_contract:
-            self._preparation_summary.setText(_preparation_summary(model.runtime_contract))
-            self._preparation_summary.show()
         for parameter in _editable_model_parameters(model):
             widget, read = self._parameter_editor(parameter, saved.get((parameter.scope, parameter.id), parameter.default))
-            self._add_parameter_row(parameter.label, widget, parameter.description)
+            self._add_parameter_row(parameter.label, widget, parameter.description, parameter.id)
             self._parameter_widgets[parameter.id] = widget
             self._parameter_readers[(parameter.scope, parameter.id)] = read
             signal = (widget.currentIndexChanged if isinstance(widget, QtWidgets.QComboBox)
                       else widget.valueChanged if isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox))
                       else widget.textChanged if isinstance(widget, QtWidgets.QLineEdit) else widget.toggled)
             signal.connect(self._update_parameter_conditions)
-        update_parameter_sections(self._parameter_scroll, (self._parameters, self._advanced_parameters))
-        require_child(self.dialog, QtWidgets.QPushButton, "button_reset_preparation").setEnabled(bool(self._parameters.rowCount()))
+        update_parameter_tree(self._parameters)
+        self._parameters.show()
+        require_child(self.dialog, QtWidgets.QPushButton, "button_reset_preparation").setEnabled(bool(self._parameter_widgets))
         self._update_parameter_conditions()
         self._update_source_summary()
         self._set_tab_order()
 
-    def _add_parameter_row(self, label, widget, description):
-        table = self._parameters
-        row = table.rowCount()
-        table.insertRow(row)
-        item = QtWidgets.QTableWidgetItem(f"{label.rstrip(':')}:")
-        item.setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
-        item.setToolTip(description)
-        table.setItem(row, 0, item)
-        widget.setAccessibleName(label.rstrip(':'))
-        widget.setToolTip(description)
-        table.setCellWidget(row, 1, widget)
+    def _add_parameter_row(self, label, widget, description, key):
+        add_parameter_row(self._basic_group, label, widget, key=key, tooltip=description)
 
     def _update_source_summary(self) -> None:
         lines = []
+        tooltips = []
+        modalities = set()
         for combo in self._input_combos.values():
             summary = self._source_summaries.get(combo.currentData())
             if summary is not None:
                 count = max(0, summary.asset_count - summary.missing_count - summary.error_count)
-                lines.append(f"{count:,} {'input' if count == 1 else 'inputs'} · {summary.source.path}")
+                lines.append(f"{count:,} {'input' if count == 1 else 'inputs'}")
+                tooltips.append(f"{summary.source.label}: {lines[-1]}\n{summary.source.path}")
+                modalities.add(summary.source.content_type)
+                combo.setToolTip(tooltips[-1])
+            else:
+                combo.setToolTip("Process available inputs from a registered file-based Media Source")
         label = require_child(self.dialog, QtWidgets.QLabel, "label_source_summary")
-        text = "\n".join(lines) if lines else "Select a registered Media Source."
-        label.setText(text)
-        label.setToolTip("\n".join(lines))
+        label.setText("\n".join(lines))
+        label.setToolTip("\n".join(tooltips))
+        label.setVisible(bool(lines))
+        self._preparation_summary.setVisible(
+            bool(self._model and self._model.runtime_contract.get("components")) and len(modalities) > 1
+        )
 
     def _set_tab_order(self) -> None:
         controls = [*self._input_combos.values(), require_child(self.dialog, QtWidgets.QLineEdit, "edit_output_name")]
@@ -281,13 +275,10 @@ class ModelExecutionDialogController:
             controls.append(self._device_combo)
         controls.append(self._batch_mode)
         controls.extend(require_child(self.dialog, QtWidgets.QWidget, name) for name in (
-            "button_enable_cuda", "check_create_thumbnails", "scroll_parameters",
+            "button_enable_cuda", "check_create_thumbnails", "tree_parameters",
         ))
-        for table in (self._parameters, self._advanced_parameters):
-            for row in range(table.rowCount()):
-                widget = table.cellWidget(row, 1)
-                if widget is not None and widget.focusPolicy() & QtCore.Qt.FocusPolicy.TabFocus:
-                    controls.append(widget)
+        controls.extend(widget for widget in parameter_editors(self._parameters).values()
+                        if widget.focusPolicy() & QtCore.Qt.FocusPolicy.TabFocus)
         controls.extend(require_child(self.dialog, QtWidgets.QWidget, name) for name in (
             "button_reset_preparation", "button_cancel", "button_run",
         ))
@@ -496,18 +487,3 @@ def _editable_model_parameters(model: EmbeddingModelDescriptor) -> list[Embeddin
         if filtered:
             return filtered
     return visible
-
-
-def _preparation_summary(contract: dict[str, object]) -> str:
-    if contract.get("components"):
-        return (
-            "Select one or more modalities. Only items with every selected input are included, "
-            "matched by item ID. Each selected encoder contributes equally to one normalized "
-            "embedding per item."
-        )
-    modality = str(contract.get("modality") or "media").title()
-    preparation = contract.get("preparation")
-    if not isinstance(preparation, dict):
-        return modality
-    details = ", ".join(f"{key.replace('_', ' ')}: {value}" for key, value in preparation.items() if key != "parameters")
-    return f"{modality} · {details}"

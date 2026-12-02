@@ -6,21 +6,21 @@ import math
 
 # Values rendered in points except the explicitly named millimetre fields.
 LOCAL_SIZES = frozenset({
-    'axis_box_line_width', 'grid_line_width', 'grid_cell_size_mm',
-    'tick_label_size', 'tick_label_margin_pt', 'subtitle_size', 'subtitle_margin_mm',
+    'axis_box_line_width', 'grid_line_width',
+    'panel_label_size', 'tick_label_size', 'tick_label_margin_pt', 'subtitle_size', 'subtitle_margin_mm',
     'subplot_caption_size', 'caption_margin_mm', 'legend_font_size',
-    'legend_marker_size', 'legend_margin_mm', 'pin_line_width',
+    'legend_marker_size', 'legend_margin_mm', 'legend_scale_margin_mm', 'legend_gradient_thickness', 'pin_line_width',
 })
-LEGEND_SIZES = frozenset({'legend_font_size', 'legend_marker_size', 'legend_margin_mm'})
-FONT_SIZES = frozenset({'tick_label_size', 'subtitle_size', 'subplot_caption_size',
+LEGEND_SIZES = frozenset({'legend_font_size', 'legend_marker_size', 'legend_margin_mm', 'legend_scale_margin_mm', 'legend_gradient_thickness'})
+FONT_SIZES = frozenset({'panel_label_size', 'tick_label_size', 'subtitle_size', 'subplot_caption_size',
                         'legend_font_size', 'main_title_size', 'main_caption_size'})
 
 
 MM_SIZES = frozenset({'width_mm', 'height_mm', 'margin_mm', 'subplot_margin_mm',
-                      'main_title_margin_mm', 'subtitle_margin_mm', 'legend_margin_mm',
-                      'caption_margin_mm', 'grid_cell_size_mm'})
+                      'main_title_margin_mm', 'subtitle_margin_mm', 'legend_margin_mm', 'legend_scale_margin_mm',
+                      'caption_margin_mm'})
 POINT_SIZES = FONT_SIZES | {'axis_box_line_width', 'grid_line_width',
-                           'tick_label_margin_pt', 'legend_marker_size'}
+                           'tick_label_margin_pt', 'legend_marker_size', 'legend_gradient_thickness'}
 PIXEL_SIZES = MM_SIZES | POINT_SIZES | {'pin_line_width'}
 
 
@@ -43,7 +43,17 @@ def page_inches_for_pixels(inches, dpi):
 
 
 def scaled_sizes(settings):
-    return LOCAL_SIZES - LEGEND_SIZES if settings.legend_scope == 'global' else LOCAL_SIZES
+    global_sizes = set()
+    if settings.legend_show and settings.legend_scope in {'global', 'auto'}:
+        global_sizes.update({'legend_marker_size', 'legend_margin_mm', 'legend_font_size'})
+    if settings.legend_scale_show and settings.legend_scale_scope in {'global', 'auto'}:
+        global_sizes.update({'legend_gradient_thickness', 'legend_scale_margin_mm', 'legend_font_size'})
+    return LOCAL_SIZES - global_sizes
+
+
+def measurement_scale(settings, key):
+    """Legends keep their output size even when the surrounding plot shrinks."""
+    return 1.0 if key in LEGEND_SIZES else getattr(settings, 'content_scale', 1.0)
 
 
 def validated_sizes(values):
@@ -76,15 +86,14 @@ def whole_pixels(value, settings, key):
     rounded = math.copysign(math.floor(abs(value) + .5 + 1e-9), value)
     if key in FONT_SIZES:
         return max(int(rounded), math.ceil(pixels_per_unit(settings, key)))
-    if key in {'grid_cell_size_mm', 'legend_marker_size'} or (key in {
+    if key == 'legend_marker_size' or (key in {
             'axis_box_line_width', 'grid_line_width', 'pin_line_width'} and value > 0):
         return max(int(rounded), 1)
     return int(rounded)
 
 
 def output_measurements(settings, *, rounded=True):
-    scale = getattr(settings, 'content_scale', 1.0)
-    values = {key: float(getattr(settings, key)) * scale * pixels_per_unit(settings, key)
+    values = {key: float(getattr(settings, key)) * measurement_scale(settings, key) * pixels_per_unit(settings, key)
               for key in LOCAL_SIZES}
     # Matplotlib enforces a one-point minimum for rendered text.
     for key in FONT_SIZES & values.keys():
@@ -114,7 +123,8 @@ def rounded_page(renderer, composition, figure):
     """
     from FiguresArea.page_layout import _measure_page
     from FiguresArea.domain import PlotCell
-    composition = rounded_figure(composition)
+    from FiguresArea.legend_groups import resolve_legends
+    composition = resolve_legends(rounded_figure(composition))
     page = _measure_page(renderer, composition, figure)
     if composition.settings.layout_version < 2:
         return page
@@ -138,7 +148,7 @@ def rounded_page(renderer, composition, figure):
             actual = output_measurements(effective, rounded=False)
             for name, desired in sizes.items():
                 error = max(error, abs(actual[name] - desired))
-                cells[key].size_overrides[name] = desired / (effective.content_scale * pixels_per_unit(effective, name))
+                cells[key].size_overrides[name] = desired / (measurement_scale(effective, name) * pixels_per_unit(effective, name))
         for key, desired in text_targets.items():
             element = working.figure_elements[key]
             scale = page.plots[element.source_cell][4].content_scale
@@ -151,7 +161,9 @@ def rounded_page(renderer, composition, figure):
         for _, legend, _, _ in page.legends.values():
             legend.remove()
         page = _measure_page(renderer, working, figure, preserve_bands=True)
-    raise ValueError('The whole-pixel sizes do not fit. Increase the figure size or reduce annotations.')
+    page.figure_elements = working.figure_elements
+    page.overflow = True
+    return page
 
 
 def measurement_snapshot(composition):
@@ -174,14 +186,13 @@ def prepare_measurements(composition, values):
     from matplotlib.figure import Figure
     from FiguresArea.renderer import FigureMatplotlibRenderer
     from FiguresArea.page_layout import _measure_page
-    composition = rounded_figure(composition)
+    from FiguresArea.legend_groups import resolve_legends
+    composition = resolve_legends(rounded_figure(composition))
     values = validated_sizes(values)
     values = {key: value for key, value in values.items() if key in scaled_sizes(composition.settings)}
     minimum_font = math.ceil(pixels_per_unit(composition.settings, 'subtitle_size'))
     if any(values[key] < minimum_font - .005 for key in FONT_SIZES & values.keys()):
         raise ValueError(f'Text sizes must be at least {minimum_font:.2f} px.')
-    if values.get('grid_cell_size_mm', 1) <= 0:
-        raise ValueError('Grid cell size must be greater than zero.')
     values = {key: whole_pixels(value, composition.settings, key) for key, value in values.items()}
     renderer = FigureMatplotlibRenderer()
     figure = Figure(figsize=(1, 1), dpi=max(composition.settings.export_dpi, 36))
@@ -193,10 +204,9 @@ def prepare_measurements(composition, values):
             for cell_key, cell in composition.plot_cells.items():
                 effective = page.plots[cell_key][4]
                 measured = output_measurements(effective, rounded=False)
-                scale = effective.content_scale
                 for key, desired in values.items():
                     error = max(error, abs(measured[key] - desired))
-                    factor = scale * pixels_per_unit(effective, key)
+                    factor = measurement_scale(effective, key) * pixels_per_unit(effective, key)
                     cell.size_overrides[key] = desired / factor
             if error < .002:
                 return {key: dict(cell.size_overrides) for key, cell in composition.plot_cells.items()}

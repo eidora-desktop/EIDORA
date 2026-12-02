@@ -9,6 +9,7 @@ from DiscoveryArea.projection_assessment import (
     assess_projection, inspect_projection_selection, memory_text, normalize_projection_settings,
 )
 from shared.qt.widgets import require_child
+from shared.qt.parameter_layout import parameter_editors
 from DiscoveryArea.controllers.projection_parameter_editor import parameter_signal
 
 
@@ -104,15 +105,11 @@ class ProjectionAssessmentController(QtCore.QObject):
 
     def bind_parameter_editors(self):
         self._disconnect_editors()
-        for name in ("table_discovery_parameters", "table_advanced_parameters"):
-            table = require_child(self._dialog, QtWidgets.QTableWidget, name)
-            for row in range(table.rowCount()):
-                editor = table.cellWidget(row, 1)
-                if editor is None:
-                    continue
-                signal = parameter_signal(editor)
-                signal.connect(self.settings_changed)
-                self._editor_signals.append(signal)
+        tree = require_child(self._dialog, QtWidgets.QTreeWidget, "tree_parameters")
+        for editor in parameter_editors(tree).values():
+            signal = parameter_signal(editor)
+            signal.connect(self.settings_changed)
+            self._editor_signals.append(signal)
         self.settings_changed()
 
     def refresh(self, *_):

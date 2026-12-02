@@ -103,8 +103,9 @@ future preparation and preview lookup without rewriting saved run provenance.
 Deleting a source or vector set does not implicitly delete its items.
 
 Completed vector-data and clustering card menus expose **Methods & Citations…**,
-also available through the project menu. Reports start with brief methods and
-references; detailed parameters and technical records remain expandable.
+also available through the project menu. Reports start with model identity,
+key analysis settings and references; Methods text and captions have separate
+copy actions. Detailed parameters and technical records remain expandable.
 `provenance.py` formats saved model metadata, execution/preprocessing settings,
 and clustering parameters without running analysis. New embedding artifacts
 retain the model package's citation metadata and version. When references are
@@ -117,6 +118,14 @@ ONNX configs require top-level `bibtex` with self-contained model references.
 `model_package.py` validates the records; the runtime freezes the exact config
 text in artifact provenance. Citation reports prefer this frozen BibTeX and
 retain metadata-based fallbacks for older saved runs.
+
+Model attribution separates the upstream model/checkpoint from the EIDORA ONNX
+package version and application version. Model Zoo download receipts supply the
+Hugging Face package link, which is frozen with model metadata in new runs and
+projections. Methods text uses the short “provided as an ONNX package by EIDORA”
+attribution; captions omit ONNX. Original model references remain authoritative.
+For older embedding runs, missing package links can be recovered from an installed
+package with the same model ID and recorded package version, with an explicit note.
 
 Vector Data’s **Reduce Dimensions…** card-menu action opens a dedicated
 **Dimensionality Reduction** dialog to create reusable analysis vectors with PCA,

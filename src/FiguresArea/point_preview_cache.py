@@ -57,7 +57,8 @@ class PointPreviewCache:
             cell.data_key or cell.data_ref,
             json.dumps(state, sort_keys=True, separators=(",", ":")),
             settings.point_size, settings.point_size_factor_percent, getattr(settings, "content_scale", 1.0),
-            settings.grid_mode, settings.grid_line_width, settings.grid_cell_size_mm,
+            settings.grid_mode, settings.grid_line_width, settings.grid_cell_size,
+            tuple(cell.render_state.get('map_reference_bounds') or ()),
             tuple(axes.get_xlim()), tuple(axes.get_ylim()), axes.figure.dpi,
             width, height, tuple(round(v, 6) for v in (bounds.x0-x, bounds.y0-y, bounds.width, bounds.height)),
         )
@@ -74,7 +75,8 @@ class PointPreviewCache:
                 collection.remove()
                 collection.axes = axes
                 collection.set_figure(axes.figure)
-        axes.add_artist(_CachedPoints(self, key, entry, collections, (x, y, width, height), create_collections))
+        axes.add_artist(_CachedPoints(self, key, entry, collections, (x, y, width, height),
+                                      create_collections, tuple(bounds.bounds)))
 
     def _entry(self, key):
         entry = self._entries.pop(key, None)
@@ -122,7 +124,7 @@ class PointPreviewCache:
 class _CachedPoints(Artist):
     zorder = 1
 
-    def __init__(self, cache, key, entry, collections, rectangle, create_collections):
+    def __init__(self, cache, key, entry, collections, rectangle, create_collections, axes_bounds):
         super().__init__()
         self._cache, self._key = cache, key
         self._region = entry[0] if entry else None
@@ -130,9 +132,16 @@ class _CachedPoints(Artist):
         self._collections = collections
         self._rectangle = rectangle
         self._create_collections = create_collections
+        self._axes_bounds = axes_bounds
 
     def draw(self, renderer):
         x, y, width, height = self._rectangle
+        if width <= 0 or height <= 0 or tuple(self.axes.bbox.bounds) != self._axes_bounds:
+            # Expanded previews translate (and sometimes downsample) the page
+            # after layout. Original page tiles are invalid in that workspace.
+            self._draw_collections(renderer)
+            self.stale = False
+            return
         bounds = Bbox.from_bounds(x, y, width, height)
         # Pins may extend from an earlier subplot underneath this plot. Never
         # restore an opaque region over changed underlying content.
@@ -140,19 +149,21 @@ class _CachedPoints(Artist):
         if self._region is not None and background != self._background:
             self._region = None
         if self._region is None:
-            if not self._collections:
-                self._collections = self._create_collections()
-                for collection in self._collections:
-                    axes = collection.axes
-                    figure = collection.figure
-                    collection.remove()
-                    collection.axes = axes
-                    collection.set_figure(figure)
-            for collection in self._collections:
-                collection.draw(renderer)
+            self._draw_collections(renderer)
             self._region = _PointRegion(renderer.copy_from_bbox(bounds))
             self._background = background
             self._cache.remember(self._key, self._region, background)
         else:
             self._region.restore(renderer, self._rectangle)
         self.stale = False
+
+    def _draw_collections(self, renderer):
+        if not self._collections:
+            self._collections = self._create_collections()
+            for collection in self._collections:
+                axes, figure = collection.axes, collection.figure
+                collection.remove()
+                collection.axes = axes
+                collection.set_figure(figure)
+        for collection in self._collections:
+            collection.draw(renderer)

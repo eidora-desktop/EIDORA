@@ -307,6 +307,10 @@ class FigureTabsRepository:
         if not isinstance(payload, dict):
             return defaults
         payload = dict(payload)
+        # Comparison previously always aligned plots; keep saved layouts intact.
+        payload.setdefault('align_plots', payload.get('layout_mode') == 'comparison')
+        for name in ('show', 'scope', 'side', 'alignment', 'margin_mm'):
+            payload.setdefault('legend_scale_' + name, payload.get('legend_' + name, getattr(defaults, 'legend_' + name)))
         payload.setdefault("layout_version", 1)
         for name in ("cell_padding_mm", "cell_content_padding_mm", "page_padding_mm"):
             value = payload.get(name)
@@ -327,15 +331,20 @@ class FigureTabsRepository:
             if name in allowed and cls._matches_setting_type(value, float(default_values[name]) if name in FONT_SIZES else default_values[name])
         }
         for name, choices in {
+            "layout_mode": {"custom", "comparison", "compact"},
             "aspect_ratio": {"snapshot", "fit"},
             "grid_mode": {"off", "lines", "map"},
             "main_title_location": {"top", "left", "right", "bottom"},
             "main_title_alignment": {"left", "center", "right"},
             "subtitle_location": {"top", "left", "right", "bottom"},
             "subtitle_alignment": {"left", "center", "right"},
-            "legend_side": {"", "left", "right", "top", "bottom"},
+            "legend_side": {"", "auto", "left", "right", "top", "bottom"},
+            "legend_order": {"categories_first", "scales_first"},
             "legend_alignment": {"start", "center", "end"},
-            "legend_scope": {"global", "per_plot"},
+            "legend_scope": {"auto", "global", "per_plot"},
+            "legend_scale_scope": {"auto", "global", "per_plot"},
+            "legend_scale_side": {"auto", "left", "right", "top", "bottom"},
+            "legend_scale_alignment": {"start", "center", "end"},
             "legend_location": {
                 "upper right",
                 "upper left",
@@ -470,6 +479,9 @@ class FigureTabsRepository:
                 source = (int(source_cell[0]), int(source_cell[1]))
         try:
             return FigureElement(
+                legend_type=str(payload.get("legend_type", "all")),
+                source_cells=tuple(tuple(key) for key in payload.get('source_cells', [])
+                    if isinstance(key, (list, tuple)) and len(key) == 2 and all(type(part) is int for part in key)),
                 element_id=element_id,
                 kind=kind,
                 direction=direction,
@@ -482,6 +494,7 @@ class FigureTabsRepository:
                 line_spacing=float(payload.get("line_spacing", 1.25)),
                 order=int(payload.get("order", 0)),
                 auto_text=bool(payload.get("auto_text", True)),
+                caption_generated=bool(payload.get("caption_generated", False)),
                 rich_text=(
                     str(payload["rich_text"])
                     if payload.get("rich_text") is not None

@@ -370,6 +370,17 @@ def _descriptor_from_config(config_path: Path) -> EmbeddingModelDescriptor | Non
             return None
         directory = config_path.parent
         metadata = spec.metadata or {}
+        contract = spec.contract()
+        # Preserve the actual download identity separately from internal model IDs.
+        try:
+            receipt = json.loads((directory / MODEL_DOWNLOAD_RECEIPT).read_text(encoding="utf-8"))
+            from EmbeddingsArea.model_attribution import model_zoo_url
+            if model_zoo_url(receipt.get("id")):
+                contract["metadata"] = {**metadata, "package_repository": receipt["id"]}
+                if receipt.get("revision"):
+                    contract["metadata"]["package_revision"] = receipt["revision"]
+        except (OSError, ValueError, AttributeError):
+            pass
         group = metadata.get("group") if isinstance(metadata.get("group"), dict) else {}
         from EmbeddingsArea.preparation_contract import model_parameters
         modalities = tuple(MediaContentType(item.modality) for item in spec.components or (spec,))
@@ -410,7 +421,7 @@ def _descriptor_from_config(config_path: Path) -> EmbeddingModelDescriptor | Non
             package_schema_version=3,
             package_fingerprint=spec.fingerprint(),
             package_status="ready",
-            runtime_contract=spec.contract(),
+            runtime_contract=contract,
             shared_space_id=spec.shared_space_id,
             shared_space_revision=spec.shared_space_revision,
         )
@@ -1640,6 +1651,8 @@ def _entry_from_collection_item(raw: Any, installed_ids: frozenset[str]) -> Mode
     card_data = item.get("cardData") if isinstance(item.get("cardData"), dict) else {}
     pipeline_tag = str(item.get("pipeline_tag") or item.get("pipelineTag") or card_data.get("pipeline_tag") or "").strip()
     tags = tuple(str(tag).strip() for tag in item.get("tags", ()) if str(tag).strip()) if isinstance(item.get("tags"), list) else ()
+    if "legacy" in tags:
+        return None
     modality_labels = _modality_labels_from_item(pipeline_tag, tags)
     label = str(item.get("title") or item.get("label") or item.get("name") or "").strip() or _display_model_label(model_id)
     # Collection discovery must remain a single request path. Fetching each

@@ -4541,6 +4541,11 @@ class DiscoveryAreaController:
             pinboard_state["annotations"] = self._snapshot_pin_annotations_payload(
                 self._canvas_widget.pinned_annotations_payload()
             )
+            frame = self._canvas_widget.active_viewport_frame()
+            pinboard_state["reference_frame"] = {
+                "size_px": [float(frame.width()), float(frame.height())],
+                "font_dpi": float(self._canvas_widget.logicalDpiY()),
+            }
         camera_state = self._canvas_widget.camera_state() if self._canvas_widget is not None else {}
         metadata_ids = self._active_dataset.metadata_ids if self._active_dataset is not None else np.empty((0,), dtype=np.int64)
         option = self._discovery_options.get(self._active_discovery_key)

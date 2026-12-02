@@ -7,6 +7,7 @@ import numpy as np
 from FiguresArea.cache_budget import ByteCache
 from FiguresArea.domain import PlotCell
 from DiscoveryArea.transforms import TransformCancelled, TransformSettings, source_fingerprint, transform_coordinates
+from shared.projection_bounds import projection_reference_bounds
 
 
 class FigureTransformService:
@@ -67,6 +68,7 @@ class FigureTransformService:
             prepared.metadata = self.loader.metadata_for_ids(prepared.metadata_ids, cancelled=cancelled)
         prepared.render_state = copy.deepcopy(state)
         prepared.render_state.pop('snapshot_projection', None)
+        prepared.render_state['map_reference_bounds'] = projection_reference_bounds(prepared.coordinates)
         paths = dict(paths, transform=str(preset) if preset else None)
         prepared.render_state['preset_paths'] = paths
         prepared.snapshot_path = paths.get('snapshot')
@@ -136,6 +138,7 @@ class FigureTransformService:
             return False
         cell.coordinates, cell.metadata_ids, cell.metadata = prepared.coordinates, prepared.metadata_ids, prepared.metadata
         cell.render_state.pop('snapshot_projection', None)
+        cell.render_state['map_reference_bounds'] = prepared.render_state['map_reference_bounds']
         if 'transform' not in prepared.render_state:
             cell.render_state.pop('transform', None)
         if 'pinboard' in prepared.render_state:

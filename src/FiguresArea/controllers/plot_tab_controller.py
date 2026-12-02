@@ -139,6 +139,8 @@ class PlotTabController(QtCore.QObject):
         self._sync_parameter_elements()
         self._renderer = FigureMatplotlibRenderer()
         self._widget = load_ui("FiguresArea", "ui/plot_base_layout.ui", parent)
+        self._overflow_notice = require_child(self._widget, QtWidgets.QLabel, "label_figure_overflow")
+        self._overflow_notice.hide()
         self._preview_coordinator = FigurePreviewCoordinator(
             self._work_service, self._widget, image_base=lambda: self._preview.frame_id,
         )
@@ -336,10 +338,14 @@ class PlotTabController(QtCore.QObject):
 
     def plot_preview_size_px(self) -> tuple[int, int]:
         return self._preview.preview_size_px(
-            self._layout_map.canvas_size_px,
+            self._layout_map.preview_size_px,
             self._preview_scale,
-            min_scale=self._MIN_PREVIEW_SCALE,
+            min_scale=self._minimum_preview_scale,
         )
+
+    @property
+    def _minimum_preview_scale(self) -> float:
+        return 1e-9 if self._layout_map.preview_rect_px else self._MIN_PREVIEW_SCALE
 
     def build_matplotlib_figure(self):
         return self._renderer.build(self._composition).figure
@@ -618,52 +624,14 @@ class PlotTabController(QtCore.QObject):
         self._sync_subplot_caption_elements(settings)
 
     def _sync_legend_elements(self, settings: FigurePlotSettings) -> None:
-        prefix = "legend_settings_"
-        desired_ids: set[str] = set()
-        if settings.legend_show:
-            if settings.legend_scope == "global":
-                element_id = f"{prefix}global"
-                desired_ids.add(element_id)
-                element = self._composition.figure_elements.get(element_id)
-                if element is None:
-                    element = FigureElement(
-                        element_id=element_id,
-                        kind="legend",
-                        direction="right",
-                        source_cell=None,
-                        text="Legend",
-                        order=500,
-                    )
-                    self._composition.figure_elements[element_id] = element
-                element.source_cell = None
-                element.visible = True
-                element.font_size = float(settings.legend_font_size)
-            else:
-                for cell in sorted(self._composition.plot_cells):
-                    if self._composition.plot_cells[cell].reserved_only:
-                        continue
-                    element_id = f"{prefix}{cell[0]}_{cell[1]}"
-                    desired_ids.add(element_id)
-                    element = self._composition.figure_elements.get(element_id)
-                    if element is None:
-                        element = FigureElement(
-                            element_id=element_id,
-                            kind="legend",
-                            direction="right",
-                            source_cell=cell,
-                            text="Legend",
-                            order=500 + (cell[0] * 1000) + cell[1],
-                        )
-                        self._composition.figure_elements[element_id] = element
-                        self._composition.plot_cells[cell].element_ids.append(element_id)
-                    element.source_cell = cell
-                    element.visible = True
-                    element.font_size = float(settings.legend_font_size)
-
-        for element_id, element in list(self._composition.figure_elements.items()):
-            if not element_id.startswith(prefix) or element_id in desired_ids:
-                continue
-            self._remove_figure_element(element_id)
+        from FiguresArea.legend_groups import PREFIX, resolve_legends
+        self._composition = resolve_legends(self._composition, force=True)
+        for key, cell in self._composition.plot_cells.items():
+            cell.element_ids = [name for name in cell.element_ids if not name.startswith(PREFIX)]
+            cell.element_ids.extend(name for name, element in self._composition.figure_elements.items()
+                                    if name.startswith(PREFIX) and element.source_cell == key)
+        if self._composition.selected_element_id not in self._composition.figure_elements:
+            self._composition.selected_element_id = None
 
     def _sync_main_caption_element(self, settings: FigurePlotSettings) -> None:
         element_id = "main_caption_settings"
@@ -680,10 +648,13 @@ class PlotTabController(QtCore.QObject):
                 kind="caption",
                 direction="bottom",
                 source_cell=None,
-                text="Main caption",
+                text="",
+                caption_generated=True,
                 order=1000,
             )
             self._composition.figure_elements[element_id] = existing
+        if existing.text == "Main caption" and not existing.rich_text:
+            existing.caption_generated = True
         existing.direction = "bottom"
         existing.visible = True
         existing.font_family = settings.main_caption_font
@@ -707,11 +678,14 @@ class PlotTabController(QtCore.QObject):
                         kind="caption",
                         direction="bottom",
                         source_cell=cell,
-                        text=f"Caption {cell[0] + 1}, {cell[1] + 1}",
+                        text="",
+                        caption_generated=True,
                         order=2000 + (cell[0] * 1000) + cell[1],
                     )
                     self._composition.figure_elements[element_id] = element
                     self._composition.plot_cells[cell].element_ids.append(element_id)
+                if element.text == f"Caption {cell[0] + 1}, {cell[1] + 1}" and not element.rich_text:
+                    element.caption_generated = True
                 element.direction = "bottom"
                 element.visible = True
                 element.font_family = settings.subplot_caption_font
@@ -745,12 +719,12 @@ class PlotTabController(QtCore.QObject):
         self._sync_overlay_geometry()
 
     def _preview_scale_for_viewport(self) -> float:
-        original_width, original_height = self.plot_canvas_size_px()
+        original_width, original_height = self._layout_map.preview_size_px
         available_width = self._plot_viewport.width()
         available_height = self._plot_viewport.height()
         if available_width <= 0 or available_height <= 0:
             return 1.0
-        return max(min(1.0, available_width / float(original_width), available_height / float(original_height)), self._MIN_PREVIEW_SCALE)
+        return max(min(1.0, available_width / float(original_width), available_height / float(original_height)), self._minimum_preview_scale)
 
     def _redraw_figure(
         self,
@@ -760,6 +734,10 @@ class PlotTabController(QtCore.QObject):
     ) -> None:
         if self._disposed:
             return
+        for element in self._composition.figure_elements.values():
+            if element.kind == 'caption' and element.caption_generated:
+                element.text = self._snapshot_methods_caption(element.source_cell)
+                element.rich_text = None
         self.measurement_revision += 1
         self._layout_error = None
         if notify_state and self._state_changed_callback is not None:
@@ -784,12 +762,13 @@ class PlotTabController(QtCore.QObject):
                 self._redraw_figure(show_activity=False, notify_state=False)
             return
         try:
-            result = self._renderer.build(self._composition)
+            result = self._renderer.build(self._composition, preview=True)
         except ValueError as error:
             self._layout_error = str(error)
             self._show_status(self._layout_error)
             return
         self._layout_map = result.layout_map
+        self._adopt_legend_ranges()
         self._preview_scale = self._preview_scale_for_viewport()
         if self._canvas is not None:
             self._canvas.setParent(None)
@@ -797,7 +776,7 @@ class PlotTabController(QtCore.QObject):
         self._canvas = FigureCanvas(result.figure)
         self._canvas.setObjectName("matplotlib_render_canvas")
         self._canvas.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
-        self._canvas.setFixedSize(*self._layout_map.canvas_size_px)
+        self._canvas.setFixedSize(*self._canvas.get_width_height())
         self._canvas.draw()
         self._preview.capture(self._canvas)
         self._update_preview_canvas()
@@ -829,6 +808,7 @@ class PlotTabController(QtCore.QObject):
             self._redraw_figure(show_activity=False, notify_state=False)
             return
         self._layout_map = result["layout"]
+        self._adopt_legend_ranges()
         self._set_pin_hover_rect(None)
         self._preview_scale = self._preview_scale_for_viewport()
         self._update_preview_canvas()
@@ -844,6 +824,15 @@ class PlotTabController(QtCore.QObject):
         if activity is not None:
             activity.finish()
 
+    def figure_legend_columns(self):
+        return self._layout_map.legend_columns
+
+    def _adopt_legend_ranges(self) -> None:
+        for key, ranges in self._layout_map.legend_ranges.items():
+            if key in self._composition.plot_cells:
+                self._composition.plot_cells[key].render_state['legend_ranges'] = ranges
+        self._sync_legend_elements(self._composition.settings)
+
     def _preview_failed(self, message: str) -> None:
         self._preview_pending = False
         if self._preview_activity is not None:
@@ -852,10 +841,14 @@ class PlotTabController(QtCore.QObject):
         self._show_status(f"Figure preview failed: {message}")
 
     def _update_preview_canvas(self) -> None:
+        self._overflow_notice.setVisible(self._layout_map.overflow)
+        left, top = self._layout_map.preview_rect_px[:2] if self._layout_map.preview_rect_px else (0, 0)
+        page_rect = (-left, -top, *self._layout_map.canvas_size_px) if self._layout_map.overflow else None
         self._preview.update(
-            self._layout_map.canvas_size_px,
+            self._layout_map.preview_size_px,
             self._preview_scale,
-            min_scale=self._MIN_PREVIEW_SCALE,
+            min_scale=self._minimum_preview_scale,
+            page_rect_px=page_rect,
         )
 
     def _position_canvas_stack(self) -> None:
@@ -1704,6 +1697,7 @@ class PlotTabController(QtCore.QObject):
         target.render_state.setdefault("component_sources", {}).update(discovery="preset", transform="none")
         target.render_state.pop("transform", None)
         target.render_state.pop("snapshot_projection", None)
+        target.render_state["map_reference_bounds"] = prepared.render_state.get("map_reference_bounds")
         target.render_state["preset_paths"] = paths
         self._reanchor_plot_pins(target)
 
@@ -1899,6 +1893,7 @@ class PlotTabController(QtCore.QObject):
             direction=direction,
             source_cell=source_cell,
             text=self._default_element_text(kind),
+            caption_generated=kind == "caption",
             font_size=14.0 if kind == "main_title" else 10.0,
             order=len(self._composition.figure_elements),
         )
@@ -1986,6 +1981,32 @@ class PlotTabController(QtCore.QObject):
             return False
         if element.kind == "caption":
             return self._edit_caption_element_text(element_id)
+        if element.kind == 'legend' and element.legend_type == 'scale':
+            from FiguresArea.legend_data import scales_for_element
+            from FiguresArea.legend_groups import legend_cells
+            scales = scales_for_element(element, self._composition)
+            if not scales:
+                return False
+            index = 0
+            if len(scales) > 1:
+                choices = [f"{index + 1}: {scale['column']} ({scale['channel']})"
+                           for index, scale in enumerate(scales)]
+                choice, accepted = QtWidgets.QInputDialog.getItem(
+                    self._widget, 'Edit color scale', 'Scale:', choices, 0, False)
+                if not accepted:
+                    return False
+                index = choices.index(choice)
+            scale = scales[index]
+            text, accepted = QtWidgets.QInputDialog.getText(
+                self._widget, 'Edit color scale', 'Axis label:',
+                QtWidgets.QLineEdit.EchoMode.Normal, scale['axis_label'])
+            if not accepted:
+                return False
+            for _, cell in legend_cells(element, self._composition):
+                cell.render_state.setdefault('figure_scale_labels', {})[scale['label_key']] = str(text)
+            self._redraw_figure()
+            self._select_element(element_id)
+            return True
         text, accepted = QtWidgets.QInputDialog.getText(
             self._widget,
             f"Edit {self._element_menu_label(element)}",
@@ -2004,8 +2025,13 @@ class PlotTabController(QtCore.QObject):
         return True
 
     def _snapshot_methods_caption(self, source_cell=None) -> str:
-        from shared.methods_report import MethodsReport, combine_reports
-        reports, seen = [], set()
+        return PlotTabController._figure_caption_report(self, source_cell).caption_text()
+
+    def _figure_caption_report(self, source_cell=None):
+        from dataclasses import replace
+        from shared.methods_report import MethodsReport
+        from FiguresArea.caption_service import figure_caption_report, panel_references
+        sources, warnings = [], []
         cells = self._composition.plot_cells
         selected = [cells[source_cell]] if source_cell in cells else list(cells.values())
         for cell in selected:
@@ -2014,20 +2040,23 @@ class PlotTabController(QtCore.QObject):
                 from DiscoveryArea.snapshot_provenance import SnapshotMethodsService
                 try:
                     payload = SnapshotMethodsService().load(self._project, Path(cell.snapshot_path)).to_payload()
-                except (OSError, ValueError):
+                    cell.render_state["methods_report"] = payload
+                except (OSError, ValueError) as exc:
+                    warnings.append(f"{cell.snapshot_label or 'Plot'}: {exc}")
                     continue
             if not payload:
+                if not cell.reserved_only:
+                    warnings.append(f"No saved methods are available for {cell.snapshot_label or 'a plot'}.")
                 continue
-            identity = json.dumps(payload, sort_keys=True)
-            if identity in seen:
-                continue
-            seen.add(identity)
-            reports.append(MethodsReport.from_payload(payload))
-        if not reports:
-            return ""
-        return combine_reports("Snapshot methods", reports, warnings=(
-            "These methods describe the source snapshots; review any subsequent figure-specific edits.",
-        )).caption_text()
+            try:
+                sources.append((cell, MethodsReport.from_payload(payload)))
+            except (TypeError, ValueError):
+                warnings.append(f"Saved methods could not be read for {cell.snapshot_label or 'a plot'}.")
+        references = panel_references(cells, letters=self._composition.settings.panel_labels_show)
+        if source_cell in references:
+            references = {source_cell: references[source_cell]}
+        report = figure_caption_report(sources, references=references)
+        return replace(report, warnings=tuple(dict.fromkeys([*report.warnings, *warnings])))
 
     def _edit_caption_element_text(self, element_id: str) -> bool:
         element = self._composition.figure_elements.get(element_id)
@@ -2069,12 +2098,20 @@ class PlotTabController(QtCore.QObject):
             merge_format(text_format)
 
         insert_button = require_child(dialog, QtWidgets.QPushButton, "button_insert_snapshot_caption")
-        caption = self._snapshot_methods_caption(element.source_cell)
+        report = self._figure_caption_report(element.source_cell)
+        caption = report.caption_text()
+        generated_text = caption if element.caption_generated else None
+        generated_html = editor.toHtml() if element.caption_generated else None
+        notes = require_child(dialog, QtWidgets.QLabel, "label_caption_notes")
+        notes.setText("\n".join(report.warnings))
+        notes.setVisible(bool(report.warnings))
         insert_button.setEnabled(bool(caption))
 
         def insert_methods() -> None:
-            editor.moveCursor(QtGui.QTextCursor.MoveOperation.End)
-            editor.insertPlainText(("\n\n" if editor.toPlainText().strip() else "") + caption)
+            nonlocal generated_text, generated_html
+            editor.setPlainText(caption)
+            generated_text = caption
+            generated_html = editor.toHtml()
 
         connections = [(bold_button.toggled, set_bold), (italic_button.toggled, set_italic),
                        (underline_button.toggled, set_underline), (insert_button.clicked, insert_methods)]
@@ -2087,8 +2124,10 @@ class PlotTabController(QtCore.QObject):
                 signal.disconnect(slot)
         if not accepted:
             return False
-        element.rich_text = editor.toHtml()
-        element.text = editor.toPlainText().strip()
+        element.text = ' '.join(editor.toPlainText().split())
+        element.caption_generated = (generated_text is not None and element.text == generated_text
+                                     and editor.toHtml() == generated_html)
+        element.rich_text = None if element.caption_generated else editor.toHtml()
         self._redraw_figure()
         self._select_element(element_id)
         self._show_status('')
@@ -2129,7 +2168,9 @@ class PlotTabController(QtCore.QObject):
 
     def _overlay_rect_from_canvas_rect(self, rect: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
         x, y, width, height = rect
-        scale = max(float(self._preview_scale), self._MIN_PREVIEW_SCALE)
+        left, top = self._layout_map.preview_rect_px[:2] if self._layout_map.preview_rect_px else (0, 0)
+        x, y = x - left, y - top
+        scale = max(float(self._preview_scale), self._minimum_preview_scale)
         return (
             int(round(x * scale)) + self._CONTROL_MARGIN,
             int(round(y * scale)) + self._CONTROL_MARGIN,
@@ -2312,9 +2353,10 @@ class PlotTabController(QtCore.QObject):
         plot_rect = self._layout_map.plot_rects_px.get(cell)
         if plot_rect is None:
             return None
-        scale = max(float(self._preview_scale), self._MIN_PREVIEW_SCALE)
-        canvas_x = (float(overlay_pos.x()) - self._CONTROL_MARGIN) / scale
-        canvas_y = (float(overlay_pos.y()) - self._CONTROL_MARGIN) / scale
+        scale = max(float(self._preview_scale), self._minimum_preview_scale)
+        left, top = self._layout_map.preview_rect_px[:2] if self._layout_map.preview_rect_px else (0, 0)
+        canvas_x = (float(overlay_pos.x()) - self._CONTROL_MARGIN) / scale + left
+        canvas_y = (float(overlay_pos.y()) - self._CONTROL_MARGIN) / scale + top
         plot_x, plot_y, plot_width, plot_height = plot_rect
         if plot_width <= 0 or plot_height <= 0:
             return None
@@ -2381,7 +2423,8 @@ class PlotTabController(QtCore.QObject):
 
     @staticmethod
     def _element_can_edit_text(element: FigureElement) -> bool:
-        return element.kind in {"main_title", "plot_title", "caption"}
+        return element.kind in {"main_title", "plot_title", "caption"} or (
+            element.kind == "legend" and element.legend_type == "scale")
 
     @staticmethod
     def _element_menu_label(element: FigureElement) -> str:

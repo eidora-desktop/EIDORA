@@ -14,14 +14,18 @@ Keep heavy imports lazy and avoid feature dependencies in general-purpose helper
 caption text, and atomic Markdown/BibTeX pair export. The reusable Designer dialog
 is loaded by `qt/methods_citations_dialog.py`; area services supply plain reports.
 
-Reports open with **Brief methods** and references. Complete settings and
+Reports open with an **Analysis overview** and references labeled by their role.
+Separate **Methods text** and **Figure caption** sections follow. Complete settings and
 reproducibility fields remain in the collapsed **Detailed methods & technical
 record** section. Methods, caption summaries, references, and technical details
-are selectable text. **Copy BibTeX** is the only copy button; Export offers brief
+are selectable text. **Copy Methods** retains attribution links on the rich-text
+clipboard; **Copy Caption** and **Copy BibTeX** supply their respective plain text.
+Review notes stay visible in the report without entering either prose copy.
+Export offers brief
 or full Markdown with paired BibTeX, or BibTeX alone. Each reference has an
 **Open citation** link for viewing, copying BibTeX, or exporting that reference
 alone, without adding EIDORA or other analysis citations. Complete analysis
-reports retain their full bibliography. Optional scope and caption fields preserve
+reports retain their full bibliography. Optional overview and caption-context fields preserve
 compatibility with existing frozen schema-1 reports. Caption summaries omit the
 parameter inventory and full bibliography. The dialog can also select saved
 results through a supplied source list and report-loading callback, without

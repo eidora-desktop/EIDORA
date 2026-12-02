@@ -63,11 +63,12 @@ def shift_grid(composition, row_offset, column_offset):
         source = element.source_cell
         if source is not None:
             source = (source[0] + row_offset, source[1] + column_offset)
-            for prefix in ('plot_title_settings_', 'legend_settings_', 'subplot_caption_settings_'):
+            for prefix in ('plot_title_settings_', 'legend_settings_', 'legend_settings_categories_', 'legend_settings_scale_', 'subplot_caption_settings_'):
                 if key == f'{prefix}{element.source_cell[0]}_{element.source_cell[1]}':
                     renamed[key] = f'{prefix}{source[0]}_{source[1]}'
         name = renamed.get(key, key)
-        shifted_elements[name] = replace(element, element_id=name, source_cell=source)
+        shifted_elements[name] = replace(element, element_id=name, source_cell=source,
+            source_cells=tuple((row + row_offset, column + column_offset) for row, column in element.source_cells))
     for cell in cells.values():
         cell.element_ids = [renamed.get(key, key) for key in cell.element_ids]
     return replace(
@@ -83,7 +84,7 @@ def clear_inherited_bands(previous, settings):
     from dataclasses import fields
     changed = {field.name for field in fields(settings) if getattr(previous, field.name) != getattr(settings, field.name)}
     local = any(name.startswith(('subtitle_', 'subplot_caption_', 'legend_', 'grid_', 'tick_', 'axis_'))
-                or name == 'caption_margin_mm' for name in changed)
+                or name in {'caption_margin_mm', 'align_plots'} for name in changed)
     shared = any(name.startswith(('main_title_', 'main_caption_', 'legend_'))
                  or name in {'margin_mm', 'caption_margin_mm'} for name in changed)
     return replace(settings,
