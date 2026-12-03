@@ -175,8 +175,9 @@ class ModelCatalog:
 
     def list_discoverable_models(self) -> list[ModelCatalogEntry]:
         installed_ids = {
-            _model_id_key(model.id) for model in self.list_local_models()
+            key for model in self.list_local_models()
             if model.package_status == "ready"
+            for key in model_installation_keys(model)
         }
         return [
             ModelCatalogEntry(
@@ -197,8 +198,9 @@ class ModelCatalog:
         if force_refresh:
             _fetch_huggingface_account_groups.cache_clear()
         installed_ids = {
-            _model_id_key(model.id) for model in self.list_local_models()
+            key for model in self.list_local_models()
             if model.package_status == "ready"
+            for key in model_installation_keys(model)
         }
         groups = _fetch_huggingface_account_groups(
             HUGGINGFACE_ACCOUNT,
@@ -998,6 +1000,13 @@ def _safe_model_dir_name(repo_id: str) -> str:
 def _model_id_key(model_id: str) -> str:
     """Hugging Face repository ids are case-insensitive for install state."""
     return str(model_id or "").strip().casefold()
+
+
+def model_installation_keys(model: EmbeddingModelDescriptor) -> frozenset[str]:
+    """Match Zoo repositories without changing the package's internal identity."""
+    metadata = model.runtime_contract.get("metadata", {})
+    repository = metadata.get("package_repository") if isinstance(metadata, dict) else None
+    return frozenset(_model_id_key(value) for value in (model.id, repository) if value)
 
 
 def _raise_if_cancelled(cancel_event: threading.Event | None) -> None:

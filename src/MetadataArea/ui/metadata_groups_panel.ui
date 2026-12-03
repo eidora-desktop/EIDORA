@@ -49,7 +49,7 @@
         </sizepolicy>
        </property>
        <property name="text">
-        <string />
+        <string/>
        </property>
        <property name="pixmap">
         <pixmap>../../shared/icons/material/groups.svg</pixmap>
@@ -65,7 +65,7 @@
      <item>
       <widget class="QLabel" name="label_media_sources_title">
        <property name="text">
-        <string>Custom Groups</string>
+        <string>Groups</string>
        </property>
        <property name="scaledContents">
         <bool>true</bool>
@@ -93,9 +93,6 @@
      </item>
      <item>
       <widget class="QPushButton" name="button_group_options">
-       <property name="styleSheet">
-        <string>QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }</string>
-       </property>
        <property name="minimumSize">
         <size>
          <width>22</width>
@@ -108,11 +105,14 @@
          <height>16777215</height>
         </size>
        </property>
-       <property name="text">
-        <string>…</string>
-       </property>
        <property name="toolTip">
         <string>Open group options</string>
+       </property>
+       <property name="styleSheet">
+        <string>QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }</string>
+       </property>
+       <property name="text">
+        <string>…</string>
        </property>
       </widget>
      </item>
@@ -410,11 +410,11 @@
                <property name="itemsExpandable">
                 <bool>false</bool>
                </property>
-               <property name="columnCount">
-                <number>2</number>
-               </property>
                <property name="expandsOnDoubleClick">
                 <bool>false</bool>
+               </property>
+               <property name="columnCount">
+                <number>2</number>
                </property>
                <column>
                 <property name="text">
@@ -450,6 +450,6 @@
    </property>
   </action>
  </widget>
- <resources />
- <connections />
+ <resources/>
+ <connections/>
 </ui>

@@ -1,15 +1,14 @@
 cff-version: 1.2.0
-message: "Please cite the EIDORA paper in preferred-citation. It is currently a placeholder for a planned arXiv submission; update the citation when the preprint is available."
-title: "EIDORA Desktop"
-type: software
+message: "Please cite the paper below once published."
+title: "EIDORA"
 authors:
   - name: "EIDORA"
-url: "https://eidora.org"
-license: MIT
 preferred-citation:
   type: unpublished
   title: "EIDORA: The Embedding Space Explorer for Collection Data"
   authors:
     - family-names: "Ohm"
       given-names: "Tillmann"
-  notes: "Manuscript in preparation; planned arXiv submission. arXiv identifier pending."
+  url: "https://arxiv.org/abs/0000.00000"
+  doi: "10.48550/arXiv.0000.00000"
+  notes: "Unpublished manuscript; arXiv URL and DOI are placeholders."

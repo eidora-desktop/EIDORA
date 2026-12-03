@@ -11,6 +11,7 @@ from shared.qt import file_dialogs
 
 from shared.methods_report import MethodsReport, MethodsReportExporter
 from shared.persistence.atomic_write import write_text_atomic
+from shared.qt.citation_client import CitationClient
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
 
@@ -73,6 +74,7 @@ class MethodsCitationsDialogController:
 
         saved: tuple[Path, Path] | None = None
         load_error = ""
+        citation_client = CitationClient.for_session()
 
         copy_label = button_bibtex.text()
         button_bibtex.setMinimumWidth(button_bibtex.sizeHint().width())
@@ -197,6 +199,7 @@ class MethodsCitationsDialogController:
         export_bibtex = export_menu.addAction("BibTeX…")
         button_save.setMenu(export_menu)
         connections = [
+            (citation_client.updated, refresh_preview),
             (button_bibtex.clicked, copy_bibtex),
             (button_methods.clicked, lambda: copy_prose()),
             (button_caption.clicked, lambda: copy_prose(caption=True)),
@@ -216,6 +219,7 @@ class MethodsCitationsDialogController:
             signal.connect(slot)
         refresh_preview()
         try:
+            QtCore.QTimer.singleShot(0, dialog, citation_client.check)
             dialog.exec()
         finally:
             copy_feedback_timer.stop()

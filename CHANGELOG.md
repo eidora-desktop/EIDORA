@@ -4,6 +4,19 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Use Group terminology for lasso selection, renaming, and deletion menus and dialogs, and label the UI tour’s groups step Groups.
+
+- Recognize installed Model Zoo packages by their saved download repository as well as their internal model ID, keeping installation labels, controls, and local model cards consistent. Refresh cached Zoo installation state after model removal so deleted models can be installed again immediately.
+
+- Release Run Model dialog callbacks and parameter readers when the dialog returns, avoiding delayed Qt teardown during garbage collection. Stop isolated embedding workers cleanly when their parent connection closes.
+
+- Refresh EIDORA's preferred paper citation once per session in the background when About or Methods & Citations opens; use the local citation immediately for BibTeX and report exports. Add a matching Paper link to About; mark the temporary arXiv identifier as a non-existent placeholder.
+
+- Order workspaces as Media, Embeddings, Metadata, Discovery, and Figures, including the tour, keyboard navigation, and cross-workspace actions.
+
+- Resolve the latest published stable MET example for each requested download, validate its release manifest and checksum, and report lookup failures without falling back to obsolete archives. Refresh the bundled storage estimate to stable collection v1.
+
+
 - Preserve project-relative pin positions, figure pin images and imported metadata source identities. Prepare MET_Example stable collection v1 in a separate release namespace, including its original media and metadata source, current snapshots and figures, without switching the installed starter download yet.
 
 

@@ -9,7 +9,8 @@ on macOS/Linux and opens Microsoft Store's updates page on Windows.
 Switch Projects first, followed by **Methods & Citations…** for saved analyses.
 The report selector works independently of Figures and includes source analysis
 steps where available. Project changes update both the label and action availability.
-The Media workspace opens with Media Sources and Preview Assets side by side.
+Navigation and the workspace tour follow Media, Embeddings, Metadata, Discovery,
+and Figures in that order. The Media workspace opens with Media Sources and Preview Assets side by side.
 `navigation.py` is Qt-facing navigation data.
 
 `controllers/window_layout_controller.py` restores main-window geometry, maximized

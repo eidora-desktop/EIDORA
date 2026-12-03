@@ -88,7 +88,7 @@ Duplicate names within a projection receive `_2`, `_3`, and so on, preserving
 existing areas and their groups.
 Saving a lasso area automatically creates its projection-owned Manual group;
 renaming or editing the area updates that group. Export groups from the Metadata
-workspace. Right-click a polygon to rename or remove it. Overlapping polygons can be chosen through Select Area in
+workspace. Right-click a polygon to Rename Group or Delete Group. Overlapping polygons can be chosen through Select Group in
 their context menu. Areas have no layer
 settings, per-area visibility switches, or manual palette/opacity controls.
 

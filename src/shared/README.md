@@ -31,12 +31,24 @@ parameter inventory and full bibliography. The dialog can also select saved
 results through a supplied source list and report-loading callback, without
 owning project storage.
 
-`CITATION.cff` remains the EIDORA citation authority. Its `preferred-citation`
-currently names Tillmann Ohm's planned arXiv paper, with an explicit placeholder
-note and no invented date or identifier. Displayed/exported references use this
-preferred EIDORA citation even for older reports; stored report payloads and
-other frozen model/method references remain intact. Citation notes survive
-plain-text, Markdown, BibTeX, and report-payload round trips.
+`CITATION.cff` is the EIDORA citation authority. About and Methods & Citations
+open immediately using the local citation (or the bundled file if no local update
+exists). After the first dialog opens, one background request per application
+session checks the [official repository's CFF](https://raw.githubusercontent.com/eidora-desktop/EIDORA/main/CITATION.cff).
+A changed, readable paper citation replaces the local cached CFF atomically and
+refreshes any open citation/About view. No timestamp, polling or blocking UI is
+needed. Closing a dialog disconnects its refresh handler; the session's request
+can finish in the background. Requests are limited to five seconds and 64 KiB.
+Failures retain the existing citation and are retried next session.
+
+The Paper link, Copy BibTeX and report exports use that local copy, including for
+older reports. Saved analysis provenance and other references stay unchanged.
+The current `0000.00000` arXiv identifier is explicitly a non-existent placeholder.
+When the preprint is announced, replace `url` and `doi` in `preferred-citation`,
+set `type: article`, `year` and `journal: arXiv`, remove the placeholder notes,
+and update the top-level message. Publish the corrected CFF on `main`; apps with this feature
+will pick it up on their next session's first About/Methods opening, without a
+package rebuild.
 
 Long settings lists show their count and first 12 entries. Individual technical
 values longer than 600 characters are abbreviated in report output, including

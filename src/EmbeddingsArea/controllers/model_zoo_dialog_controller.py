@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from EmbeddingsArea.controllers.model_install_coordinator import ModelInstallCoordinator
-from EmbeddingsArea.domain import ModelCatalogEntry
-from EmbeddingsArea.model_catalog import DiscoverableModelGroup, ModelCatalog
+from EmbeddingsArea.domain import ModelCatalogEntry, ModelInstallState
+from EmbeddingsArea.model_catalog import DiscoverableModelGroup, ModelCatalog, model_installation_keys
 from EmbeddingsArea.service import EmbeddingCatalogService
 from shared.qt.background_tasks import BackgroundTasks
 from shared.qt.ui_loader import load_ui
@@ -138,6 +139,25 @@ class ModelZooDialogController:
         self._size_tasks.shutdown()
         self.dialog.hide()
 
+    def refresh_installation_state(self) -> None:
+        """Reconcile cached Zoo entries after local installation or removal."""
+        if self._shutdown:
+            return
+        for key, entry in self._entries.items():
+            self._entries[key] = self._current_installation_entry(entry)
+            self._refresh_tree_labels(entry.id)
+        entry = self._entries.get(self._key(self._selected_model_id))
+        if entry is not None:
+            self._refresh_install_controls(entry)
+
+    def _current_installation_entry(self, entry: ModelCatalogEntry) -> ModelCatalogEntry:
+        installed = self._installed_locally(entry.id)
+        return replace(
+            entry,
+            is_installed=installed,
+            install_state=ModelInstallState.INSTALLED if installed else ModelInstallState.AVAILABLE,
+        )
+
     def _catalog(self):
         return self._session.catalog if self._session is not None else self._fallback_catalog
 
@@ -177,6 +197,7 @@ class ModelZooDialogController:
             heading.setFont(0, font)
             self.tree.addTopLevelItem(heading)
             for entry in group.models:
+                entry = self._current_installation_entry(entry)
                 key = self._key(entry.id)
                 self._entries[key] = entry
                 item = QtWidgets.QTreeWidgetItem([self._model_label(entry)])
@@ -426,9 +447,8 @@ def _local_model_id(catalog, model_id):
     key = ModelZooDialogController._key(model_id)
     for installed in installed_models:
         descriptor = getattr(installed, "descriptor", None)
-        installed_id = str(getattr(descriptor, "id", ""))
-        if ModelZooDialogController._key(installed_id) == key:
-            return installed_id
+        if descriptor is not None and key in model_installation_keys(descriptor):
+            return descriptor.id
     return None
 
 

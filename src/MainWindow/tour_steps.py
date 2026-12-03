@@ -13,17 +13,17 @@ class TourStep:
     description: str
 
 
-WORKSPACE_NAMES = ("Media", "Metadata", "Embeddings", "Discovery", "Figures")
+WORKSPACE_NAMES = ("Media", "Embeddings", "Metadata", "Discovery", "Figures")
 
 # Text section, workspace index, panel object name. Order here owns navigation.
 TOUR_TARGETS = (
     ("workspace_bar", 0, None),
     ("media_sources", 0, "panel_media_sources_host"),
     ("media_preview_assets", 0, "panel_thumbnails_host"),
-    ("metadata_items", 1, "panel_metadata_table"),
-    ("metadata_groups", 1, "panel_metadata_groups"),
-    ("embeddings_models", 2, "panel_local_models"),
-    ("embeddings_vectors", 2, "panel_vector_data_host"),
+    ("embeddings_models", 1, "panel_local_models"),
+    ("embeddings_vectors", 1, "panel_vector_data_host"),
+    ("metadata_items", 2, "panel_metadata_table"),
+    ("metadata_groups", 2, "panel_metadata_groups"),
     ("discovery_canvas", 3, "panel_canvas_center"),
     ("discovery_projection", 3, "panel_projection_host"),
     ("discovery_transform", 3, "panel_transform_host"),

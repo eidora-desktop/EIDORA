@@ -11,10 +11,13 @@ import tempfile
 from typing import Any, Iterable, Mapping
 
 from shared.bibtex import parse_bibtex
+from shared.paths import application_cache_root
 from shared.persistence.atomic_write import write_text_atomic
 
 
 PROVENANCE_SCHEMA_VERSION = 1
+CITATION_URL = "https://raw.githubusercontent.com/eidora-desktop/EIDORA/main/CITATION.cff"
+MAX_CITATION_BYTES = 64 * 1024
 
 PCA_CITATION: dict[str, object] = {
     "id": "pearson1901pca", "role": "intermediate_method",
@@ -174,7 +177,7 @@ class MethodsReport:
     def publication_references(self) -> tuple[CitationRecord, ...]:
         """Use EIDORA's preferred citation without rewriting frozen analysis records."""
         return deduplicate_citations(
-            CitationRecord.from_payload(eidora_citation_payload()) if citation.citation_id == "eidora" else citation
+            CitationRecord.from_payload(eidora_citation_payload(current=True)) if citation.citation_id == "eidora" else citation
             for citation in self.references
         )
 
@@ -306,8 +309,34 @@ def checksum_payload(payload: object) -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
-def eidora_citation_payload() -> dict[str, object]:
-    """Read the repository citation authority without introducing a runtime dependency."""
+def citation_cache_path() -> Path:
+    return application_cache_root() / "CITATION.cff"
+
+
+def parse_eidora_citation(content: bytes) -> dict[str, object]:
+    import yaml
+
+    try:
+        if len(content) > MAX_CITATION_BYTES:
+            return {}
+        paper = _mapping(_mapping(yaml.safe_load(content.decode("utf-8"))).get("preferred-citation"))
+        if (isinstance(paper.get("title"), str) and paper["title"].strip()
+                and isinstance(paper.get("authors"), list) and paper["authors"]
+                and isinstance(paper.get("url"), str) and paper["url"].startswith("https://")):
+            return paper
+    except (ValueError, yaml.YAMLError, RecursionError):
+        pass
+    return {}
+
+
+def eidora_citation_payload(*, current: bool = False) -> dict[str, object]:
+    """Use the local update for display/export; preserve the bundle for provenance."""
+    if current:
+        try:
+            if preferred := parse_eidora_citation(citation_cache_path().read_bytes()):
+                return {**preferred, "id": "eidora", "role": "software", "required": True}
+        except OSError:
+            pass
     root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
     path = root / "CITATION.cff"
     try:

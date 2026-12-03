@@ -17,6 +17,17 @@ class WorkerFailure(RuntimeError):
 
 
 def _child(connection, pause, arguments):
+    # A parent crash/shutdown closes the pipe. Stop at the next notification;
+    # there is no receiver to report that disconnection to.
+    try:
+        _run_child(connection, pause, arguments)
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+    finally:
+        connection.close()
+
+
+def _run_child(connection, pause, arguments):
     from EmbeddingsArea.runtime.pipeline import EmbeddingPipeline
     try:
         result = EmbeddingPipeline().run(
@@ -28,12 +39,12 @@ def _child(connection, pause, arguments):
             phase_callback=lambda value: connection.send(("phase", value)),
         )
         connection.send(("result", result))
+    except (BrokenPipeError, ConnectionResetError):
+        raise
     except RunPaused as exc:
         connection.send(("paused", str(exc)))
     except BaseException as exc:
         connection.send(("error", dict(message=f"{type(exc).__name__}: {exc}", retryable=isinstance(exc, ExecutionFailure))))
-    finally:
-        connection.close()
 
 
 def _run_attempt(arguments, *, progress_callback=None, status_callback=None, control_callback=None, heartbeat_callback=None, event_callback=None):

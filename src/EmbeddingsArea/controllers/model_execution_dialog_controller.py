@@ -50,9 +50,10 @@ class ModelExecutionDialogController:
         self._required_input_ids: set[str] = set()
         self._parameter_readers: dict[tuple[str, str], callable] = {}
         self._parameter_widgets = {}
+        self._connections = []
         self._finished = False
         self._name_warning = ""
-        self.dialog.finished.connect(self._finish_dialog)
+        self._bind(self.dialog.finished, self._finish_dialog)
         self._load(configuration)
         from EmbeddingsArea.controllers.cuda_setup_controller import CudaSetupController
 
@@ -61,10 +62,10 @@ class ModelExecutionDialogController:
             activity_manager=activity_manager,
             declared=bool(self._model and "CUDAExecutionProvider" in self._model.runtime_contract.get("execution_providers", [])),
         )
-        self._cuda_setup.ready.connect(self._cuda_ready)
-        require_child(self.dialog, QtWidgets.QPushButton, "button_reset_preparation").clicked.connect(self._reset_preparation)
-        self._name.textChanged.connect(self._update_availability)
-        self._run.clicked.connect(self._accept)
+        self._bind(self._cuda_setup.ready, self._cuda_ready)
+        self._bind(require_child(self.dialog, QtWidgets.QPushButton, "button_reset_preparation").clicked, self._reset_preparation)
+        self._bind(self._name.textChanged, self._update_availability)
+        self._bind(self._run.clicked, self._accept)
         require_child(self.dialog, QtWidgets.QPushButton, "button_cancel").clicked.connect(self.dialog.reject)
         self._update_availability()
         first_input = next(iter(self._input_combos.values()), self._name)
@@ -75,12 +76,28 @@ class ModelExecutionDialogController:
         try:
             accepted = self.dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted
         finally:
-            self._cuda_setup.close()
+            self.dispose()
         if accepted:
             self._created = False
             return self.run_id
         self._discard_unused_draft()
         return None
+
+    def _bind(self, signal, slot):
+        signal.connect(slot)
+        self._connections.append((signal, slot))
+
+    def dispose(self):
+        self._cuda_setup.close()
+        # Release callbacks while the unparented dialog and its controller are
+        # intact, rather than leaving Qt teardown to cyclic garbage collection.
+        for signal, slot in reversed(self._connections):
+            try:
+                signal.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass  # An editor may already have been deleted during teardown.
+        self._connections.clear()
+        self._parameter_readers.clear()
 
     def _cuda_ready(self) -> None:
         device = self._device_combo
@@ -196,7 +213,7 @@ class ModelExecutionDialogController:
             combo.setAccessibleName(label)
             self._inputs.addRow(label.rstrip(":"), combo)
             self._input_combos[requirement.id] = combo
-            combo.currentIndexChanged.connect(self._update_availability)
+            self._bind(combo.currentIndexChanged, self._update_availability)
         saved = {(value.scope, value.parameter_id): value.value for value in configuration.parameter_values}
         if model.runtime_adapter_id.startswith("onnx") or model.backend.casefold() == "onnx":
             device = QtWidgets.QComboBox(self.dialog)
@@ -236,7 +253,7 @@ class ModelExecutionDialogController:
             signal = (widget.currentIndexChanged if isinstance(widget, QtWidgets.QComboBox)
                       else widget.valueChanged if isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox))
                       else widget.textChanged if isinstance(widget, QtWidgets.QLineEdit) else widget.toggled)
-            signal.connect(self._update_parameter_conditions)
+            self._bind(signal, self._update_parameter_conditions)
         update_parameter_tree(self._parameters)
         self._parameters.show()
         require_child(self.dialog, QtWidgets.QPushButton, "button_reset_preparation").setEnabled(bool(self._parameter_widgets))

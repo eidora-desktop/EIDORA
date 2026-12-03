@@ -5480,21 +5480,21 @@ class DiscoveryAreaController:
         overlapping = payload.get("overlapping_areas", [])
         selection_actions = {}
         if len(overlapping) > 1:
-            select_menu = menu.addMenu("Select Area")
+            select_menu = menu.addMenu("Select Group")
             for candidate in overlapping:
                 candidate_id = str(candidate.get("area_id") or "")
-                action = select_menu.addAction(str(candidate.get("label") or "Area"))
+                action = select_menu.addAction(str(candidate.get("label") or "Group"))
                 action.setCheckable(True)
                 action.setChecked(candidate_id == self._selected_polygon_area_id)
                 selection_actions[action] = candidate_id
             menu.addSeparator()
-        action_rename = menu.addAction("Rename Area…")
+        action_rename = menu.addAction("Rename Group…")
         menu.addSeparator()
         if anchor_index is not None:
             action_anchor_remove = menu.addAction("Remove Anchor")
         else:
             action_anchor_remove = None
-        action_remove = menu.addAction("Remove Area…")
+        action_remove = menu.addAction("Delete Group…")
         chosen = menu.exec(QtGui.QCursor.pos())
         if chosen in selection_actions:
             self._selected_polygon_area_id = selection_actions[chosen]
@@ -5504,7 +5504,7 @@ class DiscoveryAreaController:
             return
         if chosen == action_rename:
             next_label, accepted = name_dialog.prompt_name(
-                "Rename Area",
+                "Rename Group",
                 text=label,
                 accept_text='Rename',
                 existing_names=[area.label for area in self._polygon_areas if area.area_id != area_id],
@@ -5547,11 +5547,11 @@ class DiscoveryAreaController:
         return ""
 
     def _confirm_remove_area(self, label: str) -> bool:
-        area_label = str(label or "selected area").strip() or "selected area"
+        area_label = str(label or "selected group").strip() or "selected group"
         reply = message_dialogs.confirm_action(
             self._widget,
-            "Remove Area",
-            f'Remove area "{area_label}"?',
+            "Delete Group",
+            f'Delete group "{area_label}"?',
             QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
             QtWidgets.QMessageBox.StandardButton.No,
         )
