@@ -4,6 +4,30 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Give Figures the same minimum sidebar width as Discovery, including restored layouts, and navigate to the corresponding title, caption, or pin settings when clicking them on the canvas.
+
+- Prevent metadata color labels leaking into cluster mappings after restoring appearances, and remove unrelated legend entries from existing snapshots and figures using their saved metadata.
+
+- Add snapshot renaming in Discovery and Figures, preserving asset paths, loaded snapshot update targets, and existing Figure references.
+
+- Preserve readable metadata field labels in snapshots and Figure color scales, recover missing labels from project metadata for older snapshots, and retain manually edited scale titles.
+
+- Preserve snapshot display names when updating, including default Figures subplot titles, and show square thumbnails with translucent aspect-ratio padding in both snapshot panels.
+
+- Default new figures to 18 px legend text, 18 px legend markers, and 32 px subtitles across all figure types.
+
+- Turn panel labels off for new figures and replace the Pins thumbnail checkbox with Thumbnail only, Text only, and Both content choices.
+
+- Default new pins to bold labels, available Preview Assets, 60% box opacity, no border, and a 3-pixel connector; preserve saved display settings.
+
+- Size Vector Data and Preview Assets cards to one row when collapsed and four rows when expanded, with scrolling for longer contents.
+
+- Shorten Discovery projection tooltips to method, embeddings source, and applied filter; keep run status and errors without listing parameters.
+
+- Open projects faster by preparing Discovery metadata styles in the background, reading only projected Items for plotting, and sharing concurrent collection-wide column reads. Preserve saved colors, filters, and complete metadata choices.
+
+- Show source-labeled media filenames and relative paths on Items, and use them to link metadata after computing embeddings. Existing projects work without recomputation; duplicate matches require approval, and changed media invalidates old match previews.
+
 - Fix parameter editors on older PySide runtimes, remove cancelled import staging reliably on Windows, and reject ZIP entries whose names were normalized before validation.
 
 - Add Points opacity (1–100%) in Figures. Start from snapshot opacity, show Mixed for differing snapshots, and save manual figure-wide overrides without changing snapshot data.

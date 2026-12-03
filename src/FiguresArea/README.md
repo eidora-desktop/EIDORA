@@ -31,6 +31,10 @@ its captured view and clear component overrides, retaining figure layout,
 authored titles/captions, and measurement settings. Older plots acquire a reset
 baseline when their snapshot is dropped again.
 
+Snapshot sources offer **Rename…** in their context and panel options menus.
+Renames also refresh Discovery’s snapshot list and preserve snapshot paths and
+assets. Existing Figure plots retain their captured titles and data.
+
 Captions start with a generated paragraph combining frozen analysis facts with the
 plot's current color/size mappings, filters, slicer and coordinate adjustments.
 **generate caption** in the caption editor restores this automatic text after
@@ -42,13 +46,13 @@ ONNX attribution and technical notes, and use one paragraph with automatic line
 wrapping. Review notes appear separately in the editor; older frozen reports
 retain their source-snapshot wording with a reminder to review figure-specific edits.
 
-New multi-plot figures use bold A, B, C labels just above each plot's top-left
-corner, in row-major order (continuing with AA after Z). **Titles → Panel Labels →
-show** disables them and switches generated caption references to 1,1;
-1,2; etc. Panel Labels is the last Titles group; show more... exposes its own text size and font. Labels reserve space above the plot.
-Reserved empty slots are skipped; a single plot needs no letter. Repeated caption
-descriptions retain all their panel references. Existing saved figures keep labels
-off until enabled, and existing authored captions are never treated as generated.
+New figures start with panel labels off. **Text → Panel Labels → show** enables
+bold A, B, C labels just above each plot's top-left corner, in row-major order
+(continuing with AA after Z). Generated captions use these letters when enabled
+and row,column references otherwise. The group's advanced controls expose text
+size and font. Labels reserve space above the plot. Reserved empty slots are
+skipped; a single plot needs no letter. Repeated caption descriptions retain all
+their panel references. Saved label choices and authored captions are preserved.
 
 New snapshots capture the Discovery viewport size and font DPI. Figures uses
 these to scale pin thumbnails, text, padding and borders to the plot's size,
@@ -101,22 +105,22 @@ New figures use the pixel profiles in `template_settings.py`:
 | Outer margin | 24 | 32 | 16 |
 | Plot spacing | 20 | 20 | 16 |
 | Main title | 42 | 30 | 24 |
-| Plot titles | 36 | 22 | 20 |
-| Legend font | 32 | 18 | 16 |
+| Plot titles | 32 | 32 | 32 |
+| Legend font | 18 | 18 | 18 |
 | Grid labels | 28 | 16 | 14 |
 | Captions | 28 | 14 | 12 |
 | Title/caption gaps | 12 | 12 | 8 |
 | Legend margin | 12 | 10 | 8 |
 | Tick label gap | 6 | 6 | 4 |
-| Legend markers | 20 | 10 | 9 |
+| Legend markers | 18 | 18 | 18 |
 | Color-scale thickness | 12 | 12 | 10 |
 | Axis box width | 1 | 1 | 0 |
 | Grid line width | 1 | 1 | 1 |
 | Pin connector width | 1 | 1 | 1 |
 
 Text controls initially show pixels, not points. Journal keeps 300 DPI and an
-89 mm-wide page; its 32 px legend text is about 7.7 pt in print; captions and grid labels start at 28 px (6.7 pt). Screen
-profiles use 16–18 px labels with slightly smaller captions. Captions start
+89 mm-wide page. All profiles start with 18 px legend text and markers, and 32 px
+subtitles. Journal captions and grid labels start at 28 px (6.7 pt). Captions start
 left-aligned with 1.2 line spacing. Category legends start centered below the plot.
 New color scales use Auto ticks: 2, 3 or 5 according to rendered length and label
 size, fewer for short integer ranges, and one for a constant value. Manual tick
@@ -170,7 +174,9 @@ older documents and partial presets do not inherit the new starting profile.
 
 Figure Settings uses **Layout / Text / Markers / Legend** tabs. Layout contains
 page, subplot and axes settings; Text combines titles, panel labels and captions;
-Markers contains Points and Pins, including pin connector line width. Categories and Color scales remain
+Markers contains Points and Pins, including pin connector line width and a content
+selector: Thumbnail only, Text only, or Both (the default). Older thumbnail-off
+settings load as Text only. Categories and Color scales remain
 together in Legend. Each settings group shows its basic parameters and a lowercase
 **advanced** right-aligned link in the header's Value column to reveal additional
 options; **show less** hides them again. Groups expand independently and retain their
@@ -303,6 +309,10 @@ from bottom to top; reversing a gradient reverses its colors, not its values.
 Tick labels follow the saved field type: integer fields use Discovery’s rounded
 integer labels, while float fields retain fractional values. Right-side axis
 titles read top-to-bottom; left-side titles read bottom-to-top.
+Scale titles use the readable field label captured with the snapshot, while the
+stable field ID still selects the data. Preparation resolves missing labels in
+older snapshots from the project metadata catalog. Explicit Figure scale-title
+edits take precedence; shared legends use the same resolved title.
 Overflow previews reuse Matplotlib's crop transform and keep interaction geometry
 in output-page coordinates. Point tiles and partial-page updates are bypassed
 when the display transform makes their cached rectangles invalid. Only oversized

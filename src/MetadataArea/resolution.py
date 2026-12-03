@@ -63,7 +63,13 @@ def iter_field_rows(connection, fields, ids=None, *, source_table='metadata'):
     """
     if not re.fullmatch(r'metadata|table_[0-9a-f]{32}', source_table):
         raise ValueError('Invalid metadata table identity.')
-    grouped = physical_fields(connection, fields)
+    media_fields = [field for field in fields if field.startswith('media:')]
+    if media_fields and source_table == 'metadata':
+        from MediaArea.item_reference_repository import iter_reference_rows
+        yield from iter_reference_rows(connection, media_fields, ids)
+    grouped = physical_fields(connection, [field for field in fields if not field.startswith('media:')])
+    if not grouped:
+        return
     edges = relationship_edges(connection)
     if source_table != 'metadata':
         edges = tuple((identity, source, target, False) for identity, source, target
@@ -174,7 +180,7 @@ def resolve_overview_field(database, field, aliases, ids=None):
     return resolve_overview_fields(database, [field], aliases, ids)[field]
 
 
-def scalar_column_values(database, field, aliases):
+def scalar_column_values(database, field, aliases, ids=None):
     """Read one plotting column without allocating per-point provenance objects.
 
     Preserve ragged entries only for lists or ambiguous cells. Display/provenance
@@ -184,7 +190,7 @@ def scalar_column_values(database, field, aliases):
     values, ragged = {}, {}
     with closing(sqlite3.connect(database)) as connection:
         connection.execute('BEGIN')
-        for item, _, _, fields in iter_field_rows(connection, overview_members(field, aliases)):
+        for item, _, _, fields in iter_field_rows(connection, overview_members(field, aliases), ids):
             for _, _, value in fields:
                 incoming = tuple(dict.fromkeys(scalar_values(value)))
                 previous = values.get(item)

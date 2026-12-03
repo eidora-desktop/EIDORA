@@ -12,34 +12,69 @@ class MetadataRelationshipRepository:
     def __init__(self, database):
         self.store = MetadataTableRepository(database)
 
-    def _query(self, request):
+    def list_columns(self, table_id):
+        columns = self.store.repository(table_id).list_columns()
+        if table_id == 'metadata':
+            from MediaArea.item_reference_repository import reference_columns
+            columns += reference_columns(self.store.database)
+        from MetadataArea.field_presentation import unique_column_labels
+        return unique_column_labels(columns)
+
+    @staticmethod
+    def _keys(repository, column, connection):
+        if column.startswith('media:'):
+            if repository.table_id != 'metadata':
+                raise ValueError('Media references belong to Items.')
+            from MediaArea.item_reference_repository import key_query
+            return key_query(connection, column)
+        repository._validate_column_name(column)
+        if any(field.name == column and field.value_type == 'list' for field in repository.list_columns()):
+            raise ValueError('Linking requires a single identifier per record, not a list.')
+        key = repository._quote_identifier(column)
+        return f'SELECT id,{key} AS match_key FROM {repository.sql_table}'
+
+    @staticmethod
+    def _matching_query(source_keys, target_keys, *, multiple_keys=False):
+        prefix = f"""WITH source_keys AS ({source_keys}), target_keys AS ({target_keys}),
+            pairs AS (
+                SELECT DISTINCT s.id AS source_id,t.id AS target_id FROM source_keys s
+                JOIN target_keys t ON s.match_key=t.match_key
+                WHERE s.match_key IS NOT NULL AND TRIM(s.match_key)!=''
+            ) """
+        if not multiple_keys:
+            # Group targets before joining scalar source keys. A preview must not
+            # materialize the Cartesian product of repeated keys on both sides.
+            return prefix + """, targets AS (
+                SELECT match_key,MIN(id) AS target_id,COUNT(*) AS matches FROM target_keys
+                WHERE match_key IS NOT NULL AND TRIM(match_key)!='' GROUP BY match_key
+            ), matched AS (
+                SELECT s.id AS source_id,s.match_key,t.target_id,COALESCE(t.matches,0) AS matches
+                FROM source_keys s LEFT JOIN targets t ON s.match_key=t.match_key
+            ) """
+        # Several keys on one Item can reach the same target. Count each target once.
+        return prefix + """, targets AS (
+                SELECT source_id,MIN(target_id) AS target_id,COUNT(*) AS matches
+                FROM pairs GROUP BY source_id
+            ), source_values AS (
+                SELECT id,GROUP_CONCAT(match_key, '; ') AS match_key FROM source_keys GROUP BY id
+            ), matched AS (
+                SELECT s.id AS source_id,s.match_key,t.target_id,COALESCE(t.matches,0) AS matches
+                FROM source_values s LEFT JOIN targets t ON t.source_id=s.id
+            ) """
+
+    def _query(self, request, connection):
         if request.source_table == request.target_table:
             raise ValueError('Choose two different tables.')
         if not request.name.strip():
             raise ValueError('Enter a relationship name.')
         source = self.store.repository(request.source_table)
         target = self.store.repository(request.target_table)
-        source._validate_column_name(request.source_column)
-        target._validate_column_name(request.target_column)
-        for repository, name in ((source, request.source_column), (target, request.target_column)):
-            if any(column.name == name and column.value_type == "list" for column in repository.list_columns()):
-                raise ValueError("Linking requires a single identifier per record, not a list.")
-        source_key = source._quote_identifier(request.source_column)
-        target_key = target._quote_identifier(request.target_column)
-        # Group targets first: duplicate keys never multiply source records.
-        query = f"""WITH targets AS (
-            SELECT {target_key} AS match_key, MIN(id) AS target_id, COUNT(*) AS matches
-            FROM {target.sql_table}
-            WHERE {target_key} IS NOT NULL AND TRIM({target_key}) != ''
-            GROUP BY {target_key}
-        ), matched AS (
-            SELECT source.id AS source_id, source.{source_key} AS match_key,
-                   targets.target_id, COALESCE(targets.matches, 0) AS matches
-            FROM {source.sql_table} source
-            LEFT JOIN targets ON source.{source_key} = targets.match_key
-        ) """
-        fields = (self.store.field_ids(request.source_table).get(request.source_column, 'id'),
-                  self.store.field_ids(request.target_table).get(request.target_column, 'id'))
+        query = self._matching_query(self._keys(source, request.source_column, connection),
+                                     self._keys(target, request.target_column, connection),
+                                     multiple_keys=request.source_column.startswith('media:'))
+        fields = tuple(column if column.startswith('media:') else self.store.field_ids(table).get(column, 'id')
+                       for table, column in ((request.source_table, request.source_column),
+                                             (request.target_table, request.target_column)))
         return source, query, fields
 
     @staticmethod
@@ -79,8 +114,8 @@ class MetadataRelationshipRepository:
         return row[0] if row else None
 
     def preview(self, request: TableLinkRequest, row_filter="all") -> TableLinkPreview:
-        _source, query, fields = self._query(request)
         with closing(sqlite3.connect(self.store.database)) as connection:
+            _source, query, fields = self._query(request, connection)
             connection.execute('BEGIN')
             identity = self._relationship(connection, request, query, fields)
             existing = ('EXISTS (SELECT 1 FROM metadata_record_links link '
@@ -93,10 +128,9 @@ class MetadataRelationshipRepository:
                      COALESCE(SUM(matches>1),0), COALESCE(SUM(existing),0),
                      COALESCE(SUM((matches=1 OR (matches>1 AND {int(request.accept_multiple)})) AND NOT existing),0) FROM classified""", parameters).fetchone()
             condition = {"all": "1", "unmatched": "m.matches=0", "multiple": "m.matches>1"}[row_filter]
-            target = self.store.repository(request.target_table)
-            key = target._quote_identifier(request.target_column)
-            samples = list(connection.execute(query + f"""SELECT m.source_id,m.match_key,m.target_id,m.matches,t.{key}
-                FROM matched m LEFT JOIN {target.sql_table} t ON t.id=m.target_id
+            samples = list(connection.execute(query + f"""SELECT m.source_id,m.match_key,m.target_id,m.matches,
+                (SELECT GROUP_CONCAT(match_key, '; ') FROM target_keys WHERE id=m.target_id)
+                FROM matched m
                 WHERE {condition} ORDER BY m.source_id LIMIT 25"""))
             rows = tuple((int(source), '' if value is None else str(value),
                           int(target_id) if matches == 1 else None,
@@ -105,15 +139,17 @@ class MetadataRelationshipRepository:
             return TableLinkPreview(request, MetadataRepository.revision_in_connection(connection),
                                     *counts, rows,
                                     tuple('' if row[4] is None else str(row[4]) for row in samples),
-                                    tuple(row[3] for row in samples))
+                                    tuple(row[3] for row in samples), self._media_revision(connection, request))
 
     def apply(self, preview: TableLinkPreview) -> int:
         request = preview.request
-        source, query, fields = self._query(request)
         with closing(sqlite3.connect(self.store.database)) as connection, connection:
+            source, query, fields = self._query(request, connection)
             connection.execute('BEGIN IMMEDIATE')
             if MetadataRepository.revision_in_connection(connection) != preview.revision:
                 raise ValueError('Metadata changed. Preview the matches again before linking.')
+            if self._media_revision(connection, request) != preview.media_revision:
+                raise ValueError('Media changed. Preview the matches again before linking.')
             self.store._ensure_catalog(connection)
             identity = self._relationship(connection, request, query, fields)
             if not identity and not preview.linkable_count:
@@ -125,15 +161,11 @@ class MetadataRelationshipRepository:
                                (identity, request.source_table, fields[0], request.target_table, fields[1]))
             before = connection.total_changes
             if request.accept_multiple:
-                target = self.store.repository(request.target_table)
-                source_key = source._quote_identifier(request.source_column)
-                target_key = target._quote_identifier(request.target_column)
-                connection.execute(f'''INSERT OR IGNORE INTO metadata_record_links
-                    SELECT ?,s.id,t.id FROM {source.sql_table} s
-                    JOIN {target.sql_table} t ON s.{source_key}=t.{target_key}
-                    WHERE TRIM(COALESCE(s.{source_key},''))!=''
-                    AND NOT EXISTS (SELECT 1 FROM metadata_record_links old
-                                    WHERE old.relationship_id=? AND old.source_id=s.id)''', (identity, identity))
+                connection.execute(query + '''INSERT OR IGNORE INTO metadata_record_links
+                    SELECT ?,p.source_id,p.target_id FROM pairs p
+                    WHERE NOT EXISTS (SELECT 1 FROM metadata_record_links old
+                                      WHERE old.relationship_id=? AND old.source_id=p.source_id)''',
+                                   (identity, identity))
             else:
                 connection.execute(query + '''INSERT OR IGNORE INTO metadata_record_links
                     SELECT ?,source_id,target_id FROM matched WHERE matches=1
@@ -144,12 +176,26 @@ class MetadataRelationshipRepository:
                 source.bump_revision(connection)
             return count
 
+    @staticmethod
+    def _media_revision(connection, request):
+        from MediaArea.item_reference_repository import split_field
+        sources = {split_field(column)[0] for column in (request.source_column, request.target_column)
+                   if column.startswith('media:')}
+        revisions = []
+        for source in sorted(sources):
+            row = connection.execute('SELECT source_revision FROM item_media.media_sources WHERE id=?',
+                                     (source,)).fetchone()
+            revisions.append((source, row[0] if row else None))
+        return tuple(revisions)
+
     def best_match(self, table_id, cancelled):
         """Score exact matches in both directions without sampling or publishing links."""
         from MetadataArea.table_repository import list_tables
         tables = list_tables(self.store.database)
-        columns = {table.id: [column.name for column in self.store.repository(table.id).list_columns()
-                             if column.name != 'id' and column.value_type != 'list'] for table in tables}
+        repositories = {table.id: self.store.repository(table.id) for table in tables}
+        catalog = {table.id: self.list_columns(table.id) for table in tables}
+        columns = {table: [column.name for column in fields
+                          if column.name != 'id' and column.value_type != 'list'] for table, fields in catalog.items()}
         best, best_score = None, None
         with closing(sqlite3.connect(self.store.database)) as connection:
             connection.set_progress_handler(lambda: int(cancelled.is_set()), 1000)
@@ -162,22 +208,25 @@ class MetadataRelationshipRepository:
                         for target_column in columns[target.id]:
                             if cancelled.is_set():
                                 return None
-                            left = MetadataRepository._quote_identifier(source_column)
-                            right = MetadataRepository._quote_identifier(target_column)
-                            matched, ambiguous, total = connection.execute(f'''
-                                WITH targets AS (
-                                    SELECT {right} AS key, COUNT(*) AS n FROM {target.id}
-                                    WHERE {right} IS NOT NULL AND TRIM({right})!='' GROUP BY {right}
-                                ) SELECT COALESCE(SUM(t.n=1),0), COALESCE(SUM(t.n>1),0), COUNT(*)
-                                  FROM {source.id} s LEFT JOIN targets t ON s.{left}=t.key
-                            ''').fetchone()
+                            # Media matching is suggested from metadata records to Items.
+                            # Reversing it could hide duplicate filenames across Items.
+                            if source_column.startswith('media:'):
+                                continue
+                            source_repo = repositories[source.id]
+                            target_repo = repositories[target.id]
+                            query = self._matching_query(self._keys(source_repo, source_column, connection),
+                                                         self._keys(target_repo, target_column, connection))
+                            matched, ambiguous, total = connection.execute(query + '''
+                                SELECT COALESCE(SUM(matches=1),0), COALESCE(SUM(matches>1),0), COUNT(*)
+                                FROM matched''').fetchone()
                             if not matched:
                                 continue
                             score = (matched, matched / max(1, total), -ambiguous,
                                      source_column.casefold() == target_column.casefold(), source.id == table_id)
                             if best_score is None or score > best_score:
                                 label = 'Items' if target.id == 'metadata' else target.name
+                                labels = {column.name: column.label for column in catalog[target.id]}
                                 best = TableLinkRequest(source.id, source_column, target.id, target_column,
-                                                        f'{label} ({source_column} → {target_column})')
+                                                        f'{label} ({source_column} → {labels[target_column]})')
                                 best_score = score
         return best

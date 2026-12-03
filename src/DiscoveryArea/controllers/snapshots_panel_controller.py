@@ -12,6 +12,7 @@ from shared.qt.item_views import PANEL_ITEM_ROW_HEIGHT, clear_list_items, config
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.name_dialog import NameDialogController
 from shared.qt.widgets import require_child
+from shared.qt.thumbnail import square_thumbnail
 
 
 SNAPSHOT_PREVIEW_IMAGE_SIZE = 96
@@ -54,6 +55,7 @@ class SnapshotsPanelController(UiPanelController):
         self._save_current_callback: Callable[[str], bool] | None = None
         self._load_snapshot_callback: Callable[[Path], bool] | None = None
         self._update_snapshot_callback: Callable[[Path], bool] | None = None
+        self._rename_snapshot_callback: Callable[[Path, str], bool] | None = None
         self._delete_snapshot_callback: Callable[[Path], bool] | None = None
         self._set_thumbnail_size(self._size_spin.value())
         self._size_spin.valueChanged.connect(self._set_thumbnail_size)
@@ -132,6 +134,9 @@ class SnapshotsPanelController(UiPanelController):
 
     def set_update_snapshot_callback(self, callback: Callable[[Path], bool] | None) -> None:
         self._update_snapshot_callback = callback
+
+    def set_rename_snapshot_callback(self, callback: Callable[[Path, str], bool] | None) -> None:
+        self._rename_snapshot_callback = callback
 
     def set_delete_snapshot_callback(self, callback: Callable[[Path], bool] | None) -> None:
         self._delete_snapshot_callback = callback
@@ -255,12 +260,7 @@ class SnapshotsPanelController(UiPanelController):
             pix = QtGui.QPixmap(str(png))
             if not pix.isNull():
                 pix = self._theme_preview_background(pix, snapshot_path)
-                return pix.scaled(
-                    max(1, int(max_edge)),
-                    max(1, int(max_edge)),
-                    QtCore.Qt.AspectRatioMode.KeepAspectRatio,
-                    QtCore.Qt.TransformationMode.SmoothTransformation,
-                )
+                return square_thumbnail(pix, max_edge)
         fallback = QtGui.QPixmap(max(1, int(max_edge)), max(1, int(max_edge)))
         fallback.fill(QtGui.QColor("#d9dde3"))
         return fallback
@@ -306,6 +306,8 @@ class SnapshotsPanelController(UiPanelController):
         self._load_recent_menu = self._menu.addMenu("Load Recent")
         self._action_save_current = self._menu.addAction("Save Snapshot…")
         self._action_save_current.triggered.connect(self._open_snapshot_save_dialog)
+        self._action_rename = self._menu.addAction("Rename…")
+        self._action_rename.triggered.connect(self._rename_selected_snapshot)
         self._action_cite = self._menu.addAction("Methods && Citations…")
         self._action_cite.triggered.connect(lambda: self._cite_snapshot(self.selected_snapshot_path()))
         self._menu.addSeparator()
@@ -326,6 +328,7 @@ class SnapshotsPanelController(UiPanelController):
         selected_path = self.selected_snapshot_path()
         self._action_update_selected.setEnabled(self._can_update_path(selected_path))
         self._action_cite.setEnabled(selected_path is not None)
+        self._action_rename.setEnabled(selected_path is not None)
 
     def _refresh_update_buttons(self) -> None:
         for raw_path, button in self._update_buttons.items():
@@ -356,7 +359,8 @@ class SnapshotsPanelController(UiPanelController):
         if callable(self._update_snapshot_callback):
             ok = bool(self._update_snapshot_callback(path))
             if ok:
-                self._show_status(f"Updated snapshot '{path.stem}'.")
+                label = next((entry.label for entry in self._entries if entry.path == path), path.stem)
+                self._show_status(f"Updated snapshot '{label}'.")
 
     def _on_snapshot_context_menu(self, position: QtCore.QPoint) -> None:
         item = self._list.itemAt(position)
@@ -385,11 +389,41 @@ class SnapshotsPanelController(UiPanelController):
         if path is None or not label:
             return None
         menu = QtWidgets.QMenu(self._list)
+        menu.addAction("Rename…").triggered.connect(lambda: self._rename_snapshot(path, label))
         menu.addAction("Methods && Citations…").triggered.connect(lambda: self._cite_snapshot(path))
         menu.addSeparator()
         action = menu.addAction(f"Delete {label}")
         action.triggered.connect(lambda _checked=False, path=path, label=label: self._delete_snapshot(path, label))
         return menu
+
+    def _rename_selected_snapshot(self) -> None:
+        path = self.selected_snapshot_path()
+        entry = next((entry for entry in self._entries if entry.path == path), None)
+        if entry is not None:
+            self._rename_snapshot(entry.path, entry.label)
+
+    def _rename_snapshot(self, path: Path, label: str) -> None:
+        if self._project is None or self._rename_snapshot_callback is None:
+            return
+        project = self._project
+
+        def accept(name):
+            if self._project is not project:
+                return "The active project has changed."
+            try:
+                if not self._rename_snapshot_callback(path, name):
+                    return "Could not rename the snapshot."
+            except (OSError, ValueError) as exc:
+                return str(exc)
+            return None
+
+        name, accepted = NameDialogController(
+            "Rename Snapshot", text=label, accept_text="Rename",
+            existing_names=lambda: [entry.label for entry in self._entries if entry.path != path],
+            normalize=PresetRepository.label_key, on_accept=accept,
+        ).exec()
+        if accepted:
+            self._show_status(f"Renamed snapshot to '{name}'.")
 
     def _delete_snapshot(self, path: Path, label: str) -> None:
         if callable(self._delete_snapshot_callback) and self._delete_snapshot_callback(path):

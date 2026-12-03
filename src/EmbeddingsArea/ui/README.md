@@ -7,11 +7,12 @@ and ordinary actions above a model/dimension summary. Active jobs replace that
 summary with a full-width progress bar and right-aligned Pause/Cancel controls.
 Idle rows show their summary; paused jobs retain progress with Resume/Cancel. Header
 minimum height is independent of job state and grows with the largest natural
-control height across the four panel types. Rows and buttons have no fixed height cap.
+control height across the four panel types. Buttons retain their natural height; card heights follow the shared header measurement.
 Models and Vector Data use `surfaceRole="card"`: white in light mode and group
 gray in dark mode, with a thin rounded outline. Frameless outer lists and the
 six-pixel gaps between cards use `panel`, matching Media's cards directly on the
-panel background. Expansion adds tabs below the header; their existing group,
+panel background. Expanded cards occupy four times their collapsed row height, with scrollable tab
+contents. Expansion adds tabs below the header; their existing group,
 panel and data-view surfaces remain intact. Sorting preserves live card widgets.
 `model_row.ui` gives Models the same non-expandable design as Media Sources,
 including input types, size, install progress, Run and options controls.

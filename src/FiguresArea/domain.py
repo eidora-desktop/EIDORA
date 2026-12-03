@@ -100,7 +100,7 @@ class FigurePlotSettings:
     legend_gradient_show_tick_labels: bool = True
     pins_visible: bool = True
     pin_size_factor_percent: float = 0.0
-    pin_thumbnail_visible: bool = True
+    pin_content: Literal["thumbnail", "text", "both"] = "both"
     pin_line_width: float = 1.5
     main_caption_show: bool = False
     main_caption_font: str = "DejaVu Sans"

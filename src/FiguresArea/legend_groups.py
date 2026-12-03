@@ -3,6 +3,7 @@ from dataclasses import replace
 import json
 
 from FiguresArea.domain import FigureElement
+from FiguresArea.legend_data import legend_appearance, scale_axis_label
 
 PREFIX = 'legend_settings_'
 
@@ -14,7 +15,7 @@ def legend_cells(element, composition):
 
 
 def _signature(cell, settings, kind, key):
-    appearance = cell.render_state.get('appearance', {})
+    appearance = legend_appearance(cell)
     result = {}
     for channel, enabled in [('point_colors', settings.legend_include_point_color),
                              ('border', settings.legend_include_border_color)]:
@@ -31,7 +32,7 @@ def _signature(cell, settings, kind, key):
             extent = cell.render_state.get('legend_ranges', {}).get(str(field))
             definition = {name: value for name, value in style.items()
                           if name.startswith('gradient') or name == 'value_type'}
-            definition['axis_label'] = cell.render_state.get('figure_scale_labels', {}).get(f'{channel}:{field}', field)
+            definition['axis_label'] = scale_axis_label(cell, channel, style)
             # Missing numeric summaries cannot establish a shared scale.
             # Plot opacity changes blending, not the scale's value-to-color mapping.
             result[channel] = (field, 1.0, json.dumps([definition, ['range', extent] if extent is not None else ['missing', key]], sort_keys=True), {})

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 from importlib import metadata as importlib_metadata
@@ -908,6 +909,11 @@ class DiscoveryService:
     ) -> Path:
         from DiscoveryArea.snapshot_provenance import SnapshotMethodsService
 
+        # The update target is a storage key, not the user-facing name.
+        repository = PresetRepository(project.paths.snapshot_presets)
+        previous = repository.load_payload(label)
+        if previous is not None and str(previous.get("name") or "").strip():
+            snapshot = replace(snapshot, name=str(previous["name"]))
         snapshot = SnapshotMethodsService().freeze(project, snapshot)
         if dataset is None or projection is None:
             return PresetRepository(project.paths.snapshot_presets).save_payload(
@@ -920,6 +926,9 @@ class DiscoveryService:
             projection,
             allow_overwrite=True,
         )
+
+    def rename_snapshot(self, project: "Project", path: Path, label: str) -> Path:
+        return self._snapshot_repository(project).rename(path, label)
 
     def delete_snapshot(self, project: "Project", path: Path) -> bool:
         return self._snapshot_repository(project).delete(path)

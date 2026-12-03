@@ -24,6 +24,9 @@ projection workflows; `metadata_access.py` supplies cached column-oriented data.
 Keep metadata IDs canonical and arrays aligned. A snapshot restores its complete
 saved state, including disabled controls; absent state must reset previous values.
 Camera bounds and snapshot crop framing are separate concepts.
+Snapshot context menus and panel options offer **Rename…** in Discovery and
+Figures. Names must be nonempty and unique. Renaming changes only the manifest
+display name, keeping its path, preview, coordinates and existing references intact.
 Snapshots also capture the active viewport's logical size and font DPI in the
 pinboard reference frame, allowing Figures to preserve approximate pin proportions.
 

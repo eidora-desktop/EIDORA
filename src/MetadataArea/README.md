@@ -71,6 +71,24 @@ schema-3 separation of items, source records, provenance, and links.
 Internal IDs are immutable and never reused. An imported id column is currently
 renamed to id_imported. External files are not modified by table edits.
 
+## Media references on Items
+
+Items expose read-only **Filename (source)** and **Relative path (source)** fields
+for their directly associated file-based media. These fields read the media catalog
+and saved Item associations; they do not copy file references into editable metadata
+or require rerunning embeddings in existing projects. Multiple assets retain all
+values, while scalar visual mappings require one distinct value. Source tabs retain
+their own columns. The fields are also available in Discovery, search and exports.
+
+Link can match a source column to either media field on Items. Each field identifies
+its media source, so identical filenames in different sources need not be combined.
+Relative paths distinguish filenames repeated in subfolders. Automatic suggestions
+match metadata records to Items; multiple target Items require explicit approval.
+Matching stays exact and case-sensitive, counts distinct Items rather than asset
+links, and rechecks the media source revision before publishing approved links.
+Media fields cannot be edited, renamed or deleted from Metadata; their labels follow
+the media source. Sorting uses the first alphabetical value when an Item has several.
+
 ## Imports and replacement
 
 Add files imports into source tabs and opens the linking preview afterward only

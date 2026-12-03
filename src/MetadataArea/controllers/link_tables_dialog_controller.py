@@ -7,7 +7,7 @@ from PySide6 import QtCore, QtWidgets
 from MetadataArea.controllers.operation_dialog_controller import run_operation
 from MetadataArea.domain import TableLinkRequest
 from MetadataArea.relationship_service import MetadataRelationshipService, is_relationship_key
-from MetadataArea.table_repository import MetadataTableRepository, list_tables
+from MetadataArea.table_repository import list_tables
 from shared.qt.dialog_windows import install_dialog_window_policy
 from shared.qt.ui_loader import load_ui
 from shared.qt.table_preview import set_preview_continuation
@@ -19,9 +19,8 @@ class LinkTablesDialogController:
         self.service = MetadataRelationshipService(database)
         if not self.service.can_link():
             raise ValueError('Create Items and add a metadata source before linking.')
-        store = MetadataTableRepository(database)
         self.tables = list_tables(database)
-        self.columns = {table.id: [column for column in store.repository(table.id).list_columns() if column.name != 'id' or table.id == 'metadata'] for table in self.tables}
+        self.columns = {table.id: [column for column in self.service.repository.list_columns(table.id) if column.name != 'id' or table.id == 'metadata'] for table in self.tables}
         self.dialog = load_ui('MetadataArea', 'ui/link_tables_dialog.ui', None)
         self.dialog.setWindowModality(QtCore.Qt.WindowModality.ApplicationModal)
         install_dialog_window_policy(QtWidgets.QApplication.instance())

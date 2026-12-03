@@ -307,6 +307,8 @@ class FigureTabsRepository:
         if not isinstance(payload, dict):
             return defaults
         payload = dict(payload)
+        if "pin_content" not in payload and isinstance(payload.get("pin_thumbnail_visible"), bool):
+            payload["pin_content"] = "both" if payload["pin_thumbnail_visible"] else "text"
         # Comparison previously always aligned plots; keep saved layouts intact.
         payload.setdefault('align_plots', payload.get('layout_mode') == 'comparison')
         for name in ('show', 'scope', 'side', 'alignment', 'margin_mm'):
@@ -333,6 +335,7 @@ class FigureTabsRepository:
         for name, choices in {
             "layout_mode": {"custom", "comparison", "compact"},
             "aspect_ratio": {"snapshot", "fit"},
+            "pin_content": {"thumbnail", "text", "both"},
             "grid_mode": {"off", "lines", "map"},
             "main_title_location": {"top", "left", "right", "bottom"},
             "main_title_alignment": {"left", "center", "right"},

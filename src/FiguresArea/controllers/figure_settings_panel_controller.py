@@ -57,7 +57,7 @@ class FigureSettingsTarget(Protocol):
 # The simplified view hides controls only; their values stay active and editable
 # under Advanced. Keep one set of widgets and one settings/persistence path.
 _BASIC_SETTINGS = frozenset({
-    'point_size_factor_percent', 'point_opacity_percent', 'pin_line_width', 'pin_size_factor_percent', 'pin_thumbnail_visible',
+    'point_size_factor_percent', 'point_opacity_percent', 'pin_line_width', 'pin_size_factor_percent', 'pin_content',
     'layout_mode', 'width_mm', 'height_mm', 'rows', 'columns', 'align_plots', 'grid_mode', 'tick_label_size',
     'main_title_show', 'main_title_size', 'subtitle_show', 'subtitle_size', 'panel_labels_show',
     'legend_show', 'legend_scope', 'legend_columns', 'legend_font_size',
@@ -267,9 +267,30 @@ class FigureSettingsPanelController(UiPanelController):
             "plot_title": "panel_title_page",
             "legend": "panel_legend_page",
             "caption": "panel_title_page",
+            "subplot_caption": "panel_title_page",
+            "pin": "panel_plot_page",
         }
         page_name = page_names.get(selection_kind, "panel_figure_page")
         self._show_settings_page(page_name)
+        groups = {
+            "main_title": ("tree_title_parameters", "Figure title"),
+            "plot_title": ("tree_title_parameters", "Subplot titles"),
+            "caption": ("tree_title_parameters", "Figure caption"),
+            "subplot_caption": ("tree_title_parameters", "Subplot captions"),
+            "pin": ("tree_plot_parameters", "Pins"),
+        }
+        if selection_kind not in groups:
+            return
+        tree_name, group_name = groups[selection_kind]
+        tree = self._widget.findChild(QtWidgets.QTreeWidget, tree_name)
+        if tree is None:
+            return
+        for index in range(tree.topLevelItemCount()):
+            group = tree.topLevelItem(index)
+            if group.text(0) == group_name:
+                group.setExpanded(True)
+                tree.scrollToItem(group, QtWidgets.QAbstractItemView.ScrollHint.PositionAtTop)
+                break
 
     def _show_settings_page(self, page_name: str) -> None:
         stack = self._widget.findChild(QtWidgets.QStackedWidget, "stack_figure_settings_pages")
@@ -454,7 +475,9 @@ class FigureSettingsPanelController(UiPanelController):
             maximum=500.0,
             step=5.0,
         )
-        self._add_check_box(tree, pins_item, "pin_thumbnail_visible", "thumbnail")
+        self._add_combo_box(tree, pins_item, "pin_content", "content", [
+            ("thumbnail", "Thumbnail only"), ("text", "Text only"), ("both", "Both"),
+        ])
         self._add_double_spin(tree, pins_item, "pin_line_width", "line width", minimum=0.0, maximum=100.0, step=0.1)
         tree.expandAll()
 
@@ -727,7 +750,7 @@ class FigureSettingsPanelController(UiPanelController):
         self._set_widget_value("legend_margin_mm", settings.legend_margin_mm)
         self._set_widget_value("pins_visible", settings.pins_visible)
         self._set_widget_value("pin_size_factor_percent", settings.pin_size_factor_percent)
-        self._set_widget_value("pin_thumbnail_visible", settings.pin_thumbnail_visible)
+        self._set_widget_value("pin_content", settings.pin_content)
         self._set_widget_value("pin_line_width", settings.pin_line_width)
         self._set_widget_value("main_caption_show", settings.main_caption_show)
         self._set_widget_value("main_caption_font", settings.main_caption_font)
@@ -970,7 +993,7 @@ class FigureSettingsPanelController(UiPanelController):
             legend_margin_mm=self._double_value("legend_margin_mm"),
             pins_visible=self._checked_value("pins_visible"),
             pin_size_factor_percent=self._double_value("pin_size_factor_percent"),
-            pin_thumbnail_visible=self._checked_value("pin_thumbnail_visible"),
+            pin_content=self._combo_value("pin_content"),
             pin_line_width=self._double_value("pin_line_width"),
             main_caption_show=self._checked_value("main_caption_show"),
             main_caption_font=self._combo_value("main_caption_font"),

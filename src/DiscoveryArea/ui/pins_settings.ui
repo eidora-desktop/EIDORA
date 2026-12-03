@@ -805,7 +805,7 @@
                            <bool>true</bool>
                           </property>
                           <property name="checked">
-                           <bool>false</bool>
+                           <bool>true</bool>
                           </property>
                           <property name="iconName" stdset="0">
                            <string>bold</string>
@@ -2121,7 +2121,7 @@
                            <number>5</number>
                           </property>
                           <property name="value">
-                           <number>75</number>
+                           <number>60</number>
                           </property>
                          </widget>
                         </item>
@@ -2217,7 +2217,7 @@
                            <double>0.500000000000000</double>
                           </property>
                           <property name="value">
-                           <double>1.000000000000000</double>
+                           <double>0.000000000000000</double>
                           </property>
                          </widget>
                         </item>
@@ -2711,7 +2711,7 @@
                         <double>0.500000000000000</double>
                        </property>
                        <property name="value">
-                        <double>1.000000000000000</double>
+                        <double>3.000000000000000</double>
                        </property>
                       </widget>
                      </item>

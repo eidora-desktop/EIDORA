@@ -240,6 +240,8 @@ class MetadataService:
         self._repository.update_cell(row_id, column_name, self.prepare_cell_value(column_name, value))
 
     def prepare_cell_value(self, column_name: str, value: MetadataValue) -> MetadataValue:
+        if column_name.startswith("media:"):
+            raise ValueError("Media references are read-only. Manage their files in Media.")
         if isinstance(value, str) and self._repository.column_has_lists(column_name):
             try:
                 value = json.loads(value)
@@ -251,6 +253,8 @@ class MetadataService:
 
     def rename_label(self, field: str, label: str) -> None:
         from MetadataArea.field_presentation import rename_field
+        if field.startswith("media:"):
+            raise ValueError("Media reference labels follow their media source.")
         if any(column.name != field and column.label.casefold() == label.strip().casefold()
                for column in self.list_columns()):
             raise ValueError(f"Column label already exists: {label.strip()}")
@@ -342,6 +346,8 @@ class MetadataService:
     def _validate_editable_column(self, column_name: str) -> None:
         if not column_name:
             raise ValueError("Choose a metadata column.")
+        if column_name.startswith("media:"):
+            raise ValueError("Media reference columns are read-only.")
         if column_name == "id":
             raise ValueError("The internal metadata ID column cannot be edited.")
         existing_columns = [column.name for column in self.list_columns()]

@@ -206,7 +206,7 @@ def _canvas_style_request_with_metadata(
     columns, numeric_columns = required_metadata_columns(request)
     if not columns:
         return request
-    text_values, numeric_values = metadata_access.values_for_ids(
+    text_values, numeric_values, multiple_values = metadata_access.projection_values_for_ids(
         request.metadata_ids,
         columns=columns,
         numeric_columns=numeric_columns,
@@ -215,7 +215,7 @@ def _canvas_style_request_with_metadata(
         request,
         metadata_values=text_values,
         metadata_numeric_values=numeric_values,
-        metadata_multiple_values=metadata_access.multiple_values_for_ids(request.metadata_ids, columns=columns),
+        metadata_multiple_values=multiple_values,
     )
 
 
@@ -1263,6 +1263,7 @@ class DiscoveryAreaController:
             snapshots_panel.set_load_snapshot_callback(self._load_snapshot_from_path)
             snapshots_panel.set_update_snapshot_callback(self._update_snapshot_from_path)
             snapshots_panel.set_delete_snapshot_callback(self._delete_snapshot_from_path)
+            snapshots_panel.set_rename_snapshot_callback(self._rename_snapshot_from_path)
         layers_panel = self._panel(LayersSettingPanelController)
         if layers_panel is not None:
             layers_panel.set_pin_display_changed_callback(self._handle_pin_display_changed)
@@ -1574,9 +1575,13 @@ class DiscoveryAreaController:
                 self._canvas_thumbnail_limit,
                 automatic=self._canvas_thumbnail_limit_automatic,
             )
-        snapshots_panel = self._panel(SnapshotsPanelController)
-        if snapshots_panel is not None:
-            snapshots_panel.set_snapshot_entries(self._service.list_snapshot_entries(self._project))
+        self.refresh_snapshots()
+
+    def refresh_snapshots(self) -> None:
+        """Refresh snapshot names without loading a snapshot or changing the view."""
+        panel = self._panel(SnapshotsPanelController)
+        if self._project is not None and panel is not None:
+            panel.set_snapshot_entries(self._service.list_snapshot_entries(self._project))
 
     def _handle_discovery_selection(self, selection_key: str) -> None:
         if self._activity_manager is not None:
@@ -1876,7 +1881,10 @@ class DiscoveryAreaController:
             self._canvas_style_render_options.clear()
             request = self._canvas_style_request(dataset, revision=revision)
             self._canvas_style_render_options[revision] = (dataset, preserve_view, fit_view)
-            if dataset.coordinates.shape[0] <= 10_000:
+            # Even a small projection can reference a very large metadata table.
+            # Only styles with no metadata dependency are safe to prepare here.
+            columns, _numeric_columns = required_metadata_columns(request)
+            if dataset.coordinates.shape[0] <= 10_000 and not columns:
                 try:
                     prepared = _canvas_style_request_with_metadata(
                         request,
@@ -1957,7 +1965,7 @@ class DiscoveryAreaController:
                 int(np.count_nonzero(result.preview_visibility >= 0.5)),
                 int(dataset.metadata_ids.size),
             )
-        self._update_appearance_color_counts(dataset, result.preview_visibility)
+        self._update_appearance_color_counts(dataset, result.preview_visibility, result.metadata_values)
         appearance_panel = self._panel(AppearancePanelController)
         if appearance_panel is not None:
             appearance_panel.set_gradient_value_ranges(result.color_value_ranges)
@@ -1980,6 +1988,7 @@ class DiscoveryAreaController:
         self,
         dataset: DiscoveryDataset,
         preview_visibility: np.ndarray,
+        values: dict[str, np.ndarray],
     ) -> None:
         panel = self._panel(AppearancePanelController)
         if panel is None:
@@ -1990,12 +1999,6 @@ class DiscoveryAreaController:
             ("point", self._current_point_color_style()),
             ("border", self._current_border_style()),
         ):
-            columns, numeric_columns = color_style_metadata_columns(style)
-            values, _numeric = self._metadata_values_for_ids(
-                dataset.metadata_ids,
-                columns=columns,
-                numeric_columns=numeric_columns,
-            )
             if bool(style.get("custom")):
                 labels = custom_color_labels(dataset.metadata_ids.size, style, values)
                 total_counts = {
@@ -4427,6 +4430,14 @@ class DiscoveryAreaController:
                 panel.prefer_snapshot_path(path)
         self._refresh_preset_menus()
         self._refresh_current_snapshot_update_state()
+        self._notify_snapshots_changed()
+        return True
+
+    def _rename_snapshot_from_path(self, path: Path, label: str) -> bool:
+        if self._project is None:
+            return False
+        self._service.rename_snapshot(self._project, path, label)
+        self.refresh_snapshots()
         self._notify_snapshots_changed()
         return True
 

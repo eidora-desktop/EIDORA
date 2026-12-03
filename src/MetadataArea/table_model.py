@@ -176,6 +176,8 @@ class MetadataTableModel(QtCore.QAbstractTableModel):
                 return None
             row = self._row_at(index.row())
             cell = row.resolved.get(self._columns[index.column()].name) if row else None
+            if self._columns[index.column()].name.startswith('media:'):
+                return self._wrapped_tooltip(f'{value}\nRead-only media reference. Manage files in Media.')
             if cell and (len(cell.records) > 1 or cell.is_list):
                 from MetadataArea.table_repository import list_tables
                 names = {table.id: table.name for table in list_tables(self._service._repository.database_path)}

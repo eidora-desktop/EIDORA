@@ -184,6 +184,10 @@ class FigureSnapshotService:
                             data_ref=base.get("data_ref"), point_count=base.get("point_count", 0),
                             render_state=copy.deepcopy(base["state"]))
         FigureDataCache().hydrate(prepared)
+        self._resolve_style_fields(prepared)
+        from FiguresArea.legend_data import capture_categories
+        capture_categories(prepared)
+        base["state"] = copy.deepcopy(prepared.render_state)
         prepared.render_state["snapshot_base"] = base
         prepared.render_state["component_sources"] = {}
         return prepared
@@ -230,22 +234,31 @@ class FigureSnapshotService:
 
     def _prepare_style_metadata(self, cell: PlotCell, *, cancelled, kind=None, frozen_metadata=None) -> None:
         self._load_style_metadata(cell, cancelled=cancelled, kind=kind, frozen_metadata=frozen_metadata)
-        from FiguresArea.legend_data import capture_ranges, continuous_columns
+        from FiguresArea.legend_data import capture_categories, capture_ranges, continuous_columns
+        capture_categories(cell)
         if continuous_columns(cell):
-            # Older snapshots lack the declared type; freeze it before rendering.
-            if self._project_root is not None and (self._project_root / "metadata" / "metadata.db").exists():
-                from DiscoveryArea.metadata_access import DiscoveryMetadataAccess
-                from project.domain import Project
-                project = self._project or Project(name=self._project_root.name, root=self._project_root, schema_version=1)
-                access = DiscoveryMetadataAccess(project)
-                types = {column.name: column.value_type for column in access.columns()}
-                for channel in ("point_colors", "border"):
-                    style = cell.render_state.get("appearance", {}).get(channel, {})
-                    column = access.canonical_column_name(str(style.get("column") or ""))
-                    if column in types:
-                        style.setdefault("value_type", types[column])
+            self._resolve_style_fields(cell)
             FigureDataCache().hydrate(cell)
             capture_ranges(cell)
+
+    def _resolve_style_fields(self, cell: PlotCell) -> None:
+        """Freeze missing field names/types for legacy snapshots before rendering."""
+        styles = [style for channel in ("point_colors", "border")
+                  if isinstance(style := cell.render_state.get("appearance", {}).get(channel), dict)
+                  and style.get("mode") == "continuous"
+                  and ("column_label" not in style or "value_type" not in style)]
+        if not styles or self._project_root is None or not (self._project_root / "metadata" / "metadata.db").exists():
+            return
+        from DiscoveryArea.metadata_access import DiscoveryMetadataAccess
+        from project.domain import Project
+        project = self._project or Project(name=self._project_root.name, root=self._project_root, schema_version=1)
+        access = DiscoveryMetadataAccess(project)
+        columns = {column.name: column for column in access.columns()}
+        for style in styles:
+            column = columns.get(access.canonical_column_name(str(style.get("column") or "")))
+            if column is not None:
+                style.setdefault("value_type", column.value_type)
+                style.setdefault("column_label", column.display_name or column.name)
 
     def _load_style_metadata(self, cell: PlotCell, *, cancelled, kind=None, frozen_metadata=None) -> None:
         """Freeze resolved Discovery fields used by a style, including group fields."""

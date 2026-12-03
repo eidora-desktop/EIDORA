@@ -23,8 +23,8 @@ def additional_columns(database, *, source_table=None):
         with closing(sqlite3.connect(database)) as connection:
             reachable = reachable_tables(connection)
         return [column for column in columns
-                if column.name.startswith('table:') and column.name.split(':')[1] in reachable
-                and not column.name.endswith(':id')]
+                if column.name.startswith('media:') or (column.name.startswith('table:')
+                and column.name.split(':')[1] in reachable and not column.name.endswith(':id'))]
     result=[]
     tables = {table.id:table for table in list_tables(database)}
     store=MetadataTableRepository(database)
@@ -61,7 +61,9 @@ def discovery_columns(database):
         revision = MetadataRepository.revision_in_connection(connection)
     stat = database.stat()
     columns, aliases = _discovery_columns_cached(database, revision, stat.st_ino, stat.st_mtime_ns)
-    return list(columns), dict(aliases)
+    from MediaArea.item_reference_repository import reference_columns
+    from MetadataArea.field_presentation import unique_column_labels
+    return unique_column_labels([*columns, *reference_columns(database)]), dict(aliases)
 
 
 def read_field_catalog(connection):

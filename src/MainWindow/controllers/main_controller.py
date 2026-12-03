@@ -554,6 +554,7 @@ class MainWindowController:
             figures_area.refresh_snapshots()
 
         discovery_area.set_snapshots_changed_callback(refresh_after_snapshots)
+        figures_area.set_snapshots_changed_callback(discovery_area.refresh_snapshots)
 
         def create_slicer_animation(snapshot_path, preset_path, payload, values) -> None:
             figures_area.create_slicer_animation(snapshot_path, preset_path, payload, values)
@@ -609,8 +610,6 @@ class MainWindowController:
         )
         if discovery is None or figures is None:
             return
-        if self._window_layout.has_saved_splitter(figures):
-            return
         sidebar = figures.widget(1)
         minimum_width = max(
             discovery.minimumSizeHint().width(),
@@ -618,6 +617,10 @@ class MainWindowController:
         )
         width = max(discovery.width(), minimum_width)
         sidebar.setMinimumWidth(minimum_width)
+        # Restored layouts also need enough room for the same two-panel sidebar.
+        # Keep wider saved sizes, but do not restore the old narrow minimum.
+        if self._window_layout.has_saved_splitter(figures):
+            return
         available = sum(figures.sizes())
         figures.setStretchFactor(0, 1)
         figures.setStretchFactor(1, 0)

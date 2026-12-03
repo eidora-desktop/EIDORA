@@ -162,6 +162,11 @@ class FiguresAreaController:
         self._ensure_project_state_loaded()
         self._sync_settings_panel_with_current_tab()
 
+    def set_snapshots_changed_callback(self, callback) -> None:
+        for panel in self._panels:
+            if isinstance(panel, SnapshotSourcesPanelController):
+                panel.set_snapshots_changed_callback(callback)
+
     def refresh_snapshots(self) -> None:
         activity = (
             self._activity_manager.busy("Refreshing snapshots…")

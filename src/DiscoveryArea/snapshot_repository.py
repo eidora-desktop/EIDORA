@@ -151,6 +151,27 @@ class SnapshotRepository:
             metadata_ids=np.ascontiguousarray(metadata_ids),
         )
 
+    def rename(self, path: Path, label: str) -> Path:
+        """Change the display name without moving referenced snapshot assets."""
+        from shared.naming import name_error
+
+        path = Path(path).resolve()
+        if path.parent != self._root.resolve() or path.suffix.lower() != ".json":
+            raise ValueError("Choose a snapshot from this project.")
+        name = PresetRepository.normalize_label(label)
+        others = [name for entry in self.list_entries() if entry.path.resolve() != path
+                  for name in (entry.label, entry.path.stem)]
+        error = name_error(name, others, normalize=PresetRepository.label_key)
+        if error:
+            raise ValueError(error)
+        payload = json_store.read_json(path)
+        if not isinstance(payload, dict):
+            raise ValueError("Could not read the snapshot.")
+        if payload.get("name") != name:
+            payload["name"] = name
+            json_store.write_json(path, payload)
+        return path
+
     def delete(self, path: Path) -> bool:
         manifest_path = Path(path).resolve()
         try:

@@ -768,7 +768,7 @@ class PlotTabController(QtCore.QObject):
             self._show_status(self._layout_error)
             return
         self._layout_map = result.layout_map
-        self._adopt_legend_ranges()
+        self._adopt_legend_summaries()
         self._preview_scale = self._preview_scale_for_viewport()
         if self._canvas is not None:
             self._canvas.setParent(None)
@@ -808,7 +808,7 @@ class PlotTabController(QtCore.QObject):
             self._redraw_figure(show_activity=False, notify_state=False)
             return
         self._layout_map = result["layout"]
-        self._adopt_legend_ranges()
+        self._adopt_legend_summaries()
         self._set_pin_hover_rect(None)
         self._preview_scale = self._preview_scale_for_viewport()
         self._update_preview_canvas()
@@ -827,7 +827,10 @@ class PlotTabController(QtCore.QObject):
     def figure_legend_columns(self):
         return self._layout_map.legend_columns
 
-    def _adopt_legend_ranges(self) -> None:
+    def _adopt_legend_summaries(self) -> None:
+        for key, categories in self._layout_map.legend_categories.items():
+            if key in self._composition.plot_cells:
+                self._composition.plot_cells[key].render_state['legend_categories'] = categories
         for key, ranges in self._layout_map.legend_ranges.items():
             if key in self._composition.plot_cells:
                 self._composition.plot_cells[key].render_state['legend_ranges'] = ranges
@@ -2160,7 +2163,8 @@ class PlotTabController(QtCore.QObject):
         self._composition.selected_element_id = element_id
         element = self._composition.figure_elements.get(element_id)
         if element is not None and self._selection_callback is not None:
-            self._selection_callback(element.kind)
+            kind = "subplot_caption" if element.kind == "caption" and element.source_cell is not None else element.kind
+            self._selection_callback(kind)
 
     def _select_plot_cell(self, cell: tuple[int, int]) -> None:
         if cell in self._plot_cells and self._selection_callback is not None:
@@ -2208,6 +2212,8 @@ class PlotTabController(QtCore.QObject):
             self._set_pin_hover_rect(hit[2] if hit is not None else None)
             return False
         if event.type() == QtCore.QEvent.Type.MouseButtonPress and event.button() == QtCore.Qt.MouseButton.LeftButton and hit is not None:
+            if self._selection_callback is not None:
+                self._selection_callback("pin")
             self._start_pin_drag(hit[0], hit[1], hit[2], overlay_pos)
             return True
         return False

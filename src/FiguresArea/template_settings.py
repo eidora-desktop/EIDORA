@@ -65,18 +65,16 @@ def saved_plot_defaults(figure_kind: str) -> FigurePlotSettings:
 
 # All values below are output pixels. The conversion keeps the established
 # renderer/storage contract separate from the new-document presets.
-# Journal is a roughly 89 mm-wide print figure at 300 DPI: 30–32 px is
-# 7.2–7.7 pt. Screen profiles use 16–18 px labels and a modest title hierarchy.
 _STARTING_PROFILES = {
     'journal': dict(width=1050, height=800, margin=24, spacing=20,
-                    title=42, subtitle=36, labels=28, legend=32, caption=28, grid=1,
-                    gap=12, legend_gap=12, tick_gap=6, marker=20, bar=12, pin_line=1, box=1),
+                    title=42, subtitle=32, labels=28, legend=18, caption=28, grid=1,
+                    gap=12, legend_gap=12, tick_gap=6, marker=18, bar=12, pin_line=1, box=1),
     'presentation': dict(width=1920, height=1080, margin=32, spacing=20,
-                         title=30, subtitle=22, labels=16, caption=14, grid=1,
-                         legend=18, gap=12, legend_gap=10, tick_gap=6, marker=10, bar=12, pin_line=1, box=1),
+                         title=30, subtitle=32, labels=16, caption=14, grid=1,
+                         legend=18, gap=12, legend_gap=10, tick_gap=6, marker=18, bar=12, pin_line=1, box=1),
     'animation': dict(width=800, height=600, margin=16, spacing=16,
-                      title=24, subtitle=20, labels=14, caption=12, grid=1,
-                      legend=16, gap=8, legend_gap=8, tick_gap=4, marker=9, bar=10, pin_line=1, box=0),
+                      title=24, subtitle=32, labels=14, caption=12, grid=1,
+                      legend=18, gap=8, legend_gap=8, tick_gap=4, marker=18, bar=10, pin_line=1, box=0),
 }
 
 
@@ -115,5 +113,5 @@ def default_plot_settings(figure_kind: str) -> FigurePlotSettings:
         align_plots=kind != 'journal',
         legend_frame=False, legend_columns=0, legend_gradient_length_percent=0, layout_mode='compact' if kind == 'journal' else 'comparison',
         legend_scope='auto', legend_scale_scope='auto', legend_side='auto', legend_scale_side='auto',
-        legend_alignment='center', legend_gradient_tick_count=0, panel_labels_show=True,
+        legend_alignment='center', legend_gradient_tick_count=0, panel_labels_show=False,
         main_caption_line_spacing=1.2, subplot_caption_line_spacing=1.2, subplot_caption_alignment='left')

@@ -133,7 +133,7 @@ class PinnedAnnotation:
 
 
 PIN_DISPLAY_STYLE_DEFAULTS: dict[str, Any] = {
-    "thumbnail_visible": False,
+    "thumbnail_visible": True,
     "box_visible": True,
     "connector_visible": True,
     "text_visible": True,
@@ -141,14 +141,14 @@ PIN_DISPLAY_STYLE_DEFAULTS: dict[str, Any] = {
     "border_color": "#666666",
     "connector_color": "#333333",
     "text_color": "#222222",
-    "box_opacity": 0.96,
-    "border_width": 1.0,
-    "connector_width": 1.5,
+    "box_opacity": 0.6,
+    "border_width": 0.0,
+    "connector_width": 3.0,
     "font_family": "Arial",
     "font_size": 11,
     "show_label": True,
     "show_value": True,
-    "text_label_bold": False,
+    "text_label_bold": True,
     "text_label_italic": False,
     "text_label_underline": False,
     "text_value_bold": False,
@@ -303,9 +303,9 @@ def _normalized_pin_style(value: Any) -> dict[str, Any]:
     ):
         text = str(style.get(key) or fallback).strip()
         style[key] = text if text.startswith("#") else fallback
-    style["box_opacity"] = _clamp_float(style.get("box_opacity"), 0.0, 1.0, 0.96)
-    style["border_width"] = _clamp_float(style.get("border_width"), 0.0, 100.0, 1.0)
-    style["connector_width"] = _clamp_float(style.get("connector_width"), 0.0, 100.0, 1.5)
+    style["box_opacity"] = _clamp_float(style.get("box_opacity"), 0.0, 1.0, PIN_DISPLAY_STYLE_DEFAULTS["box_opacity"])
+    style["border_width"] = _clamp_float(style.get("border_width"), 0.0, 100.0, PIN_DISPLAY_STYLE_DEFAULTS["border_width"])
+    style["connector_width"] = _clamp_float(style.get("connector_width"), 0.0, 100.0, PIN_DISPLAY_STYLE_DEFAULTS["connector_width"])
     style["font_size"] = max(8, int(round(_clamp_float(style.get("font_size"), 8.0, 96.0, 11.0))))
     style["font_family"] = str(style.get("font_family") or "Arial").strip() or "Arial"
     style["thumbnail_size"] = max(25, int(round(_clamp_float(style.get("thumbnail_size"), 25.0, 500.0, 96.0))))

@@ -468,6 +468,9 @@ class MetadataAreaController:
         row_id = self._table_model.row_id_at(index.row())
         if column_name is None or row_id is None:
             return
+        if column_name.startswith('media:'):
+            self._show_status('Media references are read-only. Manage their files in Media.')
+            return
         if self._table_id == 'metadata' and column_name != 'id':
             from MetadataArea.resolution import resolve_overview_field
             from MetadataArea.related_fields import discovery_columns
@@ -553,6 +556,9 @@ class MetadataAreaController:
         section = header.logicalIndexAt(position)
         column_name = self._table_model.column_name_at(section)
         if column_name is None:
+            return
+        if column_name.startswith("media:"):
+            self._show_status("Media reference labels follow their media source")
             return
         if column_name == "id":
             self._show_status("The item ID column cannot be renamed or deleted")

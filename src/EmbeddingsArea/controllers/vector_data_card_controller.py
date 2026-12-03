@@ -672,35 +672,13 @@ class VectorDataCardController(QtCore.QObject):
             return
         self._sizing = True
         try:
-            # Measure every page so switching tabs cannot change the height.
-            # Scrollable views contribute only their minimums; their preferred
-            # viewport sizes otherwise add empty space around the card details.
-            frame = self.tabs.style().pixelMetric(QtWidgets.QStyle.PixelMetric.PM_DefaultFrameWidth, None, self.tabs)
-            page_width = max(1, self.tabs.contentsRect().width() - 2 * frame)
-            page_height = 0
-            for index in range(self.tabs.count()):
-                page = self.tabs.widget(index)
-                page.ensurePolished()
-                layout = page.layout()
-                if layout is not None:
-                    layout.activate()
-                preferred = max(page.minimumSizeHint().height(), page.minimumHeight())
-                if layout is not None and layout.hasHeightForWidth():
-                    preferred = max(preferred, layout.totalHeightForWidth(page_width))
-                page_height = max(page_height, preferred)
-            margins = self.tabs.contentsMargins()
-            tabs_height = (page_height + self.tabs.tabBar().sizeHint().height() + 2 * frame
-                           + margins.top() + margins.bottom())
-            if self.tabs.minimumHeight() != tabs_height or self.tabs.maximumHeight() != tabs_height:
-                self.tabs.setFixedHeight(tabs_height)
+            # The complete expanded card occupies four collapsed rows.
+            row_height = self.header.collapsed_height
+            self._body.setFixedHeight(3 * row_height)
+            height = row_height if self._body.isHidden() else 4 * row_height
+            changed = self.widget.height() != height
+            self.widget.setFixedHeight(height)
             self.widget.layout().activate()
-            height = self.header.collapsed_height
-            if not self._body.isHidden():
-                height += self._body.sizeHint().height()
-            changed = self.widget.minimumHeight() != height
-            if changed:
-                self.widget.setMinimumHeight(height)
-            self.widget.resize(self.widget.width(), height)
             if changed:
                 self.resized.emit()
         finally:

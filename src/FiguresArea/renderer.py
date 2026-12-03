@@ -26,7 +26,8 @@ from shared.color_gradients import map_gradient
 from shared.plot_fonts import initialize_plot_fonts
 from shared.projection_bounds import projection_reference_bounds, valid_reference_bounds
 from FiguresArea.reference_map import map_axis_ticks, occupied_map_indices, reference_map_axes
-from FiguresArea.legend_data import capture_ranges, continuous_columns, numeric_values, scales_for_element
+from FiguresArea.legend_data import (capture_categories, categorical_columns, legend_appearance,
+                                     capture_ranges, continuous_columns, numeric_values, scales_for_element)
 
 initialize_plot_fonts()
 
@@ -75,6 +76,7 @@ class FigureLayoutMap:
     pin_geometries: dict[tuple[int, int], dict[str, FigurePinGeometry]] = field(default_factory=dict)
     plot_measurements: dict[tuple[int, int], dict[str, float]] = field(default_factory=dict)
     legend_ranges: dict[tuple[int, int], dict] = field(default_factory=dict)
+    legend_categories: dict[tuple[int, int], dict] = field(default_factory=dict)
     legend_columns: dict[str, int] = field(default_factory=dict)
     preview_rect_px: tuple[int, int, int, int] | None = None
     overflow: bool = False
@@ -120,6 +122,7 @@ class FigureMatplotlibRenderer:
         self._dataset_summaries = OrderedDict()
         self._map_occupancy = OrderedDict()
         self._legend_range_cache = OrderedDict()
+        self._legend_category_cache = OrderedDict()
         self._reuse_page = reuse_page
         self._preview_figure = None
         self._preview_layout = None
@@ -263,6 +266,22 @@ class FigureMatplotlibRenderer:
                     self._legend_range_cache[range_key] = ranges
                     while len(self._legend_range_cache) > 256:
                         self._legend_range_cache.popitem(last=False)
+            columns = categorical_columns(cell)
+            if columns and not cell.reserved_only:
+                identity = cell.data_ref or cell.data_key
+                category_key = (identity, tuple(sorted(columns)))
+                categories = self._legend_category_cache.pop(category_key, None) if identity else None
+                cell = replace(cell, render_state=dict(cell.render_state))
+                if categories is None:
+                    self._data_cache.hydrate(cell)
+                    if len(cell.metadata_ids):
+                        capture_categories(cell)
+                    categories = cell.render_state.get('legend_categories', {})
+                cell.render_state['legend_categories'] = categories
+                if identity:
+                    self._legend_category_cache[category_key] = categories
+                    while len(self._legend_category_cache) > 256:
+                        self._legend_category_cache.popitem(last=False)
             cells_with_ranges[key] = cell
         from FiguresArea.legend_groups import resolve_legends
         composition = resolve_legends(replace(composition, plot_cells=cells_with_ranges))
@@ -404,6 +423,7 @@ class FigureMatplotlibRenderer:
                                    for key, rect in page.plots.items()},
                 legend_columns={name: artist._ncols for name, (_, artist, _, _) in page.legends.items() if hasattr(artist, '_ncols')},
                 legend_ranges={key: cell.render_state.get('legend_ranges', {}) for key, cell in cells.items()},
+                legend_categories={key: cell.render_state.get('legend_categories', {}) for key, cell in cells.items()},
                 preview_rect_px=preview_rect,
                 # Final visible bounds decide the preview warning. Provisional
                 # slot/rounding checks can fail even when the finished page fits.
@@ -1335,7 +1355,7 @@ class FigureMatplotlibRenderer:
         return deduped
 
     def _legend_entries_for_cell(self, cell: PlotCell, settings: FigurePlotSettings) -> list[_LegendEntry]:
-        appearance = self._safe_dict(cell.render_state.get("appearance"))
+        appearance = legend_appearance(cell)
         entries: list[_LegendEntry] = []
         if getattr(settings, "legend_include_point_color", True):
             entries.extend(self._color_legend_entries(appearance, "point_colors", "point color", fill=True))
@@ -2104,7 +2124,8 @@ class FigureMatplotlibRenderer:
     def _pin_style_for_settings(style: dict[str, Any], settings: FigurePlotSettings) -> dict[str, Any]:
         result = dict(style)
         result["size_scale"] = signed_percent_to_scale(getattr(settings, "pin_size_factor_percent", 0.0))
-        result["thumbnail_visible"] = bool(getattr(settings, "pin_thumbnail_visible", True))
+        result["thumbnail_visible"] = settings.pin_content in {"thumbnail", "both"}
+        result["text_visible"] = settings.pin_content in {"text", "both"}
         result["connector_width"] = getattr(settings, "pin_line_width", result.get("connector_width", 1.5))
         return result
 

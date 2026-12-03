@@ -1,7 +1,6 @@
 from __future__ import annotations
 from shared.qt import message_dialogs
 
-import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -274,18 +273,12 @@ class DiscoveryPanelController(UiPanelController):
     def _run_tooltip(self, run: _ProjectionRunRow) -> str:
         payload = run.payload
         lines = [
-            f"Name: {run.name}",
             f"Method: {payload.get('method_label') or payload.get('method') or 'unknown'}",
         ]
         if payload.get("source_label"):
             lines.append(f"Embeddings: {payload['source_label']}")
-        lines.append(f"Filter: {payload.get('filter_preset_label') or 'None'}")
-        lines.append("Parameters:")
-        parameters = payload.get("parameters")
-        if isinstance(parameters, dict) and parameters:
-            lines.extend(f"  {key}: {self._tooltip_value(value)}" for key, value in parameters.items())
-        else:
-            lines.append("  none")
+        if payload.get("filter_preset_label"):
+            lines.append(f"Filter: {payload['filter_preset_label']}")
         lines.append(f"Status: {run.message}")
         if run.error:
             lines.append(f"Error: {run.error}")
@@ -293,28 +286,18 @@ class DiscoveryPanelController(UiPanelController):
 
     @staticmethod
     def _projection_tooltip(option: DiscoveryOption | None, *, fallback_label: str) -> str:
-        if option is None:
-            return f"Name: {fallback_label}\nType: random\nFilter: None\nParameters: none"
-        lines = [f"Name: {option.label}", f"Type: {option.discovery_type}"]
+        if option is None or option.is_random:
+            return "Random layout"
+        method = {"umap": "UMAP", "tsne": "t-SNE", "pca": "PCA"}.get(
+            option.discovery_type, option.discovery_type
+        )
+        lines = [f"Method: {method}"]
         if option.embeddings_label:
             lines.append(f"Embeddings: {option.embeddings_label}")
         filter_label = option.source.get("filter_preset") or option.source.get("filter_preset_label")
-        lines.append(f"Filter: {filter_label or 'None'}")
-        lines.append("Parameters:")
-        if option.parameters:
-            lines.extend(
-                f"  {name}: {DiscoveryPanelController._tooltip_value(value)}"
-                for name, value in option.parameters.items()
-            )
-        else:
-            lines.append("  none")
+        if filter_label:
+            lines.append(f"Filter: {filter_label}")
         return "\n".join(lines)
-
-    @staticmethod
-    def _tooltip_value(value: object) -> str:
-        if isinstance(value, (dict, list, tuple)):
-            return json.dumps(value, sort_keys=True, default=str, ensure_ascii=False)
-        return str(value)
 
     def _find_projection_row(self, key: str) -> int:
         for row in range(self._list.count()):

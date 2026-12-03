@@ -34,7 +34,8 @@ second swaps the elided summary/path for a full-width progress bar with controls
 on its right. Paused rows retain progress with Resume/Cancel controls. Shared font/button
 metrics keep the header height constant through queued, running and finished
 states. Media Sources is non-expandable. Preview Assets adds its wrapped details
-table below the header without moving the title or controls.
+table below the header without moving the title or controls. Expanded cards occupy
+four times their collapsed row height; longer details scroll within that space.
 
 Both panel views disable selection and row hover highlighting. Actions receive
 the row identity directly. Preview disclosure buttons retain keyboard focus and
@@ -47,7 +48,7 @@ directly on the panel background. Embedded details tables keep their native
 view background and frame.
 Buttons retain their natural size hints, including progress controls. Shared
 minimum header heights grow to fit the largest control across the four panel
-types, with no fixed row or button height cap.
+types; the one-row/four-row sizing follows these measurements rather than a fixed pixel cap.
 
 ## Editing row layouts
 

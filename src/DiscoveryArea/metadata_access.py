@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from collections import Counter, OrderedDict
+from concurrent.futures import Future
 from dataclasses import dataclass, field, replace
 from threading import RLock
 from typing import TYPE_CHECKING
@@ -48,8 +49,9 @@ class DiscoveryMetadataAccess:
         self._lock = RLock()
         self._columns: tuple[MetadataColumn, ...] | None = None
         self._metadata_ids: np.ndarray | None = None
-        self._revision = self._repository.revision()
+        self._revision = self._current_revision()
         self._column_data: OrderedDict[str, MetadataColumnData] = OrderedDict()
+        self._column_loads: dict[tuple, Future] = {}
         self._distinct_values: dict[str, tuple[str, ...]] = {}
         self._value_counts: dict[str, tuple[tuple[str, int], ...]] = {}
         self._summary_sizes: dict[tuple[str, str], int] = {}
@@ -88,8 +90,12 @@ class DiscoveryMetadataAccess:
             }
         return updated
 
+    def _current_revision(self):
+        from MediaArea.item_reference_repository import media_signature
+        return self._repository.revision(), media_signature(self._repository.database_path)
+
     def _check_revision(self):
-        revision = self._repository.revision()
+        revision = self._current_revision()
         with self._lock:
             if revision != self._revision:
                 self._revision = revision
@@ -226,13 +232,42 @@ class DiscoveryMetadataAccess:
             return self._metadata_ids
 
     def column_data(self, column_name: str) -> MetadataColumnData:
-        name = self.canonical_column_name(column_name)
-        revision = self._revision
-        with self._lock:
-            cached = self._column_data.get(name)
-            if cached is not None:
-                self._column_data.move_to_end(name)
-                return cached
+        while True:
+            name = self.canonical_column_name(column_name)
+            with self._lock:
+                revision = self._revision
+                cached = self._column_data.get(name)
+                if cached is not None:
+                    self._column_data.move_to_end(name)
+                    return cached
+                key = (revision, name)
+                pending = self._column_loads.get(key)
+                owns_load = pending is None
+                if owns_load:
+                    pending = self._column_loads[key] = Future()
+            # Never hold the cache lock while reading or waiting for another
+            # consumer. Different columns and newer revisions remain independent.
+            if owns_load:
+                try:
+                    loaded = self._load_column_data(name)
+                    current_revision = self._check_revision()
+                    with self._lock:
+                        if current_revision == revision == self._revision:
+                            self._column_data[name] = loaded
+                            self._trim_column_cache()
+                    pending.set_result(loaded)
+                except BaseException as exc:
+                    pending.set_exception(exc)
+                    raise
+                finally:
+                    with self._lock:
+                        self._column_loads.pop(key, None)
+            else:
+                loaded = pending.result()
+            if self._check_revision() == revision:
+                return loaded
+
+    def _load_column_data(self, name, ids=None) -> MetadataColumnData:
         group_field = self._group_fields.get(name)
         if group_field is not None:
             loaded = self._group_column_data(*group_field)
@@ -243,20 +278,42 @@ class DiscoveryMetadataAccess:
             loaded = MetadataColumnData(metadata_ids, values)
         else:
             from MetadataArea.resolution import scalar_column_values
-            items, multiple = scalar_column_values(self._repository.database_path, name, self._related_field_aliases)
+            arguments = (self._repository.database_path, name, self._related_field_aliases)
+            items, multiple = (scalar_column_values(*arguments) if ids is None
+                               else scalar_column_values(*arguments, ids=ids))
             metadata_ids = np.fromiter((item[0] for item in items), dtype=np.int64, count=len(items))
             values = np.asarray([item[1] for item in items], dtype=np.str_)
             metadata_ids.setflags(write=False)
             values.setflags(write=False)
             loaded = MetadataColumnData(metadata_ids, values, multiple)
-        # A worker finishing after publication must not repopulate the new cache
-        # with old values. Its database read itself uses a consistent snapshot.
-        if self._check_revision() != revision:
-            return self.column_data(column_name)
-        with self._lock:
-            self._column_data[name] = loaded
-            self._trim_column_cache()
         return loaded
+
+    def projection_values_for_ids(self, metadata_ids, *, columns, numeric_columns):
+        """Prepare plotting values without scanning unrelated project items.
+
+        Reuse complete columns when available, but don't wait for a collection-wide
+        choice list to finish. Partial reads never enter the full-column cache.
+        """
+        targets = np.asarray(metadata_ids, dtype=np.int64).reshape(-1)
+        while True:
+            revision = self._check_revision()
+            text, numeric, multiple = {}, {}, {}
+            for column in sorted(set(columns) - {'id'}):
+                name = self.canonical_column_name(column)
+                with self._lock:
+                    data = self._column_data.get(name)
+                if data is None:
+                    data = (self.column_data(name) if self.is_group_field(name)
+                            else self._load_column_data(name, targets))
+                aligned = _align_column(data, targets)
+                text[column] = aligned
+                if column in numeric_columns:
+                    numeric[column] = (_numeric_values(aligned) if data.numeric_values is None
+                                       else _align_values(data.metadata_ids, data.numeric_values, targets, np.nan))
+                if data.multiple_values:
+                    multiple[column] = _align_multiple_values(data, targets)
+            if self._check_revision() == revision:
+                return text, numeric, multiple
 
     def _trim_column_cache(self):
         while (len(self._column_data) > self.MAX_CACHED_COLUMNS
@@ -297,13 +354,7 @@ class DiscoveryMetadataAccess:
             data = self.column_data(column)
             if data.multiple_values:
                 targets = np.asarray(metadata_ids, dtype=np.int64)
-                aligned = _align_column(data, targets)
-                positions = np.searchsorted(data.metadata_ids, targets)
-                matched = positions < data.metadata_ids.size
-                if data.metadata_ids.size:
-                    matched &= data.metadata_ids[np.minimum(positions, data.metadata_ids.size - 1)] == targets
-                result[column] = tuple(data.multiple_values.get(int(item), (str(value),) if found else ())
-                                       for item, value, found in zip(targets, aligned, matched, strict=True))
+                result[column] = _align_multiple_values(data, targets)
         return result
 
     def values_for_ids(
@@ -458,6 +509,16 @@ class DiscoveryMetadataAccess:
 
 def _align_column(data: MetadataColumnData, target_ids: np.ndarray) -> np.ndarray:
     return _align_values(data.metadata_ids, data.values, target_ids, '')
+
+
+def _align_multiple_values(data, targets):
+    aligned = _align_column(data, targets)
+    positions = np.searchsorted(data.metadata_ids, targets)
+    matched = positions < data.metadata_ids.size
+    if data.metadata_ids.size:
+        matched &= data.metadata_ids[np.minimum(positions, data.metadata_ids.size - 1)] == targets
+    return tuple(data.multiple_values.get(int(item), (str(value),) if found else ())
+                 for item, value, found in zip(targets, aligned, matched, strict=True))
 
 
 def _align_values(source_ids, values, target_ids, missing):
