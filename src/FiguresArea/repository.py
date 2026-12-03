@@ -187,6 +187,9 @@ class FigureTabsRepository:
     def render_state_paths(cls, state, convert):
         if not isinstance(state, dict):
             return
+        for annotation in state.get("pinboard", {}).get("annotations", []):
+            if isinstance(annotation, dict) and annotation.get("thumbnail_path"):
+                annotation["thumbnail_path"] = convert(annotation["thumbnail_path"])
         paths = state.get("preset_paths")
         if isinstance(paths, dict):
             for key, value in paths.items():

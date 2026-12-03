@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'src'))
 from project.starter_collection import read_manifest
 from project.starter_validation import sha256
+from project.starter_download import validated_archive_url
 
 
 class ReleaseRedirect(urllib.request.HTTPRedirectHandler):
@@ -67,9 +68,7 @@ def fetch(root=ROOT):
     if destination.exists():
         verify_archive(destination, manifest, cached=True)
         return destination
-    url = manifest['url']
-    if not url.startswith('https://github.com/eidora-desktop/EIDORA/releases/download/starter-met-v'):
-        raise ValueError('Unexpected starter release URL.')
+    validated_archive_url(manifest)
     destination.parent.mkdir(parents=True,exist_ok=True)
     temporary = destination.with_suffix('.download')
     try:

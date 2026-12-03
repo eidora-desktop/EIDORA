@@ -4,6 +4,9 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Preserve project-relative pin positions, figure pin images and imported metadata source identities. Prepare MET_Example stable collection v1 in a separate release namespace, including its original media and metadata source, current snapshots and figures, without switching the installed starter download yet.
+
+
 - Give Figures the same minimum sidebar width as Discovery, including restored layouts, and navigate to the corresponding title, caption, or pin settings when clicking them on the canvas.
 
 - Prevent metadata color labels leaking into cluster mappings after restoring appearances, and remove unrelated legend entries from existing snapshots and figures using their saved metadata.

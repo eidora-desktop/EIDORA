@@ -43,3 +43,19 @@ for build configuration and requirements.
 
 Official signing and publishing are isolated in a private maintainer repository;
 see [release policy](../packaging/RELEASING.md). No public job needs release secrets.
+
+## Starter collection preparation
+
+`prepare_starter_collection.py --stable --version 1` creates the first stable
+collection as `MET_Example-stable-v1.zip`, intended for `starter-met-stable-v1`.
+Prototype `starter-met-v1` and `starter-met-v2` assets remain immutable. The
+source project is copied, never modified; save and close it before preparation.
+The builder collects the registered image source and imported metadata files,
+preserves snapshots and figures, normalizes portable references, and excludes
+execution caches. Supply a collection-specific attribution README and field
+dictionary through `--attribution`. Use a new output directory for each candidate.
+
+The generated manifest is a candidate only. Updating the app's pinned manifest
+and publishing the archive are separate reviewed steps. The stable collection
+requires the corresponding pin, figure-image and metadata-source portability
+changes in the application. Validate relocation and export/import before release.

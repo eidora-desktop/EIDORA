@@ -4,6 +4,8 @@ import hashlib
 from pathlib import Path
 import sqlite3
 
+from project.portable_paths import repository_paths
+
 
 def content_fingerprint(path: Path) -> str:
     digest = hashlib.sha256()
@@ -23,12 +25,13 @@ def content_fingerprint(path: Path) -> str:
 class MetadataSourceRepository:
     def __init__(self, database: Path):
         self.database = database
+        self._paths = repository_paths(database, None, "metadata")
 
     def sources(self) -> dict[str, tuple[str, str]]:
         with closing(sqlite3.connect(self.database)) as connection:
             if not connection.execute("SELECT 1 FROM sqlite_master WHERE name='metadata_sources'").fetchone():
                 return {}
-            return {row[0]: (row[1], row[2]) for row in connection.execute(
+            return {row[0]: (self._paths.decode(row[1]), row[2]) for row in connection.execute(
                 'SELECT table_id,source_path,content_fingerprint FROM metadata_sources')}
 
     def find(self, path: Path) -> tuple[str, bool] | None:
@@ -40,6 +43,8 @@ class MetadataSourceRepository:
 
     @staticmethod
     def publish(connection, table_id: str, path: str, fingerprint: str):
+        database = next(row[2] for row in connection.execute('PRAGMA database_list') if row[1] == 'main')
+        path = repository_paths(Path(database), None, "metadata").encode(path)
         connection.execute('CREATE TABLE IF NOT EXISTS metadata_sources ('
             'table_id TEXT PRIMARY KEY, source_path TEXT NOT NULL, content_fingerprint TEXT NOT NULL)')
         connection.execute('INSERT INTO metadata_sources VALUES (?,?,?) '
