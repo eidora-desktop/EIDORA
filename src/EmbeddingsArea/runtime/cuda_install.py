@@ -151,7 +151,7 @@ def _extract(wheel: dict, archive: Path, staging: Path, files: dict, budget: int
         for entry in source.infolist():
             _cancel(cancelled)
             path = PurePosixPath(entry.filename)
-            if path.is_absolute() or ".." in path.parts or "\\" in entry.filename or ":" in entry.filename or stat.S_ISLNK(entry.external_attr >> 16):
+            if entry.orig_filename != entry.filename or path.is_absolute() or ".." in path.parts or "\\" in entry.filename or ":" in entry.filename or stat.S_ISLNK(entry.external_attr >> 16):
                 raise ValueError("Unsafe CUDA archive entry.")
             if entry.is_dir():
                 continue

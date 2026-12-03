@@ -166,7 +166,9 @@ def parameter_editors(tree: QtWidgets.QTreeWidget) -> dict:
         item = iterator.value()
         editor = tree.itemWidget(item, 1)
         if editor is not None:
-            editors[item.data(0, QtCore.Qt.ItemDataRole.UserRole)] = editor
+            key = item.data(0, QtCore.Qt.ItemDataRole.UserRole)
+            # Older PySide versions return tuple-valued QVariant data as lists.
+            editors[tuple(key) if isinstance(key, list) else key] = editor
         iterator += 1
     return editors
 

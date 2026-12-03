@@ -4,6 +4,8 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Fix parameter editors on older PySide runtimes, remove cancelled import staging reliably on Windows, and reject ZIP entries whose names were normalized before validation.
+
 - Add Points opacity (1–100%) in Figures. Start from snapshot opacity, show Mixed for differing snapshots, and save manual figure-wide overrides without changing snapshot data.
 
 - Simplify the embedding run dialog to input counts, with source paths and combination details in tooltips. Show matching guidance only for multiple selected modalities and remove the redundant footer description.

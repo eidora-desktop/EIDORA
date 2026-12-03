@@ -125,7 +125,7 @@ def install_starter(service: ProjectService, manifest_path: Path, *, progress=la
                 for info in entries:
                     parts = PurePosixPath(info.filename).parts
                     mode = info.external_attr >> 16
-                    if (not parts or parts[0] != 'MET_Example' or '..' in parts
+                    if (info.orig_filename != info.filename or not parts or parts[0] != 'MET_Example' or '..' in parts
                             or '\\' in info.filename or any(':' in part for part in parts)
                             or info.filename.startswith('/') or stat.S_ISLNK(mode)
                             or (stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR))):
