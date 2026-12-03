@@ -4994,7 +4994,7 @@ class DiscoveryAreaController:
                 enabled=True,
                 selected_key=option.key,
             )
-        QtCore.QTimer.singleShot(0, lambda key=option.key: self._handle_discovery_selection(key))
+        QtCore.QTimer.singleShot(0, self._widget, lambda key=option.key: self._handle_discovery_selection(key))
         self._show_status(f"Imported discovery: {option.label}")
         return True
 

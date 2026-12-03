@@ -17,6 +17,8 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 - Resolve the latest published stable MET example for each requested download, validate its release manifest and checksum, and report lookup failures without falling back to obsolete archives. Refresh the bundled storage estimate to stable collection v1.
 
 
+- Cancel deferred workspace activation, canvas, cursor, and imported-discovery refreshes when their Qt owners are destroyed, preventing crashes and memory growth during workspace teardown.
+
 - Preserve project-relative pin positions, figure pin images and imported metadata source identities. Prepare MET_Example stable collection v1 in a separate release namespace, including its original media and metadata source, current snapshots and figures, without switching the installed starter download yet.
 
 

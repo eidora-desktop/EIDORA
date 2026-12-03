@@ -3671,7 +3671,8 @@ class DiscoveryCanvasWidget(QtWidgets.QWidget):
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         super().showEvent(event)
         self._sync_pin_media_geometry()
-        QtCore.QTimer.singleShot(0, self._refresh_after_show)
+        # A workspace can close before the queued refresh is delivered.
+        QtCore.QTimer.singleShot(0, self, self._refresh_after_show)
 
     def _refresh_after_show(self) -> None:
         self._ensure_quick_backend_loaded(force=True)

@@ -598,7 +598,7 @@ class MainWindowController:
             button.setChecked(True)
         activate = getattr(self._areas[index], "activate", None)
         if callable(activate):
-            QtCore.QTimer.singleShot(0, activate)
+            QtCore.QTimer.singleShot(0, self._areas[index].widget, activate)
         return True
 
     def _match_figures_sidebar_width(self) -> None:

@@ -166,7 +166,7 @@ class CanvasCursorController(QtCore.QObject):
         if self._reapply_scheduled:
             return
         self._reapply_scheduled = True
-        QtCore.QTimer.singleShot(0, self._reapply)
+        QtCore.QTimer.singleShot(0, self, self._reapply)
 
     def _reapply(self) -> None:
         self._reapply_scheduled = False
