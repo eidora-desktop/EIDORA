@@ -4,6 +4,11 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-04
+
+First public release. Earlier versions were development prototypes; compatibility
+with projects saved by those versions is not guaranteed.
+
 - Restore snapshot thumbnail sizes to the canvas as well as the controls, and validate starter colours using their authoritative saved mappings.
 
 - Compare cached citations independently of Windows line endings to avoid redundant updates.
@@ -121,11 +126,6 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 - Share Discovery's existing 5% fit margins with the Figures map reference, removing the separate padding that left a narrow strip before cell A1 in fitted snapshots. Preserve captured camera crops and window-aspect expansion.
 
 - Anchor Figures maps to the full projection's top-left reference so matching grid resolutions keep cell addresses consistent across zoom, camera crops, filters, and export sizes. Keep **grid cell size** as a decimal control without pixel units; snapshots capture reference bounds and older snapshots recover them from saved coordinates.
-
-## 0.3.0 — Prepared
-
-First public release. Earlier versions were development prototypes; compatibility
-with projects saved by those versions is not guaranteed.
 
 - Move dimensionality reduction from the Vector Data card tab to **Reduce Dimensions…** in its menu. The dedicated dialog follows the shared run-dialog layout, creates a new vector-data entry, and restores original-source settings for Retry and Run Again.
 
