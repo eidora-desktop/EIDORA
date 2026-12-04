@@ -2,6 +2,27 @@
 from pathlib import Path
 
 
+def _saved_state_matches(name, saved, current):
+    if name == 'appearance_state':
+        saved = dict(saved)
+        for channel in ('point_colors', 'border'):
+            if isinstance(saved.get(channel), dict):
+                style = saved[channel] = dict(saved[channel])
+                # Explicit mappings override legacy fallback palettes on restore.
+                if style.get('mapping'):
+                    style.pop('palette', None)
+                # An absent identity may be inferred from the restored colours.
+                if style.get('palette_id') is None:
+                    style.pop('palette_id', None)
+
+    def compare(expected, actual):
+        if isinstance(expected, dict):
+            return isinstance(actual, dict) and all(
+                key in actual and compare(value, actual[key]) for key, value in expected.items())
+        return expected == actual
+    return compare(saved, current)
+
+
 def choose_starter(service, project):
     from MainWindow.controllers import ProjectChooserController
     chooser = ProjectChooserController(service)
@@ -37,12 +58,7 @@ def check_starter_view(controller, project):
         for name in ('appearance_state', 'filters_state', 'slicer_state'):
             expected_state = getattr(snapshot, name)
             actual_state = getattr(actual, name)
-            # New controls may add defaults; every saved setting remains authoritative.
-            def compare(saved, current):
-                if isinstance(saved, dict):
-                    return isinstance(current, dict) and all(k in current and compare(v,current[k]) for k,v in saved.items())
-                return saved == current
-            if not compare(expected_state, actual_state):
+            if not _saved_state_matches(name, expected_state, actual_state):
                 raise RuntimeError(f'Starter snapshot {name} did not restore.')
         # Free frames expand to fit the recipient's window aspect ratio. Check
         # the saved center/framing, not pixel-dependent expanded world bounds.

@@ -4787,6 +4787,7 @@ class DiscoveryAreaController:
         if "thumbnail_size_px" in payload:
             try:
                 layers_panel.set_thumbnail_size_px(int(payload.get("thumbnail_size_px")))
+                self._handle_thumbnail_size_changed(layers_panel.selected_thumbnail_size_px())
             except (TypeError, ValueError):
                 pass
         if "thumbnail_limit" in payload:
