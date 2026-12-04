@@ -4,6 +4,8 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Restore snapshot thumbnail sizes to the canvas as well as the controls, and validate starter colours using their authoritative saved mappings.
+
 - Compare cached citations independently of Windows line endings to avoid redundant updates.
 
 - Use Group terminology for lasso selection, renaming, and deletion menus and dialogs, and label the UI tour’s groups step Groups.
