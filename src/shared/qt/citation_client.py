@@ -35,8 +35,9 @@ class CitationClient(QtNetwork.QNetworkAccessManager):
             content = bytes(reply.readAll())
             if reply.error() == QtNetwork.QNetworkReply.NetworkError.NoError and parse_eidora_citation(content):
                 path = citation_cache_path()
-                if not path.is_file() or path.read_bytes() != content:
-                    write_text_atomic(path, content.decode("utf-8"))
+                text = content.decode("utf-8").replace("\r\n", "\n")
+                if not path.is_file() or path.read_text(encoding="utf-8") != text:
+                    write_text_atomic(path, text)
                     self.updated.emit()
         except (OSError, ValueError):
             pass  # Keep the existing local citation if the update cannot be saved.

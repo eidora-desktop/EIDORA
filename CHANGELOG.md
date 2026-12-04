@@ -4,6 +4,8 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Compare cached citations independently of Windows line endings to avoid redundant updates.
+
 - Use Group terminology for lasso selection, renaming, and deletion menus and dialogs, and label the UI tour’s groups step Groups.
 
 - Recognize installed Model Zoo packages by their saved download repository as well as their internal model ID, keeping installation labels, controls, and local model cards consistent. Refresh cached Zoo installation state after model removal so deleted models can be installed again immediately.
