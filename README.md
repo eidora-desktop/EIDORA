@@ -1,6 +1,19 @@
-# EIDORA Desktop — developer guide
+# EIDORA
 
-For information about EIDORA, visit [eidora.org](https://eidora.org).
+EIDORA is open-source desktop software for exploring collection data and their
+vector representations, computing embeddings, and preparing figures locally.
+
+**EIDORA 0.3.0 is the first official release.**
+
+- [Download for macOS, Windows, or Linux](https://www.eidora.org/#downloads)
+- [Release notes and verified Mac/Linux installers](https://github.com/eidora-desktop/EIDORA/releases/tag/v0.3.0)
+- [Documentation](https://docs.eidora.org)
+- [Report an issue](https://github.com/eidora-desktop/EIDORA/issues)
+
+Windows is distributed through Microsoft Store. Mac installers are signed and
+notarized. See the release notes for validation scope and known limitations.
+
+## Developer guide
 
 This repository contains the desktop application's source code, Qt Designer
 layouts, native Discovery renderer, and build and release automation. This guide
