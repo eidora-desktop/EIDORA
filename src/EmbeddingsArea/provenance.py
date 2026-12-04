@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from shared.methods_report import (
     CitationRecord, MethodsReport, _citation_records, _mapping, _value,
-    deduplicate_citations, eidora_citation_payload, setting_rows, citation_payloads, PCA_CITATION,
+    deduplicate_citations, eidora_citation_payload, setting_rows, citation_payloads, PCA_CITATION, author_year,
 )
+from EmbeddingsArea.model_attribution import ModelAttribution
 from EmbeddingsArea.reporting import method_name
 
 
@@ -38,15 +39,17 @@ def embedding_report(label: str, summary: dict) -> MethodsReport:
     if model in {"Imported", "Imported embeddings"}:
         model = None
     count = summary.get("num_items", summary.get("item_count", summary.get("prepared_input_count", "unrecorded")))
-    version = str(runtime.get("model_version") or "")
-    model_text = f"{model}{' ' + version if version else ''}"
+    attribution = ModelAttribution.from_record(str(model or "not recorded"), runtime)
+    model_text = attribution.name + author_year(citations)
     imported = summary.get("source") == "import"
     if not model:
         text = "Embeddings were used; the generating model was not recorded."
     elif imported:
         text = f"Imported embeddings for {count} items were attributed to {model_text}."
     else:
-        text = f"Embeddings for {count} items were generated using {model_text}."
+        text = f"Embeddings for {count} items were generated using {model_text}{attribution.methods_suffix()}."
+    caption = f"{'Imported embeddings' if imported else 'Embeddings'} for {count} items"
+    caption += (f" {'attributed to' if imported else 'generated using'} {attribution.name}." if model else ".")
     preparation = preprocessing_summary(summary.get("preprocess"))
     if preparation:
         text += " " + preparation
@@ -60,13 +63,21 @@ def embedding_report(label: str, summary: dict) -> MethodsReport:
     for step in summary.get("postprocess") or []:
         if isinstance(step, dict) and step.get("id") in REDUCTION_CITATIONS:
             citations.append(CitationRecord.from_payload(REDUCTION_CITATIONS[step["id"]]))
-    rows = [("Embedding model", str(model or "not recorded"))]
+    overview = list(attribution.overview())
+    overview.append(("Input", f"{count} items"))
+    if preparation or postprocessing:
+        overview.append(("Preparation", " ".join(part for part in (preparation, postprocessing) if part)))
+    if summary.get("dimensions"):
+        overview.append(("Vector dimensions", str(summary["dimensions"])))
+    if summary.get("l2_normalized") is True and "L2-normalized" not in postprocessing:
+        overview.append(("Normalization", "L2"))
+    rows = [("Embedding model", attribution.name)]
     for key, name in (("preprocess", "Preprocessing"), ("postprocess", "Postprocessing"),
                       ("parameter_values", "Saved run settings"), ("dimensions", "Dimensions")):
         if summary.get(key) is not None:
             rows.extend(setting_rows(name, summary[key]))
-    details = [("Run ID", str(summary.get("run_id") or "not recorded"))]
-    for key in ("model_version", "package_fingerprint", "input_signature", "execution_providers", "final_execution_mode"):
+    details = [("Run ID", str(summary.get("run_id") or "not recorded")), *attribution.details()]
+    for key in ("package_fingerprint", "input_signature", "execution_providers", "final_execution_mode"):
         details.append((key.replace("_", " ").capitalize(), _value(runtime.get(key, "not recorded"))))
     warnings = []
     if not embedding_citation_payloads(summary):
@@ -78,9 +89,17 @@ def embedding_report(label: str, summary: dict) -> MethodsReport:
     for key in ("l2_normalized", "input_modalities", "raw_dimensions", "dtype"):
         if summary.get(key) is not None:
             rows.extend(setting_rows(key.replace("_", " ").capitalize(), summary[key]))
+    if runtime.get("eidora_version"):
+        details.append(("EIDORA version", str(runtime["eidora_version"])))
+        citations.append(CitationRecord.from_payload(eidora_citation_payload()))
+    if runtime.get("fusion"):
+        fusion = str(runtime["fusion"]).replace("_", " ")
+        text += f" Input modalities were combined using {fusion}."
+        overview.append(("Modality combination", fusion))
     return MethodsReport(f"{label} — Methods and Citations", text, tuple(rows),
                          deduplicate_citations(citations),
-                         tuple(details), tuple(warnings), scope=f"Embeddings: {label}")
+                         tuple(details), tuple(warnings), scope=f"Embeddings: {label}",
+                         caption_summary=caption, overview_rows=tuple(overview))
 
 
 def preprocessing_summary(value: object) -> str:
@@ -95,12 +114,18 @@ def preprocessing_summary(value: object) -> str:
     if settings.get("width") and settings.get("height"):
         resize = str(settings.get("resize") or "recorded").replace("_", " ")
         parts.append(f"Images used {resize} resizing to {settings['width']} × {settings['height']} pixels.")
-    if settings.get("crop"):
-        parts.append(f"Images used {str(settings['crop']).replace('_', ' ')} cropping.")
+    if settings.get("crop") or settings.get("crop_position"):
+        parts.append(f"Images used {str(settings.get('crop') or settings['crop_position']).replace('_', ' ')} cropping.")
     if settings.get("max_length"):
         parts.append(f"Text inputs used a maximum sequence length of {settings['max_length']} tokens.")
     if settings.get("sample_rate"):
         parts.append(f"Audio inputs used a sample rate of {settings['sample_rate']} Hz.")
+    if settings.get("frame_count"):
+        parts.append(f"Video inputs used {settings['frame_count']} frames per item.")
+    if settings.get("duration_seconds"):
+        parts.append(f"Inputs used {settings['duration_seconds']}-second excerpts.")
+    if settings.get("prefix"):
+        parts.append(f"Text inputs used the prefix “{settings['prefix']}”.")
     return " ".join(parts)
 
 
@@ -163,9 +188,13 @@ def clustering_report(record: dict) -> MethodsReport:
         parameters = _mapping(record.get("method_settings")).get(method_id, {})
         warnings.append("Effective clustering parameters were not recorded; settings shown are requested values.")
     text = (f"{name} clustering produced {record.get('cluster_count', 'unrecorded')} clusters "
-            f"from {record.get('matched_item_count', 'unrecorded')} items; "
-            f"{record.get('noise_count', 'unrecorded')} items were classified as noise.") if completed else f"{name} clustering is configured but has not completed."
+            f"from {record.get('matched_item_count', 'unrecorded')} items.") if completed else f"{name} clustering is configured but has not completed."
+    noise = record.get("noise_count")
+    if completed and noise not in (None, 0, "0", ""):
+        text += f" {noise} items were classified as noise."
     preprocessing = _mapping(record.get("preprocessing"))
+    overview = [("Clustering", name), ("Clustering input", "Embedding vectors")]
+    caption = ""
     if completed:
         preparation = []
         if preprocessing.get("normalize"):
@@ -174,6 +203,10 @@ def clustering_report(record: dict) -> MethodsReport:
             preparation.append(f"PCA to {preprocessing.get('components', 'unrecorded')} dimensions"
                                + (" with whitening" if preprocessing.get("whiten") else ""))
         text += " Clustering used embedding vectors" + (" after " + " and ".join(preparation) if preparation else "") + "."
+        input_space = (f"the {preprocessing.get('components', 'recorded')}-dimensional PCA representation"
+                       if preprocessing.get("pca") else "the embedding vectors")
+        caption = f"{name} clusters were computed from {input_space}."
+        overview[1] = ("Clustering input", "Embedding vectors" + (" after " + " and ".join(preparation) if preparation else ""))
         keys = {"kmeans": ("n_clusters",), "minibatch_kmeans": ("n_clusters",),
                 "bisecting_kmeans": ("n_clusters", "bisecting_strategy"),
                 "spectral": ("n_clusters", "affinity", "assign_labels"),
@@ -184,13 +217,18 @@ def clustering_report(record: dict) -> MethodsReport:
         settings = ", ".join(f"{key}={_value(parameters[key])}" for key in keys if parameters.get(key) is not None)
         if settings:
             text += f" Settings were {settings}."
+            overview.append(("Clustering settings", settings))
+        overview.append(("Clustering result", f"{record.get('cluster_count', 'unrecorded')} clusters"
+                         + (f"; {noise} unassigned items" if noise not in (None, 0, "0", "") else "")))
     rows = [("Clustering method", name), *setting_rows("Clustering parameters", parameters),
             *setting_rows("Clustering preprocessing", record.get("preprocessing", {}))]
     references = [CitationRecord.from_payload(eidora_citation_payload())]
     if preprocessing.get("pca") and completed:
         references.append(CitationRecord.from_payload(PCA_CITATION))
     if method_id in CLUSTER_PAPERS:
-        references.append(CitationRecord.from_payload(CLUSTER_PAPERS[method_id]))
+        paper = CitationRecord.from_payload(CLUSTER_PAPERS[method_id])
+        references.insert(0, paper)
+        text = text.replace(f"{name} clustering", f"{name} clustering{author_year([paper])}", 1)
     if not documentation:
         warnings.append(f"No citation is available for clustering method {name}.")
     details = [("Clustering run ID", str(record.get("id", "not recorded"))),
@@ -202,7 +240,10 @@ def clustering_report(record: dict) -> MethodsReport:
         details.extend(setting_rows("Excluded inputs", record["skipped_reasons"]))
     return MethodsReport(f"{record.get('label', name)} — Methods and Citations", text, tuple(rows),
                          tuple(references), tuple(details), tuple(warnings),
-                         scope=f"Clustering: {record.get('label', name)} and its source embeddings")
+                         scope=f"Clustering: {record.get('label', name)} and its source embeddings",
+                         caption_summary=caption, overview_rows=tuple(overview),
+                         caption_context={"group_set_id": str(record.get("group_set_id") or ""),
+                                          "group_description": f"{name} clusters", "group_caption": caption})
 
 
 def saved_embedding_report(project, run_id: str) -> MethodsReport:
@@ -230,9 +271,11 @@ def embedding_report_with_model_fallback(label: str, summary: dict) -> MethodsRe
     """Recover missing references by recorded model identity, without altering the artifact."""
     from dataclasses import replace
 
-    if embedding_citation_payloads(summary):
-        return embedding_report(label, summary)
     runtime = _mapping(summary.get("provenance"))
+    metadata = _mapping(runtime.get("model_metadata"))
+    has_citations = bool(embedding_citation_payloads(summary))
+    if has_citations and metadata.get("package_repository"):
+        return embedding_report(label, summary)
     model_id = str(summary.get("selected_model_id") or summary.get("model_id") or "").strip()
     version = str(runtime.get("model_version") or "").strip()
     if not model_id:
@@ -245,14 +288,20 @@ def embedding_report_with_model_fallback(label: str, summary: dict) -> MethodsRe
     if len(matches) != 1:
         return embedding_report(label, summary)
     model = matches[0]
-    bibtex = model.runtime_contract.get("bibtex")
-    recovered = {**summary, "provenance": {**runtime, "bibtex": bibtex}}
-    if not embedding_citation_payloads(recovered):
+    recovered_runtime = dict(runtime)
+    notes = []
+    if not has_citations and model.runtime_contract.get("bibtex"):
+        recovered_runtime["bibtex"] = model.runtime_contract["bibtex"]
+        notes.append("References recovered from the installed model package; they were not saved with this run.")
+    installed_metadata = _mapping(model.runtime_contract.get("metadata"))
+    if version and not metadata.get("package_repository") and installed_metadata.get("package_repository"):
+        recovered_runtime["model_metadata"] = {**metadata, "package_repository": installed_metadata["package_repository"]}
+        notes.append("The package link was recovered from the installed package with the same model ID and package version.")
+    if not notes:
         return embedding_report(label, summary)
-    report = embedding_report(label, recovered)
-    note = "References recovered from the installed model package; they were not saved with this run."
+    report = embedding_report(label, {**summary, "provenance": recovered_runtime})
     if not version:
-        note += " The original model version was not recorded."
-    return replace(report, warnings=(*report.warnings, note),
+        notes.append("The original package version was not recorded.")
+    return replace(report, warnings=(*report.warnings, *notes),
                    reproducibility_rows=(*report.reproducibility_rows,
                                          ("Reference source", f"Installed model {model.id} {model.version}")))

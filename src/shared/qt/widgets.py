@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from weakref import ref
 
 from PySide6 import QtCore, QtWidgets
+from shiboken6 import isValid
 
 
 def delete_removed_widgets(host: QtWidgets.QWidget, widgets: Sequence[QtWidgets.QWidget]) -> None:
@@ -27,30 +29,63 @@ def require_child(parent: QtWidgets.QWidget, widget_type: type, object_name: str
     return widget
 
 
-def fit_scrolled_dialog_to_contents(dialog: QtWidgets.QDialog, scroll: QtWidgets.QScrollArea) -> None:
-    """Fit the initial form to the screen; later edits preserve the user's size."""
+class _ParameterDialogMinimum(QtCore.QObject):
+    """Include wrapped setup text when calculating the smallest usable window."""
+
+    def __init__(self, dialog, tree):
+        super().__init__(dialog)
+        self._dialog_ref = ref(dialog)
+        self._tree_ref = ref(tree)
+        dialog.installEventFilter(self)
+
+    def refresh(self):
+        dialog_ref = getattr(self, '_dialog_ref', None)
+        tree_ref = getattr(self, '_tree_ref', None)
+        dialog = dialog_ref() if dialog_ref is not None else None
+        tree = tree_ref() if tree_ref is not None else None
+        if dialog is None or tree is None or not isValid(dialog) or not isValid(tree):
+            return
+        layout = dialog.layout()
+        if layout is None:
+            return
+        height = layout.totalHeightForWidth(dialog.width())
+        if height >= 0:
+            # The tree can shrink to its minimum; fixed fields must keep their
+            # wrapped height. QWidget.minimumSizeHint alone omits that wrapping.
+            preferred = max(tree.minimumHeight(), tree.sizeHint().height())
+            minimum = height - preferred + tree.minimumHeight()
+            if dialog.minimumHeight() != minimum:
+                dialog.setMinimumHeight(minimum)
+
+    def eventFilter(self, watched, event):
+        if event.type() in (QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.LayoutRequest):
+            self.refresh()
+        return False
+
+
+def fit_parameter_dialog_to_contents(dialog: QtWidgets.QDialog) -> None:
+    """Fit fixed setup/footer fields around the dialog's only scrolling view."""
     dialog.ensurePolished()
     for layout in reversed(dialog.findChildren(QtWidgets.QLayout)):
         layout.invalidate()
         layout.activate()
-    dialog.layout().activate()
-    margins = dialog.layout().contentsMargins()
-    content_width = dialog.width() - margins.left() - margins.right() - 2 * scroll.frameWidth()
-    form_height = scroll.widget().layout().totalHeightForWidth(content_width)
-    if form_height < 0:
-        form_height = scroll.widget().sizeHint().height()
-    # Ignored viewport size hints must still respect explicit minimum heights,
-    # including wrapped controls at the current width.
-    form_height = max(form_height, scroll.widget().layout().minimumHeightForWidth(content_width))
-    window_height = dialog.layout().totalHeightForWidth(dialog.width())
-    if window_height < 0:
-        window_height = dialog.sizeHint().height()
-    height = window_height + form_height - scroll.sizeHint().height()
-    dialog.resize(dialog.width(), height)
-    if (screen := dialog.screen()) is not None:
-        available = screen.availableGeometry()
-        dialog.resize(min(dialog.width(), available.width() - 40),
-                      min(dialog.height(), available.height() - 80))
+    layout = dialog.layout()
+    layout.activate()
+    screen = dialog.screen()
+    available = screen.availableGeometry() if screen is not None else QtCore.QRect(0, 0, 1200, 900)
+    width = min(dialog.width(), available.width() - 40)
+    height = layout.totalHeightForWidth(width)
+    if height < 0:
+        height = dialog.sizeHint().height()
+    limit = available.height() - 80
+    tree = dialog.findChild(QtWidgets.QTreeWidget, 'tree_parameters')
+    if tree is not None and height > limit:
+        tree.setMinimumHeight(max(96, tree.minimumHeight() - (height - limit)))
+    dialog.resize(width, min(height, limit))
+    if tree is not None:
+        if not hasattr(dialog, '_parameter_dialog_minimum'):
+            dialog._parameter_dialog_minimum = _ParameterDialogMinimum(dialog, tree)
+        dialog._parameter_dialog_minimum.refresh()
 
 
 def initialize_equal_splitter(splitter: QtWidgets.QSplitter) -> None:

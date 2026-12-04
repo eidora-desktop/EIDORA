@@ -18,6 +18,7 @@ from FiguresArea.data_repository import FigureDataRepository, FigureDataCache
 from DiscoveryArea.snapshot_settings import snapshot_component_states
 from DiscoveryArea.slicing import slicer_selection
 from DiscoveryArea.thumbnails.resolver import ThumbnailResolver
+from shared.projection_bounds import projection_reference_bounds, valid_reference_bounds
 
 
 class FigureSnapshotService:
@@ -73,6 +74,10 @@ class FigureSnapshotService:
             )
         states = payload.get("states") if isinstance(payload.get("states"), dict) else {}
         state = self.snapshot_render_state(payload)
+        # Older snapshots also carry complete coordinates; recover their map
+        # before any figure filter, slice, or camera override is applied.
+        if not valid_reference_bounds(state.get("map_reference_bounds")):
+            state["map_reference_bounds"] = projection_reference_bounds(coordinates)
         if self._project is not None:
             from DiscoveryArea.snapshot_provenance import SnapshotMethodsService
             state["methods_report"] = SnapshotMethodsService().load(self._project, snapshot_path).to_payload()
@@ -120,7 +125,8 @@ class FigureSnapshotService:
             metadata_ids = np.asarray(metadata_ids, dtype=np.int64)
             metadata_ids.setflags(write=False)
         return PlotCell(0, 0, coordinates=coordinates, metadata_ids=metadata_ids,
-                        metadata=self.metadata_for_ids(metadata_ids, cancelled=cancelled))
+                        metadata=self.metadata_for_ids(metadata_ids, cancelled=cancelled),
+                        render_state={"map_reference_bounds": projection_reference_bounds(coordinates)})
 
     def prepare_with_overrides(self, path, overrides, *, cancelled=lambda: False):
         from FiguresArea.transform_service import FigureTransformService
@@ -178,6 +184,10 @@ class FigureSnapshotService:
                             data_ref=base.get("data_ref"), point_count=base.get("point_count", 0),
                             render_state=copy.deepcopy(base["state"]))
         FigureDataCache().hydrate(prepared)
+        self._resolve_style_fields(prepared)
+        from FiguresArea.legend_data import capture_categories
+        capture_categories(prepared)
+        base["state"] = copy.deepcopy(prepared.render_state)
         prepared.render_state["snapshot_base"] = base
         prepared.render_state["component_sources"] = {}
         return prepared
@@ -223,6 +233,34 @@ class FigureSnapshotService:
         prepared.render_state["slicer_selection"] = selection
 
     def _prepare_style_metadata(self, cell: PlotCell, *, cancelled, kind=None, frozen_metadata=None) -> None:
+        self._load_style_metadata(cell, cancelled=cancelled, kind=kind, frozen_metadata=frozen_metadata)
+        from FiguresArea.legend_data import capture_categories, capture_ranges, continuous_columns
+        capture_categories(cell)
+        if continuous_columns(cell):
+            self._resolve_style_fields(cell)
+            FigureDataCache().hydrate(cell)
+            capture_ranges(cell)
+
+    def _resolve_style_fields(self, cell: PlotCell) -> None:
+        """Freeze missing field names/types for legacy snapshots before rendering."""
+        styles = [style for channel in ("point_colors", "border")
+                  if isinstance(style := cell.render_state.get("appearance", {}).get(channel), dict)
+                  and style.get("mode") == "continuous"
+                  and ("column_label" not in style or "value_type" not in style)]
+        if not styles or self._project_root is None or not (self._project_root / "metadata" / "metadata.db").exists():
+            return
+        from DiscoveryArea.metadata_access import DiscoveryMetadataAccess
+        from project.domain import Project
+        project = self._project or Project(name=self._project_root.name, root=self._project_root, schema_version=1)
+        access = DiscoveryMetadataAccess(project)
+        columns = {column.name: column for column in access.columns()}
+        for style in styles:
+            column = columns.get(access.canonical_column_name(str(style.get("column") or "")))
+            if column is not None:
+                style.setdefault("value_type", column.value_type)
+                style.setdefault("column_label", column.display_name or column.name)
+
+    def _load_style_metadata(self, cell: PlotCell, *, cancelled, kind=None, frozen_metadata=None) -> None:
         """Freeze resolved Discovery fields used by a style, including group fields."""
         from DiscoveryArea.canvas.style_preparation import color_style_metadata_columns, custom_color_labels
         from DiscoveryArea.filters import filters_from_state_payload, required_filter_columns
@@ -340,6 +378,7 @@ class FigureSnapshotService:
                 prepared.point_count = base.get("point_count", 0)
                 prepared.data_key, prepared.data_sources = "", ()
                 state["snapshot_projection"] = copy.deepcopy(baseline.get("snapshot_projection", {}))
+                state["map_reference_bounds"] = copy.deepcopy(baseline.get("map_reference_bounds"))
                 state["preset_paths"]["discovery"] = baseline.get("preset_paths", {}).get("discovery")
                 state["preset_paths"]["transform"] = None
                 FigureDataCache().hydrate(prepared)
@@ -498,6 +537,7 @@ class FigureSnapshotService:
         projection = payload.get("projection")
         if isinstance(projection, dict):
             state["snapshot_projection"] = copy.deepcopy(projection)
+            state["map_reference_bounds"] = valid_reference_bounds(projection.get("reference_bounds"))
         return state
 
     def snapshot_pinboard_state(self, states: dict[str, Any], *, metadata_ids: list[int]) -> dict[str, Any]:

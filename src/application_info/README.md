@@ -16,6 +16,11 @@ Keep release parsing independent of Qt. Preserve URL/platform validation, reques
 timeouts, and cancellation when changing lookup behavior. The application version
 comes from `eidora_version.py`.
 
+About uses the local `CITATION.cff` for its Paper link, with a background check
+once per session shared with Methods & Citations, independently of app updates. It uses the same bounded citation lookup
+and offline cache as Methods & Citations; see the [citation workflow](../shared/README.md).
+Opening About never starts an application-update check automatically.
+
 The website owns publication and validates available artifacts. The app compares
 numeric versions, accepts explicitly recommended prototype/preview releases,
 and opens fixed eidora.org download and release-note URLs. It does not open

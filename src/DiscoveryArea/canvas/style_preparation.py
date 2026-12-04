@@ -55,6 +55,7 @@ class CanvasStyleResult:
     preview_visibility: np.ndarray
     point_size: float | np.ndarray
     color_value_ranges: Mapping[str, tuple[str, tuple[float, float] | None]] = field(default_factory=dict)
+    metadata_values: Mapping[str, np.ndarray] = field(default_factory=dict)
 
 
 def build_canvas_style(
@@ -181,6 +182,7 @@ def build_canvas_style(
         preview_visibility=np.ascontiguousarray(preview_visibility, dtype=np.float32),
         point_size=point_size,
         color_value_ranges=color_value_ranges,
+        metadata_values=text_values,
     )
 
 
@@ -202,14 +204,12 @@ def required_metadata_columns(
     if str(request.point_style.get("size_mode") or "uniform").lower() == "mapped" and size_column:
         columns.add(size_column)
         numeric.add(size_column)
+    # Appearance still shows border category counts when its width is zero.
+    # Prepare those values here too, so completion never loads metadata on the GUI.
+    border_columns, border_numeric = color_style_metadata_columns(request.border_style)
+    columns.update(border_columns)
+    numeric.update(border_numeric)
     if max(0.0, float(request.border_style.get("width", 0.0))) > 0.0 or str(request.border_style.get("width_mode") or "uniform").lower() == "mapped":
-        border_column = str(request.border_style.get("column") or "").strip()
-        if bool(request.border_style.get("custom")):
-            columns.update(_custom_rule_columns(request.border_style))
-        elif border_column and border_column.lower() not in {"global", "all items", "none"}:
-            columns.add(border_column)
-            if str(request.border_style.get("mode") or "categorical").lower() == "continuous":
-                numeric.add(border_column)
         width_column = str(request.border_style.get("width_column") or "").strip()
         if str(request.border_style.get("width_mode") or "uniform").lower() == "mapped" and width_column:
             columns.add(width_column)

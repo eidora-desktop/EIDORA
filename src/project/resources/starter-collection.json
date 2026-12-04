@@ -1,24 +1,23 @@
 {
   "schema_version": 1,
   "collection_id": "MET_Example",
-  "version": 2,
-  "archive": "MET_Example-v2.zip",
-  "sha256": "0082dab38661c3ba7566ab2ae270aa2c0d23c8fae8f18054a05a695e05ac1951",
-  "archive_bytes": 202148404,
-  "extracted_bytes": 215237803,
-  "url": "https://github.com/eidora-desktop/EIDORA/releases/download/starter-met-v2/MET_Example-v2.zip",
+  "version": 1,
+  "archive": "MET_Example-stable-v1.zip",
+  "sha256": "0e3501ff63bd37be09c679e403fb9bd488f005e48a4f8860b2f009c340b350b5",
+  "archive_bytes": 200034097,
+  "extracted_bytes": 211620153,
+  "url": "https://github.com/eidora-desktop/EIDORA/releases/download/starter-met-stable-v1/MET_Example-stable-v1.zip",
   "counts": {
     "items": 5400,
     "images": 5400,
     "media_links": 5400,
     "thumbnails": 21600,
-    "embedding_runs": 2,
+    "embedding_runs": 1,
     "dimensions": [
-      256,
-      128
+      384
     ],
-    "group_sets": 2,
-    "snapshots": 2,
-    "projections": 2
+    "group_sets": 1,
+    "snapshots": 3,
+    "projections": 3
   }
 }

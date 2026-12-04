@@ -224,16 +224,14 @@ class PreviewAssetRowController(QtCore.QObject):
             return
         self._sizing = True
         try:
+            # Reserve three rows for scrollable details below the header.
+            row_height = self.header.collapsed_height
+            self._body.setFixedHeight(3 * row_height)
+            height = row_height if self._body.isHidden() else 4 * row_height
+            self.widget.setFixedHeight(height)
             self.widget.layout().activate()
             if not self.details.isHidden():
                 self.details.resizeRowsToContents()
-                height = sum(self.details.rowHeight(row) for row in range(self.details.rowCount()))
-                self.details.setFixedHeight(height + 2 * self.details.frameWidth())
-            height = self.header.collapsed_height
-            if not self._body.isHidden():
-                height += self._body.sizeHint().height()
-            self.widget.setMinimumHeight(height)
-            self.widget.resize(self.widget.width(), height)
             if self.item.sizeHint(0).height() != height:
                 self.item.setSizeHint(0, QtCore.QSize(0, height))
                 schedule_row_layout(self.item.treeWidget())

@@ -208,7 +208,7 @@
             <item>
              <widget class="QPushButton" name="button_figure_page">
               <property name="text">
-               <string>Figure</string>
+               <string>Layout</string>
               </property>
               <property name="checkable">
                <bool>true</bool>
@@ -227,7 +227,7 @@
             <item>
              <widget class="QPushButton" name="button_title_page">
               <property name="text">
-               <string>Titles</string>
+               <string>Text</string>
               </property>
               <property name="checkable">
                <bool>true</bool>
@@ -237,6 +237,19 @@
               </property>
               <property name="default">
                <bool>false</bool>
+              </property>
+              <property name="flat">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPushButton" name="button_plot_page">
+              <property name="text">
+               <string>Markers</string>
+              </property>
+              <property name="checkable">
+               <bool>true</bool>
               </property>
               <property name="flat">
                <bool>true</bool>
@@ -262,19 +275,6 @@
               </property>
               <property name="default">
                <bool>false</bool>
-              </property>
-              <property name="flat">
-               <bool>true</bool>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QPushButton" name="button_caption_page">
-              <property name="text">
-               <string>Captions</string>
-              </property>
-              <property name="checkable">
-               <bool>true</bool>
               </property>
               <property name="flat">
                <bool>true</bool>
@@ -351,6 +351,8 @@
              </property>
              <item>
               <widget class="QTreeWidget" name="tree_legend_parameters">
+               <property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOn</enum></property>
+               <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum></property>
                <property name="selectionMode">
                 <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
                </property>
@@ -367,11 +369,11 @@
                 <bool>true</bool>
                </attribute>
                <attribute name="headerStretchLastSection">
-                <bool>true</bool>
+                <bool>false</bool>
                </attribute>
                <column>
                 <property name="text">
-                 <string>Property</string>
+                 <string>Parameter</string>
                 </property>
                </column>
                <column>
@@ -405,6 +407,8 @@
              </property>
              <item>
               <widget class="QTreeWidget" name="tree_figure_parameters">
+               <property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOn</enum></property>
+               <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum></property>
                <property name="selectionMode">
                 <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
                </property>
@@ -421,11 +425,11 @@
                 <bool>true</bool>
                </attribute>
                <attribute name="headerStretchLastSection">
-                <bool>true</bool>
+                <bool>false</bool>
                </attribute>
                <column>
                 <property name="text">
-                 <string>Property</string>
+                 <string>Parameter</string>
                 </property>
                </column>
                <column>
@@ -459,6 +463,8 @@
              </property>
              <item>
               <widget class="QTreeWidget" name="tree_title_parameters">
+               <property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOn</enum></property>
+               <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum></property>
                <property name="selectionMode">
                 <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
                </property>
@@ -475,11 +481,11 @@
                 <bool>true</bool>
                </attribute>
                <attribute name="headerStretchLastSection">
-                <bool>true</bool>
+                <bool>false</bool>
                </attribute>
                <column>
                 <property name="text">
-                 <string>Property</string>
+                 <string>Parameter</string>
                 </property>
                </column>
                <column>
@@ -513,6 +519,8 @@
              </property>
              <item>
               <widget class="QTreeWidget" name="tree_plot_parameters">
+               <property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOn</enum></property>
+               <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum></property>
                <property name="selectionMode">
                 <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
                </property>
@@ -529,65 +537,11 @@
                 <bool>true</bool>
                </attribute>
                <attribute name="headerStretchLastSection">
-                <bool>true</bool>
-               </attribute>
-               <column>
-                <property name="text">
-                 <string>Property</string>
-                </property>
-               </column>
-               <column>
-                <property name="text">
-                 <string>Value</string>
-                </property>
-               </column>
-              </widget>
-             </item>
-            </layout>
-           </widget>
-           <widget class="QWidget" name="panel_caption_page">
-            <property name="surfaceRole" stdset="0">
-             <string>panel</string>
-            </property>
-            <layout class="QVBoxLayout" name="layout_vertical_layout_7">
-             <property name="spacing">
-              <number>6</number>
-             </property>
-             <property name="leftMargin">
-              <number>0</number>
-             </property>
-             <property name="topMargin">
-              <number>0</number>
-             </property>
-             <property name="rightMargin">
-              <number>0</number>
-             </property>
-             <property name="bottomMargin">
-              <number>0</number>
-             </property>
-             <item>
-              <widget class="QTreeWidget" name="tree_caption_parameters">
-               <property name="selectionMode">
-                <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
-               </property>
-               <property name="sizeAdjustPolicy">
-                <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustToContents</enum>
-               </property>
-               <property name="alternatingRowColors">
-                <bool>true</bool>
-               </property>
-               <property name="uniformRowHeights">
                 <bool>false</bool>
-               </property>
-               <attribute name="headerVisible">
-                <bool>true</bool>
-               </attribute>
-               <attribute name="headerStretchLastSection">
-                <bool>true</bool>
                </attribute>
                <column>
                 <property name="text">
-                 <string>Property</string>
+                 <string>Parameter</string>
                 </property>
                </column>
                <column>

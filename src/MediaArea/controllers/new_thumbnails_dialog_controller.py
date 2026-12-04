@@ -14,7 +14,7 @@ from MediaArea.clip_options import PREVIEW_KINDS
 from MediaArea.controllers.preview_parameters_panel_controller import PreviewParametersPanelController
 from shared.qt.ui_loader import load_ui
 from shared.naming import name_error
-from shared.qt.widgets import fit_scrolled_dialog_to_contents, require_child
+from shared.qt.widgets import fit_parameter_dialog_to_contents, require_child
 
 
 class NewThumbnailsDialogController:
@@ -70,8 +70,7 @@ class NewThumbnailsDialogController:
         self._populate()
         self._connect()
         self._refresh()
-        scroll = require_child(self.dialog, QtWidgets.QScrollArea, "scroll_preview_form")
-        fit_scrolled_dialog_to_contents(self.dialog, scroll)
+        fit_parameter_dialog_to_contents(self.dialog)
 
     def exec(self) -> ProcessRequest | None:
         try:

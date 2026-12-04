@@ -16,7 +16,7 @@ def starter_space_text():
     from MainWindow.controllers.storage_dialog_controller import format_bytes
 
     manifest = read_manifest(bundled_resources())
-    return (f"Space needed: {format_bytes(manifest['extracted_bytes'])} "
+    return (f"Space needed: approximately {format_bytes(manifest['extracted_bytes'])} "
             f"({format_bytes(manifest['archive_bytes'] + manifest['extracted_bytes'])} during setup)")
 
 
@@ -50,6 +50,7 @@ def prepare_starter(service, *, recreate=False, raise_on_error=False):
     manager = BackgroundProcessManager(changed=lambda: None)
     def start():
         result.append(executor.submit(install_starter, service, bundled_resources(),
+                                     latest=True,
                                      progress=lambda value,text: updates.put((value,text)),
                                      cancelled=cancel.is_set, **({"recreate": True} if recreate else {})))
     admission = manager.submit(panel='Project', title='Create MET Example', start=start, cancel=cancel.set)

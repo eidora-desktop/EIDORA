@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT/'src'))
 from project.starter_validation import PATH_FIELDS, sha256, validate_collection
 
 
-def prepare(source, output, attribution, *, version, clustering_note=''):
+def prepare(source, output, attribution, *, version, clustering_note='', stable=False):
     if type(version) is not int or version < 1:
         raise ValueError('Use a positive collection version.')
     if output.exists():
@@ -51,7 +51,20 @@ def prepare(source, output, attribution, *, version, clustering_note=''):
                 with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True)) as reader:
                     with closing(sqlite3.connect(destination)) as writer:
                         reader.backup(writer)
-        shutil.copytree(images, staged/'media/media_sources/met_images', ignore=shutil.ignore_patterns('.DS_Store'))
+        image_target = staged/'media/media_sources/met_images'
+        if images != source/'media/media_sources/met_images':
+            shutil.copytree(images, image_target, ignore=shutil.ignore_patterns('.DS_Store'))
+        metadata_sources = {}
+        with closing(sqlite3.connect((source/'metadata/metadata.db').as_uri()+'?mode=ro', uri=True)) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='metadata_sources'").fetchone():
+                for table_id, reference in db.execute('SELECT table_id,source_path FROM metadata_sources'):
+                    original = Path(reference)
+                    original = original if original.is_absolute() else source/original
+                    target = Path('metadata/sources')/table_id/original.name
+                    (staged/target).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(original, staged/target)
+                    metadata_sources[original.resolve()] = target
+        (staged/'project.json').write_text(json.dumps({'name': 'MET_Example', 'schema_version': json.loads((source/'project.json').read_text())['schema_version']})+'\n')
         shutil.copy2(attribution/'README.txt', staged/'COLLECTION_README.txt')
         shutil.copy2(attribution/'field_dictionary.json', staged/'field_dictionary.json')
         if clustering_note:
@@ -65,6 +78,8 @@ def prepare(source, output, attribution, *, version, clustering_note=''):
             if isinstance(value, str) and value and key in PATH_FIELDS:
                 path = Path(value)
                 if path.is_absolute():
+                    if path.resolve() in metadata_sources:
+                        return metadata_sources[path.resolve()].as_posix()
                     if path.is_relative_to(source):
                         return path.relative_to(source).as_posix()
                     if path.is_relative_to(images):
@@ -74,6 +89,17 @@ def prepare(source, output, attribution, *, version, clustering_note=''):
         for path in staged.rglob('*.json'):
             data = json.loads(path.read_text())
             path.write_text(json.dumps(convert(data), indent=2, ensure_ascii=False)+'\n')
+        # Position directory identities must use the same portable scope as the reader.
+        from DiscoveryArea.repository import DiscoveryPinFileRepository
+        positions = staged/'annotations/discovery_pins/positions'
+        for path in list(positions.glob('*/*.json')):
+            scope = json.loads(path.read_text())['discovery_scope']
+            target = positions/DiscoveryPinFileRepository._scope_slug(scope)/path.name
+            if path != target:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.rename(target)
+                if not any(path.parent.iterdir()):
+                    path.parent.rmdir()
         # Saved controls and compositions are release contents, not disposable UI cache.
         for directory in ('presets', 'state'):
             for path in (source/directory).rglob('*'):
@@ -89,6 +115,7 @@ def prepare(source, output, attribution, *, version, clustering_note=''):
                     raise ValueError(f'Saved view payload changed during preparation: {path.name}')
         # Structured fields only; artwork text and URLs are not rewritten.
         path_columns = {
+            'metadata_sources': ['source_path'],
             'embedding_runs': ['artifact_path'], 'embedding_run_inputs': ['absolute_path'],
             'media_sources': ['path'], 'media_assets': ['absolute_path'],
             'thumbnail_variants': ['source_dir'], 'thumbnail_variant_items': ['source_path'],
@@ -128,9 +155,10 @@ def prepare(source, output, attribution, *, version, clustering_note=''):
                 db.commit()
                 db.execute('VACUUM')
         counts = validate_collection(staged)
-        if counts['items'] != 5400 or counts['embedding_runs'] != 2:
+        if counts['items'] != 5400 or counts['embedding_runs'] < 1:
             raise ValueError(f'Unexpected MET contents: {counts}')
-        archive_name = f'MET_Example-v{version}.zip'
+        release_prefix = 'starter-met-stable' if stable else 'starter-met'
+        archive_name = f"MET_Example-{'stable-' if stable else ''}v{version}.zip"
         archive_path = output/archive_name
         temporary_archive = output/f'.{archive_name}.tmp'
         total = 0
@@ -155,7 +183,7 @@ def prepare(source, output, attribution, *, version, clustering_note=''):
         manifest = dict(schema_version=1, collection_id='MET_Example', version=version,
                         archive=archive_path.name, sha256=sha256(archive_path),
                         archive_bytes=archive_path.stat().st_size, extracted_bytes=total,
-                        url=f'https://github.com/eidora-desktop/EIDORA/releases/download/starter-met-v{version}/{archive_name}',
+                        url=f'https://github.com/eidora-desktop/EIDORA/releases/download/{release_prefix}-v{version}/{archive_name}',
                         counts=counts)
         (output/'starter-collection.json').write_text(json.dumps(manifest,indent=2)+'\n')
         print(json.dumps(manifest,indent=2))
@@ -168,6 +196,7 @@ if __name__ == '__main__':
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--attribution',type=Path,required=True)
     parser.add_argument('--version',type=int,required=True)
+    parser.add_argument('--stable', action='store_true', help='Use the stable collection release namespace.')
     parser.add_argument('--clustering-note',default='',help='Provenance note for preserved clustering results in this release copy.')
     args=parser.parse_args()
-    prepare(args.project,args.output,args.attribution,version=args.version,clustering_note=args.clustering_note)
+    prepare(args.project,args.output,args.attribution,version=args.version,clustering_note=args.clustering_note,stable=args.stable)

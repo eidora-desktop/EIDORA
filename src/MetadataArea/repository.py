@@ -303,10 +303,11 @@ class MetadataRepository:
         """Return canonical metadata IDs without materializing metadata values."""
 
         columns = self.list_columns()
-        column = order_by if order_by in {column.name for column in columns} else "id"
+        column = self._sort_column(order_by, {column.name for column in columns})
         order = self._order_expression(column, columns)
         direction = "DESC" if descending else "ASC"
         with closing(self._connect()) as connection, connection:
+            self._attach_sort_source(connection, column)
             rows = connection.execute(f"SELECT id FROM {self.sql_table} ORDER BY {order} {direction}").fetchall()
         return [int(row[0]) for row in rows]
 
@@ -326,7 +327,7 @@ class MetadataRepository:
             raise ValueError("Metadata row offset must be zero or greater.")
 
         column_names = [column.name for column in columns]
-        sort_column = order_by if order_by in column_names else "id"
+        sort_column = self._sort_column(order_by, column_names)
         direction = "DESC" if descending else "ASC"
         select_sql = ", ".join(self._quote_identifier(column) for column in column_names)
         order_sql = self._order_expression(sort_column, columns)
@@ -337,6 +338,7 @@ class MetadataRepository:
             parameters = [limit, offset]
 
         with closing(self._connect()) as connection, connection:
+            self._attach_sort_source(connection, sort_column)
             rows = connection.execute(query, parameters).fetchall()
 
         metadata_rows: list[MetadataRow] = []
@@ -401,10 +403,11 @@ class MetadataRepository:
         if not columns:
             return None
         column_names = [column.name for column in columns]
-        sort_column = order_by if order_by in column_names else "id"
+        sort_column = self._sort_column(order_by, column_names)
         direction = "DESC" if descending else "ASC"
         order_sql = self._order_expression(sort_column, columns)
         with closing(self._connect()) as connection, connection:
+            self._attach_sort_source(connection, sort_column)
             row = connection.execute(
                 f"""
                 SELECT row_offset
@@ -979,7 +982,7 @@ class MetadataRepository:
         column_names = [column.name for column in columns]
         if search_column is not None and search_column not in column_names:
             raise ValueError(f"Unknown metadata search column: {search_column}")
-        sort_column = order_by if order_by in column_names else "id"
+        sort_column = self._sort_column(order_by, column_names)
         direction = "DESC" if descending else "ASC"
         select_sql = ", ".join(self._quote_identifier(column) for column in column_names)
         order_sql = self._order_expression(sort_column, columns)
@@ -994,6 +997,7 @@ class MetadataRepository:
 
         search_matches: list[MetadataSearchMatch] = []
         with closing(self._connect()) as connection, connection:
+            self._attach_sort_source(connection, sort_column)
             cursor = connection.execute(f"SELECT {select_sql} FROM {self.sql_table} ORDER BY {order_sql} {direction}")
             for row_offset, raw_row in enumerate(cursor):
                 matching_columns = tuple(
@@ -1167,7 +1171,22 @@ class MetadataRepository:
             "datetime": "string",
         }.get(str(value_type).lower(), str(value_type).lower())
 
+    def _sort_column(self, requested, names):
+        if self.table_id == 'metadata' and requested.startswith('media:'):
+            return requested
+        return requested if requested in names else 'id'
+
+    @staticmethod
+    def _attach_sort_source(connection, column):
+        if column.startswith('media:'):
+            from MediaArea.item_reference_repository import attach_media
+            if not attach_media(connection):
+                raise ValueError('This media source no longer exists.')
+
     def _order_expression(self, column_name: str, columns: list[MetadataColumn]) -> str:
+        if column_name.startswith("media:"):
+            from MediaArea.item_reference_repository import order_expression
+            return order_expression(column_name)
         quoted = self._quote_identifier(column_name)
         value_type = next((column.value_type.lower() for column in columns if column.name == column_name), "text")
         if column_name == "id":

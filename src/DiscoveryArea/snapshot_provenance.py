@@ -8,7 +8,7 @@ import re
 from DiscoveryArea.provenance import ProjectionProvenanceReportService
 from DiscoveryArea.repository import DiscoveryRepository
 from DiscoveryArea.snapshot_repository import SnapshotRepository
-from DiscoveryArea.settings_provenance import settings_report
+from DiscoveryArea.settings_provenance import settings_report, view_caption
 from EmbeddingsArea.clustering.repository import ClusteringRepository
 from EmbeddingsArea.provenance import clustering_report, saved_embedding_report
 from shared.methods_report import MethodsReport, combine_reports, _value
@@ -51,8 +51,10 @@ class SnapshotMethodsService:
                 except (OSError, ValueError, RuntimeError) as exc:
                     warnings.append(str(exc))
         projection_selection = option.provenance.get("selection", {}) if option else {}
+        projection_caption = reports[0].caption_text()
         states = (snapshot.appearance_state, snapshot.filters_state, snapshot.slicer_state, projection_selection)
-        reports.extend(self.clustering_reports(project, states))
+        clusters = self.clustering_reports(project, states)
+        reports.extend(clusters)
         settings = settings_report(snapshot.name, filters=snapshot.filters_state, slicer=snapshot.slicer_state,
                                    transform=snapshot.projection.transform if snapshot.projection else snapshot.transform_state)
         reports.append(settings)
@@ -62,13 +64,17 @@ class SnapshotMethodsService:
             ("Snapshot item checksum", snapshot.metadata_signature.checksum),
         )))
         report = combine_reports(snapshot.name, reports, warnings=warnings)
-        method = option.provenance.get("method", {}) if option else {}
-        name = method.get("name") or (option.label if option else "saved")
-        caption = f"Items are shown using {name} coordinates."
-        if settings.methods_text:
-            caption += " " + settings.methods_text
+        context = {"projection": projection_caption, "groups": {
+            part.caption_context["group_set_id"]: {
+                "description": part.caption_context["group_description"],
+                "caption": part.caption_context["group_caption"],
+            } for part in clusters if part.caption_context.get("group_set_id")
+        }}
+        caption = view_caption(context, appearance=snapshot.appearance_state, filters=snapshot.filters_state,
+                               slicer=snapshot.slicer_state,
+                               transform=snapshot.projection.transform if snapshot.projection else snapshot.transform_state)
         return replace(report, scope=f"Snapshot: {snapshot.name} at capture",
-                       caption_summary=caption)
+                       caption_summary=caption, caption_context=context)
 
     @staticmethod
     def clustering_reports(project, states) -> list[MethodsReport]:

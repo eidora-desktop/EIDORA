@@ -11,6 +11,7 @@ from shared.qt import file_dialogs
 
 from shared.methods_report import MethodsReport, MethodsReportExporter
 from shared.persistence.atomic_write import write_text_atomic
+from shared.qt.citation_client import CitationClient
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import require_child
 
@@ -34,6 +35,8 @@ class MethodsCitationsDialogController:
         details_browser = require_child(dialog, QtWidgets.QTextBrowser, "browser_report_details")
         button_details = require_child(dialog, QtWidgets.QToolButton, "button_report_details")
         button_bibtex = require_child(dialog, QtWidgets.QPushButton, "button_copy_bibtex")
+        button_methods = require_child(dialog, QtWidgets.QPushButton, "button_copy_methods")
+        button_caption = require_child(dialog, QtWidgets.QPushButton, "button_copy_caption")
         button_save = require_child(dialog, QtWidgets.QPushButton, "button_save_report")
         button_close = require_child(dialog, QtWidgets.QPushButton, "button_close")
         source_panel.setVisible(load_report is not None)
@@ -71,6 +74,7 @@ class MethodsCitationsDialogController:
 
         saved: tuple[Path, Path] | None = None
         load_error = ""
+        citation_client = CitationClient.for_session()
 
         copy_label = button_bibtex.text()
         button_bibtex.setMinimumWidth(button_bibtex.sizeHint().width())
@@ -82,6 +86,10 @@ class MethodsCitationsDialogController:
             button_bibtex.setText(copy_label)
 
         def refresh_preview(*_args) -> None:
+            button_methods.setVisible(report is None or not report.is_reference_only)
+            button_caption.setVisible(report is None or not report.is_reference_only)
+            button_methods.setEnabled(report is not None and bool(report.methods_text))
+            button_caption.setEnabled(report is not None and bool(report.caption_summary))
             for button in (button_bibtex, button_save, button_details):
                 button.setEnabled(report is not None)
             has_details = report is not None and report.has_details
@@ -136,6 +144,20 @@ class MethodsCitationsDialogController:
                 button_bibtex.setText("Copied ✓")
                 copy_feedback_timer.start()
 
+        def copy_prose(*, caption: bool = False) -> None:
+            if report is None:
+                return
+            clipboard = QtGui.QGuiApplication.clipboard()
+            if caption:
+                clipboard.setText(report.caption_text())
+            else:
+                # Qt owns the clipboard's rich-text MIME data. A Python-owned
+                # QMimeData can outlive its wrapper during application shutdown.
+                editor = QtWidgets.QTextEdit()
+                editor.setMarkdown(report.methods_text)
+                editor.selectAll()
+                editor.copy()
+
         def open_link(url: QtCore.QUrl) -> None:
             if url.scheme() == "eidora-reference" and report is not None:
                 try:
@@ -177,7 +199,10 @@ class MethodsCitationsDialogController:
         export_bibtex = export_menu.addAction("BibTeX…")
         button_save.setMenu(export_menu)
         connections = [
+            (citation_client.updated, refresh_preview),
             (button_bibtex.clicked, copy_bibtex),
+            (button_methods.clicked, lambda: copy_prose()),
+            (button_caption.clicked, lambda: copy_prose(caption=True)),
             (copy_feedback_timer.timeout, reset_copy_label),
             (browser.anchorClicked, open_link),
             (export_brief.triggered, lambda: save(brief=True)),
@@ -194,6 +219,7 @@ class MethodsCitationsDialogController:
             signal.connect(slot)
         refresh_preview()
         try:
+            QtCore.QTimer.singleShot(0, dialog, citation_client.check)
             dialog.exec()
         finally:
             copy_feedback_timer.stop()

@@ -8,6 +8,8 @@ from typing import Any
 
 import numpy as np
 
+from shared.projection_bounds import valid_reference_bounds
+
 
 @dataclass(frozen=True)
 class DiscoverySnapshotRefs:
@@ -25,6 +27,7 @@ class DiscoverySnapshotProjection:
     source_fingerprint: str = ""
     arrangement_identity: str = "original"
     transform: dict[str, Any] = field(default_factory=dict)
+    reference_bounds: tuple[float, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -35,6 +38,7 @@ class DiscoverySnapshotProjection:
             "source_fingerprint": self.source_fingerprint,
             "arrangement_identity": self.arrangement_identity or "original",
             "transform": dict(self.transform),
+            "reference_bounds": list(self.reference_bounds),
         }
 
     @classmethod
@@ -54,6 +58,7 @@ class DiscoverySnapshotProjection:
             source_fingerprint=str(payload.get("source_fingerprint") or ""),
             arrangement_identity=str(payload.get("arrangement_identity") or "original"),
             transform=_safe_dict(payload.get("transform")),
+            reference_bounds=valid_reference_bounds(payload.get("reference_bounds")) or (),
         )
 
 

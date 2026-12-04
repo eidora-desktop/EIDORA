@@ -1,4 +1,4 @@
-"""Grouped categorical palette choices, using the gradient preset combo style."""
+"""Categorical palette choices with a separate section for custom palettes."""
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from DiscoveryArea.palettes import PALETTES
@@ -19,14 +19,15 @@ class PalettePickerController(QtCore.QObject):
         combo.setIconSize(QtCore.QSize(100, 14))
         combo.installEventFilter(self)
         self._viewport.installEventFilter(self)
-        for category in ('Established', 'EIDORA', 'Custom'):
-            if combo.count():
-                combo.insertSeparator(combo.count())
-            combo.addItem(category)
-            combo.model().item(combo.count() - 1).setFlags(QtCore.Qt.ItemFlag.NoItemFlags)
-            for identifier, entry in self.palettes.items():
-                if entry['category'] == category:
-                    combo.addItem(f"{entry['label']} ({len(entry['colors'])})", identifier)
+        for identifier, entry in self.palettes.items():
+            if entry['category'] != 'Custom':
+                combo.addItem(f"{entry['label']} ({len(entry['colors'])})", identifier)
+        combo.insertSeparator(combo.count())
+        combo.addItem('Custom')
+        combo.model().item(combo.count() - 1).setFlags(QtCore.Qt.ItemFlag.NoItemFlags)
+        for identifier, entry in self.palettes.items():
+            if entry['category'] == 'Custom':
+                combo.addItem(f"{entry['label']} ({len(entry['colors'])})", identifier)
         combo.activated.connect(self._select)
         self._refresh_icons()
         self.refresh([])

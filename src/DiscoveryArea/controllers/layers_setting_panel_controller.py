@@ -1190,15 +1190,15 @@ class LayersSettingPanelController(UiPanelController):
             spin_opacity = panel.findChild(QtWidgets.QSpinBox, "spin_pin_opacity")
             if spin_opacity is not None:
                 with QtCore.QSignalBlocker(spin_opacity):
-                    spin_opacity.setValue(int(float(style.get("box_opacity", 0.96)) * 100.0))
+                    spin_opacity.setValue(int(float(style["box_opacity"]) * 100.0))
             spin_outline = panel.findChild(QtWidgets.QDoubleSpinBox, "spin_pin_outline_width")
             if spin_outline is not None:
                 with QtCore.QSignalBlocker(spin_outline):
-                    spin_outline.setValue(float(style.get("border_width", 1.0)))
+                    spin_outline.setValue(float(style["border_width"]))
             spin_connector = panel.findChild(QtWidgets.QDoubleSpinBox, "spin_connector_width")
             if spin_connector is not None:
                 with QtCore.QSignalBlocker(spin_connector):
-                    spin_connector.setValue(float(style.get("connector_width", 1.5)))
+                    spin_connector.setValue(float(style["connector_width"]))
             spin_font = panel.findChild(QtWidgets.QSpinBox, "spin_pin_font_size")
             if spin_font is not None:
                 with QtCore.QSignalBlocker(spin_font):

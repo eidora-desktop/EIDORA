@@ -9,6 +9,8 @@ from DiscoveryArea.presets_repository import PresetEntry, PresetRepository
 from shared.qt.item_views import PANEL_ITEM_ROW_HEIGHT, clear_list_items, configure_panel_item_view
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.widgets import require_child
+from shared.qt.name_dialog import NameDialogController
+from shared.qt.thumbnail import square_thumbnail
 
 
 class _SnapshotDragListWidget(QtWidgets.QListWidget):
@@ -39,6 +41,7 @@ class SnapshotSourcesPanelController(UiPanelController):
         self._options_button = require_child(self._widget, QtWidgets.QPushButton, "button_snapshot_sources_options")
         self._size_spin = require_child(self._widget, QtWidgets.QSpinBox, "spin_snapshot_thumbnail_size")
         self._entries: list[PresetEntry] = []
+        self._snapshots_changed_callback = None
         self._snapshot_dir: Path | None = None
         self._watcher = QtCore.QFileSystemWatcher(self._widget)
         self._refresh_timer = QtCore.QTimer(self._widget)
@@ -53,6 +56,8 @@ class SnapshotSourcesPanelController(UiPanelController):
         self._size_spin.valueChanged.connect(self._set_thumbnail_size)
         self._configure_options_menu()
         self._configure_drag_list()
+        self._list.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+        self._list.customContextMenuRequested.connect(self._on_snapshot_context_menu)
 
     def _replace_designer_snapshot_list(self, existing: QtWidgets.QListWidget) -> _SnapshotDragListWidget:
         if isinstance(existing, _SnapshotDragListWidget):
@@ -95,6 +100,8 @@ class SnapshotSourcesPanelController(UiPanelController):
         self._watch_snapshot_dir()
 
     def set_snapshot_entries(self, entries: list[PresetEntry]) -> None:
+        selected = self._list.currentItem()
+        selected_path = selected.data(QtCore.Qt.ItemDataRole.UserRole) if selected is not None else None
         self._entries = list(entries)
         clear_list_items(self._list)
         icon_size = self._list.iconSize()
@@ -116,7 +123,7 @@ class SnapshotSourcesPanelController(UiPanelController):
             )
             self._list.addItem(item)
             self._list.setItemWidget(item, self._build_snapshot_row_widget(entry, pixmap))
-        self._list.setCurrentRow(0)
+        self._list.setCurrentRow(next((i for i, entry in enumerate(entries) if str(entry.path) == selected_path), 0))
 
     def _build_snapshot_row_widget(
         self,
@@ -124,6 +131,9 @@ class SnapshotSourcesPanelController(UiPanelController):
         pixmap: QtGui.QPixmap,
     ) -> QtWidgets.QWidget:
         row = QtWidgets.QWidget(self._list)
+        row.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+        row.customContextMenuRequested.connect(
+            lambda position: self._snapshot_context_menu(entry).exec(row.mapToGlobal(position)))
         layout = QtWidgets.QHBoxLayout(row)
         layout.setContentsMargins(6, 0, 6, 0)
         layout.setSpacing(6)
@@ -151,6 +161,57 @@ class SnapshotSourcesPanelController(UiPanelController):
         layout.addWidget(button)
         return row
 
+    def set_snapshots_changed_callback(self, callback) -> None:
+        self._snapshots_changed_callback = callback
+
+    def _snapshot_context_menu(self, entry: PresetEntry) -> QtWidgets.QMenu:
+        menu = QtWidgets.QMenu(self._list)
+        menu.addAction("Rename…").triggered.connect(lambda: self._rename_snapshot(entry))
+        menu.addAction("Methods && Citations…").triggered.connect(lambda: self._cite_snapshot(entry.path))
+        return menu
+
+    def _on_snapshot_context_menu(self, position) -> None:
+        item = self._list.itemAt(position)
+        if item is not None:
+            path = str(item.data(QtCore.Qt.ItemDataRole.UserRole))
+            entry = next((entry for entry in self._entries if str(entry.path) == path), None)
+            if entry is not None:
+                self._snapshot_context_menu(entry).exec(self._list.viewport().mapToGlobal(position))
+
+    def _rename_selected_snapshot(self) -> None:
+        item = self._list.currentItem()
+        if item is not None:
+            path = str(item.data(QtCore.Qt.ItemDataRole.UserRole))
+            entry = next((entry for entry in self._entries if str(entry.path) == path), None)
+            if entry is not None:
+                self._rename_snapshot(entry)
+
+    def _rename_snapshot(self, entry: PresetEntry) -> None:
+        if self._project is None:
+            return
+        from DiscoveryArea.service import DiscoveryService
+        project = self._project
+
+        def accept(name):
+            if self._project is not project:
+                return "The active project has changed."
+            try:
+                DiscoveryService().rename_snapshot(project, entry.path, name)
+            except (OSError, ValueError) as exc:
+                return str(exc)
+            return None
+
+        name, accepted = NameDialogController(
+            "Rename Snapshot", text=entry.label, accept_text="Rename",
+            existing_names=lambda: [item.label for item in self._entries if item.path != entry.path],
+            normalize=PresetRepository.label_key, on_accept=accept,
+        ).exec()
+        if accepted:
+            self.refresh_snapshots(show_activity=False)
+            if self._snapshots_changed_callback is not None:
+                self._snapshots_changed_callback()
+            self._show_status(f"Renamed snapshot to '{name}'.")
+
     def _cite_selected_snapshot(self) -> None:
         item = self._list.currentItem()
         if item is not None:
@@ -165,6 +226,9 @@ class SnapshotSourcesPanelController(UiPanelController):
         menu = QtWidgets.QMenu(self._options_button)
         action_refresh = menu.addAction("Refresh")
         action_refresh.triggered.connect(self.refresh_snapshots)
+        rename = menu.addAction("Rename…")
+        rename.triggered.connect(self._rename_selected_snapshot)
+        menu.aboutToShow.connect(lambda: rename.setEnabled(self._list.currentItem() is not None))
         cite = menu.addAction("Methods && Citations…")
         cite.triggered.connect(self._cite_selected_snapshot)
         menu.aboutToShow.connect(lambda: cite.setEnabled(self._list.currentItem() is not None))
@@ -207,12 +271,7 @@ class SnapshotSourcesPanelController(UiPanelController):
         if png.exists():
             pix = QtGui.QPixmap(str(png))
             if not pix.isNull():
-                return pix.scaled(
-                    max(1, int(max_edge)),
-                    max(1, int(max_edge)),
-                    QtCore.Qt.AspectRatioMode.KeepAspectRatio,
-                    QtCore.Qt.TransformationMode.SmoothTransformation,
-                )
+                return square_thumbnail(pix, max_edge)
         fallback = QtGui.QPixmap(max(1, int(max_edge)), max(1, int(max_edge)))
         fallback.fill(QtGui.QColor("#d9dde3"))
         return fallback

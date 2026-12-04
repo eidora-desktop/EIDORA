@@ -66,15 +66,15 @@ def saved_plot_defaults(figure_kind: str) -> FigurePlotSettings:
 # All values below are output pixels. The conversion keeps the established
 # renderer/storage contract separate from the new-document presets.
 _STARTING_PROFILES = {
-    'journal': dict(width=1050, height=800, margin=12, spacing=32,
-                    title=42, subtitle=38, labels=34, caption=34, grid=1,
-                    cell=100, gap=16, tick_gap=8, marker=16, pin_line=1),
-    'presentation': dict(width=1920, height=1080, margin=24, spacing=48,
-                         title=64, subtitle=48, labels=40, caption=32, grid=2,
-                         cell=120, gap=24, tick_gap=12, marker=20, pin_line=2),
-    'animation': dict(width=800, height=600, margin=12, spacing=20,
-                      title=28, subtitle=22, labels=18, caption=16, grid=1,
-                      cell=80, gap=12, tick_gap=6, marker=10, pin_line=1),
+    'journal': dict(width=1050, height=800, margin=24, spacing=20,
+                    title=42, subtitle=32, labels=28, legend=18, caption=28, grid=1,
+                    gap=12, legend_gap=12, tick_gap=6, marker=18, bar=12, pin_line=1, box=1),
+    'presentation': dict(width=1920, height=1080, margin=32, spacing=20,
+                         title=30, subtitle=32, labels=16, caption=14, grid=1,
+                         legend=18, gap=12, legend_gap=10, tick_gap=6, marker=18, bar=12, pin_line=1, box=1),
+    'animation': dict(width=800, height=600, margin=16, spacing=16,
+                      title=24, subtitle=32, labels=14, caption=12, grid=1,
+                      legend=18, gap=8, legend_gap=8, tick_gap=4, marker=18, bar=10, pin_line=1, box=0),
 }
 
 
@@ -90,21 +90,28 @@ def default_plot_settings(figure_kind: str) -> FigurePlotSettings:
         'width_mm': profile['width'], 'height_mm': profile['height'],
         'margin_mm': profile['margin'], 'subplot_margin_mm': profile['spacing'],
         'main_title_size': profile['title'], 'subtitle_size': profile['subtitle'],
-        'legend_font_size': profile['labels'], 'tick_label_size': profile['labels'],
-        'main_caption_size': profile['caption'], 'subplot_caption_size': profile['caption'],
+        'legend_font_size': profile['legend'], 'tick_label_size': profile['labels'],
+        'panel_label_size': profile['labels'], 'main_caption_size': profile['caption'], 'subplot_caption_size': profile['caption'],
         'grid_line_width': profile['grid'],
-        'grid_cell_size_mm': profile['cell'],
+        'axis_box_line_width': profile['box'],
         'main_title_margin_mm': profile['gap'], 'subtitle_margin_mm': profile['gap'],
-        'legend_margin_mm': profile['gap'], 'caption_margin_mm': profile['gap'],
+        'legend_margin_mm': profile['legend_gap'], 'caption_margin_mm': profile['gap'],
         'tick_label_margin_pt': profile['tick_gap'],
-        'legend_marker_size': profile['marker'], 'pin_line_width': profile['pin_line'],
+        'legend_marker_size': profile['marker'], 'legend_gradient_thickness': profile['bar'],
+        'legend_scale_margin_mm': profile['legend_gap'], 'pin_line_width': profile['pin_line'],
     }
     converted = {key: value / pixels_per_unit(settings, key) for key, value in pixels.items()}
-    # Reserve the renderer's map-label band, including its two-point safety
-    # padding. Each starting profile has single-letter rows. This leaves the
-    # initial plot at scale 1, so its displayed pixel defaults stay whole.
-    map_band_mm = (converted['tick_label_size'] + converted['tick_label_margin_pt'] + 2) * 25.4 / 72
+    # Keep a generous map-label allowance in the initial style reference.
+    # Rendering measures actual glyphs; profile setup stays free of Matplotlib.
+    grid_mode = 'off' if kind == 'animation' else 'map'
+    map_band_mm = ((converted['tick_label_size'] + converted['tick_label_margin_pt'] + 2) * 25.4 / 72
+                   if grid_mode == 'map' else 0.0)
     return replace(settings, **converted,
         plot_width_mm=converted['width_mm'] - 2 * converted['margin_mm'] - map_band_mm,
         plot_height_mm=converted['height_mm'] - 2 * converted['margin_mm'] - map_band_mm,
-        grid_mode='map', aspect_ratio='fit', point_size_factor_percent=0.0, legend_frame=False)
+        grid_mode=grid_mode, aspect_ratio='fit', point_size_factor_percent=0.0,
+        align_plots=kind != 'journal',
+        legend_frame=False, legend_columns=0, legend_gradient_length_percent=0, layout_mode='compact' if kind == 'journal' else 'comparison',
+        legend_scope='auto', legend_scale_scope='auto', legend_side='auto', legend_scale_side='auto',
+        legend_alignment='center', legend_gradient_tick_count=0, panel_labels_show=False,
+        main_caption_line_spacing=1.2, subplot_caption_line_spacing=1.2, subplot_caption_alignment='left')

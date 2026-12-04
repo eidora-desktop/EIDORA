@@ -9,7 +9,7 @@ import zipfile
 
 from project.service import ProjectService
 from project.starter_validation import sha256
-from project.starter_download import downloaded_archive
+from project.starter_download import downloaded_archive, latest_starter_manifest
 from shared.persistence.json_store import write_json
 
 
@@ -28,11 +28,18 @@ def is_example_collection(root: Path) -> bool:
 
 
 def read_manifest(path):
-    value = json.loads(Path(path).read_text(encoding='utf-8'))
-    if (value.get('schema_version') != 1 or value.get('collection_id') != 'MET_Example'
-            or not isinstance(value.get('version'), int) or value['version'] < 1
-            or len(value.get('sha256', '')) != 64
-            or value.get('archive_bytes', 0) <= 0 or value.get('extracted_bytes', 0) <= 0
+    return validate_manifest(json.loads(Path(path).read_text(encoding='utf-8')))
+
+
+def validate_manifest(value):
+    if (not isinstance(value, dict) or value.get('schema_version') != 1 or value.get('collection_id') != 'MET_Example'
+            or type(value.get('version')) is not int or value['version'] < 1
+            or not isinstance(value.get('sha256'), str)
+            or len(value['sha256']) != 64
+            or any(c not in '0123456789abcdef' for c in value['sha256'])
+            or any(type(value.get(k)) is not int or value[k] <= 0
+                   for k in ('archive_bytes', 'extracted_bytes'))
+            or not isinstance(value.get('archive'), str)
             or Path(value.get('archive', '')).name != value.get('archive')
             or not value['archive'].endswith('.zip')):
         raise ValueError('Invalid starter collection manifest.')
@@ -67,7 +74,7 @@ def workspace_lock(workspace):
 
 
 def install_starter(service: ProjectService, manifest_path: Path, *, progress=lambda value, text: None,
-                    cancelled=lambda: False, recreate=False):
+                    cancelled=lambda: False, recreate=False, latest=False):
     workspace = service.workspace_root
     receipt = workspace / '.starter-collection.json'
     journal = workspace / '.starter-collection-pending.json'
@@ -78,7 +85,10 @@ def install_starter(service: ProjectService, manifest_path: Path, *, progress=la
     with workspace_lock(workspace), ExitStack() as downloads:
         if receipt.exists() and not recreate:
             return None
-        manifest = read_manifest(manifest_path)
+        check()
+        if latest:
+            progress(0, 'Checking the latest MET Example release…')
+        manifest = latest_starter_manifest(cancelled=cancelled) if latest else read_manifest(manifest_path)
         origin = {'collection_id': manifest['collection_id'], 'version': manifest['version'], 'sha256': manifest['sha256']}
         # Recover a completed rename if registration or the receipt write was interrupted.
         if journal.exists():
@@ -102,7 +112,7 @@ def install_starter(service: ProjectService, manifest_path: Path, *, progress=la
         archive_path = Path(manifest_path).parent / manifest['archive']
         progress(0, 'Checking MET Example…')
         check()
-        needs_download = not archive_path.is_file()
+        needs_download = latest or not archive_path.is_file()
         required = manifest['extracted_bytes'] + (manifest['archive_bytes'] if needs_download else 0)
         if shutil.disk_usage(workspace).free < required + 8 * 1024**2:
             raise OSError('Not enough space for MET Example.')
@@ -125,7 +135,7 @@ def install_starter(service: ProjectService, manifest_path: Path, *, progress=la
                 for info in entries:
                     parts = PurePosixPath(info.filename).parts
                     mode = info.external_attr >> 16
-                    if (not parts or parts[0] != 'MET_Example' or '..' in parts
+                    if (info.orig_filename != info.filename or not parts or parts[0] != 'MET_Example' or '..' in parts
                             or '\\' in info.filename or any(':' in part for part in parts)
                             or info.filename.startswith('/') or stat.S_ISLNK(mode)
                             or (stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR))):

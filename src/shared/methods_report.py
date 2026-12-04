@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import hashlib
 import json
 import os
@@ -11,10 +11,13 @@ import tempfile
 from typing import Any, Iterable, Mapping
 
 from shared.bibtex import parse_bibtex
+from shared.paths import application_cache_root
 from shared.persistence.atomic_write import write_text_atomic
 
 
 PROVENANCE_SCHEMA_VERSION = 1
+CITATION_URL = "https://raw.githubusercontent.com/eidora-desktop/EIDORA/main/CITATION.cff"
+MAX_CITATION_BYTES = 64 * 1024
 
 PCA_CITATION: dict[str, object] = {
     "id": "pearson1901pca", "role": "intermediate_method",
@@ -135,6 +138,8 @@ class MethodsReport:
     warnings: tuple[str, ...] = ()
     scope: str = ""
     caption_summary: str | None = None
+    overview_rows: tuple[tuple[str, str], ...] = ()
+    caption_context: dict[str, object] = field(default_factory=dict)
 
     def to_payload(self) -> dict[str, object]:
         return {"schema_version": 1, **asdict(self)}
@@ -152,21 +157,18 @@ class MethodsReport:
                 warnings=tuple(payload.get("warnings", [])),
                 scope=str(payload.get("scope") or ""),
                 caption_summary=payload.get("caption_summary"),
+                overview_rows=tuple(tuple(row) for row in payload.get("overview_rows", [])),
+                caption_context=dict(payload.get("caption_context") or {}),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("The saved methods report is incomplete or unreadable.") from exc
 
-    def _with_notes(self, text: str) -> str:
-        if self.warnings:
-            text += "\n\nProvenance notes: " + " ".join(self.warnings)
-        return text
-
     def brief_text(self) -> str:
-        return self._with_notes(self.methods_text)
+        return plain_report_text(self.methods_text)
 
     def caption_text(self) -> str:
         # Legacy frozen reports have no separate caption; retain their saved prose.
-        return self._with_notes(self.caption_summary or self.methods_text)
+        return plain_report_text(self.methods_text if self.caption_summary is None else self.caption_summary)
 
     def references_text(self) -> str:
         return "\n\n".join(f"{index}. {citation.reference_text()}"
@@ -175,7 +177,7 @@ class MethodsReport:
     def publication_references(self) -> tuple[CitationRecord, ...]:
         """Use EIDORA's preferred citation without rewriting frozen analysis records."""
         return deduplicate_citations(
-            CitationRecord.from_payload(eidora_citation_payload()) if citation.citation_id == "eidora" else citation
+            CitationRecord.from_payload(eidora_citation_payload(current=True)) if citation.citation_id == "eidora" else citation
             for citation in self.references
         )
 
@@ -194,18 +196,25 @@ class MethodsReport:
                              scope=f"{citation.role.replace('_', ' ').capitalize()} reference")
 
     def brief_markdown(self, *, reference_links: bool = False) -> str:
-        lines = ["## Brief methods", "", self.methods_text] if self.methods_text else []
-        if self.caption_summary:
-            lines.extend(["", "## Caption summary", "", self.caption_summary])
-        if self.warnings:
-            lines.extend(["", *[f"> **Provenance warning:** {warning}" for warning in self.warnings]])
+        lines = []
+        if self.overview_rows:
+            lines.extend(["## Analysis overview", ""])
+            lines.extend(f"**{label}:** {value}  " for label, value in self.overview_rows)
         lines.extend(["", "## References", ""])
         citations = self.publication_references()
         for index, citation in enumerate(citations):
             link = f" [Open citation](eidora-reference:{index})" if reference_links and not self.is_reference_only else ""
-            lines.extend([f"{index + 1}. {citation.reference_text()}{link}", ""])
+            role = {"model": "Model", "method": "Algorithm", "algorithm": "Algorithm",
+                    "intermediate_method": "Preparation", "software": "Software"}.get(citation.role, "Reference")
+            lines.extend([f"{index + 1}. **{role}** — {citation.reference_text()}{link}", ""])
         if not citations:
             lines.append("No references were recorded.")
+        if self.methods_text:
+            lines.extend(["", "## Methods text", "", self.methods_text])
+        if self.caption_summary:
+            lines.extend(["", "## Figure caption", "", self.caption_summary])
+        if self.warnings:
+            lines.extend(["", "## Notes to review", "", *[f"> **Provenance warning:** {warning}" for warning in self.warnings]])
         return "\n".join(lines).rstrip() + "\n"
 
     def details_markdown(self) -> str:
@@ -300,8 +309,34 @@ def checksum_payload(payload: object) -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
-def eidora_citation_payload() -> dict[str, object]:
-    """Read the repository citation authority without introducing a runtime dependency."""
+def citation_cache_path() -> Path:
+    return application_cache_root() / "CITATION.cff"
+
+
+def parse_eidora_citation(content: bytes) -> dict[str, object]:
+    import yaml
+
+    try:
+        if len(content) > MAX_CITATION_BYTES:
+            return {}
+        paper = _mapping(_mapping(yaml.safe_load(content.decode("utf-8"))).get("preferred-citation"))
+        if (isinstance(paper.get("title"), str) and paper["title"].strip()
+                and isinstance(paper.get("authors"), list) and paper["authors"]
+                and isinstance(paper.get("url"), str) and paper["url"].startswith("https://")):
+            return paper
+    except (ValueError, yaml.YAMLError, RecursionError):
+        pass
+    return {}
+
+
+def eidora_citation_payload(*, current: bool = False) -> dict[str, object]:
+    """Use the local update for display/export; preserve the bundle for provenance."""
+    if current:
+        try:
+            if preferred := parse_eidora_citation(citation_cache_path().read_bytes()):
+                return {**preferred, "id": "eidora", "role": "software", "required": True}
+        except OSError:
+            pass
     root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
     path = root / "CITATION.cff"
     try:
@@ -390,10 +425,27 @@ def combine_reports(title: str, reports: Iterable[MethodsReport], *, warnings: I
         references=deduplicate_citations(c for part in parts for c in part.references),
         reproducibility_rows=tuple(row for part in parts for row in part.reproducibility_rows),
         warnings=tuple(dict.fromkeys([*warnings, *(w for part in parts for w in part.warnings)])),
-        caption_summary=("\n\n".join(dict.fromkeys(part.caption_summary or part.methods_text for part in parts
-                                                if part.caption_summary or part.methods_text))
-                         if any(part.caption_summary for part in parts) else None),
+        caption_summary=("\n\n".join(dict.fromkeys(part.caption_text() for part in parts if part.caption_text()))
+                         if any(part.caption_summary is not None for part in parts) else None),
+        overview_rows=tuple(dict.fromkeys(row for part in parts for row in part.overview_rows)),
     )
+
+
+def plain_report_text(text: str) -> str:
+    """Copy prose without Markdown link syntax; links remain in report exports."""
+    return re.sub(r"\[([^\]]+)\]\(https?://[^\s)]+\)", r"\1", text)
+
+
+def author_year(citations: Iterable[CitationRecord]) -> str:
+    """Use recorded authors and years only; incomplete references stay in the list."""
+    labels = []
+    for citation in citations:
+        if not citation.authors or not citation.year:
+            continue
+        authors = [name.split(",", 1)[0] for name in citation.authors]
+        name = authors[0] + (" et al." if len(authors) > 2 else f" and {authors[1]}" if len(authors) == 2 else "")
+        labels.append(f"{name}, {citation.year}")
+    return f" ({'; '.join(dict.fromkeys(labels))})" if labels else ""
 
 
 def _report_value(value: object) -> str:

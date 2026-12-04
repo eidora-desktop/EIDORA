@@ -93,6 +93,35 @@
         </widget>
        </item>
        <item>
+        <widget class="QPushButton" name="button_embeddings_area">
+         <property name="text">
+          <string>Embeddings</string>
+         </property>
+         <property name="icon">
+          <iconset>
+           <normaloff>../../shared/icons/material/embeddings.svg</normaloff>../../shared/icons/material/embeddings.svg</iconset>
+         </property>
+         <property name="iconSize">
+          <size>
+           <width>22</width>
+           <height>22</height>
+          </size>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="flat">
+          <bool>true</bool>
+         </property>
+         <property name="iconName" stdset="0">
+          <string>embeddings</string>
+         </property>
+         <attribute name="buttonGroup">
+          <string notr="true">btngroup_components</string>
+         </attribute>
+        </widget>
+       </item>
+       <item>
         <widget class="QPushButton" name="button_metadata_area">
          <property name="text">
           <string>Metadata</string>
@@ -118,35 +147,6 @@
          </property>
          <property name="iconName" stdset="0">
           <string>metadata</string>
-         </property>
-         <attribute name="buttonGroup">
-          <string notr="true">btngroup_components</string>
-         </attribute>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="button_embeddings_area">
-         <property name="text">
-          <string>Embeddings</string>
-         </property>
-         <property name="icon">
-          <iconset>
-           <normaloff>../../shared/icons/material/embeddings.svg</normaloff>../../shared/icons/material/embeddings.svg</iconset>
-         </property>
-         <property name="iconSize">
-          <size>
-           <width>22</width>
-           <height>22</height>
-          </size>
-         </property>
-         <property name="checkable">
-          <bool>true</bool>
-         </property>
-         <property name="flat">
-          <bool>true</bool>
-         </property>
-         <property name="iconName" stdset="0">
-          <string>embeddings</string>
          </property>
          <attribute name="buttonGroup">
           <string notr="true">btngroup_components</string>

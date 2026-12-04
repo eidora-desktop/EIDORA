@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from shared.projection_bounds import projection_reference_bounds
 from PySide6 import QtCore, QtGui, QtQml, QtQuick, QtQuickWidgets, QtWidgets
 
 from DiscoveryArea.canvas.indexing import UniformGridIndex, Viewport, points_in_polygon
@@ -3670,7 +3671,8 @@ class DiscoveryCanvasWidget(QtWidgets.QWidget):
     def showEvent(self, event: QtGui.QShowEvent) -> None:
         super().showEvent(event)
         self._sync_pin_media_geometry()
-        QtCore.QTimer.singleShot(0, self._refresh_after_show)
+        # A workspace can close before the queued refresh is delivered.
+        QtCore.QTimer.singleShot(0, self, self._refresh_after_show)
 
     def _refresh_after_show(self) -> None:
         self._ensure_quick_backend_loaded(force=True)
@@ -4016,20 +4018,7 @@ class DiscoveryCanvasWidget(QtWidgets.QWidget):
         return all(abs(float(a) - float(b)) <= tolerance for a, b in zip(current, default, strict=True))
 
     def _fit_viewport(self) -> tuple[float, float, float, float]:
-        if self._points.size == 0:
-            viewport = (0.0, 1.0, 0.0, 1.0)
-        else:
-            x_min = float(np.min(self._points[:, 0]))
-            x_max = float(np.max(self._points[:, 0]))
-            y_min = float(np.min(self._points[:, 1]))
-            y_max = float(np.max(self._points[:, 1]))
-            if abs(x_max - x_min) < 1e-9:
-                x_max = x_min + 1.0
-            if abs(y_max - y_min) < 1e-9:
-                y_max = y_min + 1.0
-            pad_x = (x_max - x_min) * 0.05
-            pad_y = (y_max - y_min) * 0.05
-            viewport = (x_min - pad_x, x_max + pad_x, y_min - pad_y, y_max + pad_y)
+        viewport = projection_reference_bounds(self._points) or (0.0, 1.0, 0.0, 1.0)
         return self._aspect_normalized_viewport(viewport)
 
     def camera_state(self) -> dict[str, object]:

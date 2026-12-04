@@ -6,7 +6,7 @@ from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import Protocol
 
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from shared.qt import name_dialog
 from DiscoveryArea.presets_repository import PresetRepository
@@ -54,11 +54,45 @@ class FigureSettingsTarget(Protocol):
     ) -> None: ...
 
 
+# The simplified view hides controls only; their values stay active and editable
+# under Advanced. Keep one set of widgets and one settings/persistence path.
+_BASIC_SETTINGS = frozenset({
+    'point_size_factor_percent', 'point_opacity_percent', 'pin_line_width', 'pin_size_factor_percent', 'pin_content',
+    'layout_mode', 'width_mm', 'height_mm', 'rows', 'columns', 'align_plots', 'grid_mode', 'tick_label_size',
+    'main_title_show', 'main_title_size', 'subtitle_show', 'subtitle_size', 'panel_labels_show',
+    'legend_show', 'legend_scope', 'legend_columns', 'legend_font_size',
+    'legend_side', 'legend_scale_side', 'legend_scale_show', 'legend_scale_scope', 'pins_visible',
+    'legend_inside', 'legend_scale_inside', 'legend_alignment', 'legend_scale_alignment',
+    'main_caption_show', 'main_caption_size', 'subplot_caption_show', 'subplot_caption_size',
+})
+
+
+class _GroupDetailsLink(QtWidgets.QLabel):
+    def refresh_text(self):
+        palette = self.palette()
+        # Native dark palettes can retain the unreadable default blue Link role.
+        dark = palette.color(QtGui.QPalette.ColorRole.Window).lightness() < 128
+        color = '#8ab4f8' if dark else palette.color(QtGui.QPalette.ColorRole.Link).name()
+        text = 'show less' if self.property('expanded') else 'advanced'
+        self.setText(f'<a href="toggle" style="color: {color}">{text}</a>')
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QtCore.QEvent.Type.PaletteChange, QtCore.QEvent.Type.StyleChange):
+            self.refresh_text()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh_text()
+
+
 class FigureSettingsPanelController(UiPanelController):
     package = "FiguresArea"
     ui_path = "ui/plot_settings_panel.ui"
 
     def _wire(self) -> None:
+        from FiguresArea.controllers.settings_units import SettingsUnits
+        self._units = SettingsUnits()
         self._active_plot_tab: FigureSettingsTarget | None = None
         self._changed_setting_keys = set()
         self._measurement_completion = None
@@ -94,7 +128,61 @@ class FigureSettingsPanelController(UiPanelController):
             export_button.clicked.connect(self._export_figure)
         self._wire_dynamic_setting_states()
         self._wire_parameter_change_tracking()
+        for kind in ('dimensions', 'fonts'):
+            combo = self._figure_setting_widgets['unit_' + kind]
+            combo.currentIndexChanged.connect(lambda _index, name=kind:
+                self._units.change(name, self._combo_value('unit_' + name), self._figure_setting_widgets, self._output_dpi()))
         self._update_dynamic_setting_states()
+        self._wire_group_details()
+        from shared.qt.item_views import fit_parameter_tree_rows
+        for tree in self._widget.findChildren(QtWidgets.QTreeWidget):
+            fit_parameter_tree_rows(tree)
+        self._update_auto_values()
+
+    def _wire_group_details(self) -> None:
+        for tree in self._widget.findChildren(QtWidgets.QTreeWidget):
+            for index in range(tree.topLevelItemCount()):
+                group = tree.topLevelItem(index)
+                details = [group.child(row) for row in range(group.childCount())
+                           if group.child(row).data(0, QtCore.Qt.ItemDataRole.UserRole) not in _BASIC_SETTINGS]
+                if not details:
+                    continue
+                group.setFirstColumnSpanned(False)
+                link = _GroupDetailsLink(tree)
+                link.setObjectName('link_details_' + group.text(0).lower().replace(' ', '_'))
+                link.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.LinksAccessibleByMouse
+                                             | QtCore.Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+                link.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
+                link.setContentsMargins(0, 0, 6, 0)
+                link.setAccessibleName(group.text(0) + ' options')
+                tree.setItemWidget(group, 1, link)
+                link.linkActivated.connect(lambda _href, rows=details, label=link:
+                    self._set_group_details(rows, label, not label.property('expanded')))
+                self._set_group_details(details, link, False)
+            tree.resizeColumnToContents(0)
+
+    @staticmethod
+    def _set_group_details(rows, link, expanded):
+        link.setProperty('expanded', expanded)
+        link.refresh_text()
+        for row in rows:
+            row.setHidden(not expanded)
+        if expanded:
+            rows[0].parent().setExpanded(True)
+
+    def _update_auto_values(self):
+        getter = getattr(self._active_plot_tab, 'figure_composition', None)
+        if getter is None:
+            return
+        composition = getter()
+        counts = getattr(self._active_plot_tab, 'figure_legend_columns', lambda: {})()
+        resolved = sorted(set(counts.values()))
+        self._figure_setting_widgets['legend_columns'].setSpecialValueText(
+            'Auto → ' + ', '.join(map(str, resolved)) if resolved else 'Auto')
+        if composition.settings.layout_mode == 'compact' and 'height_mm' not in self._changed_setting_keys:
+            size = getattr(self._active_plot_tab, 'plot_canvas_size_px', lambda: None)()
+            if size:
+                self._set_widget_value('height_mm', size[1], output_pixels=True)
 
     def _configure_options_menu(self) -> None:
         button = self._widget.findChild(QtWidgets.QPushButton, "button_figure_settings_options")
@@ -115,7 +203,6 @@ class FigureSettingsPanelController(UiPanelController):
             "button_title_page": "panel_title_page",
             "button_plot_page": "panel_plot_page",
             "button_legend_page": "panel_legend_page",
-            "button_caption_page": "panel_caption_page",
         }
         for button_name, page_name in pages.items():
             button = self._widget.findChild(QtWidgets.QPushButton, button_name)
@@ -144,7 +231,7 @@ class FigureSettingsPanelController(UiPanelController):
             self._widget.findChild(QtWidgets.QTreeWidget, "tree_figure_parameters"),
             self._widget.findChild(QtWidgets.QTreeWidget, "tree_title_parameters"),
             self._widget.findChild(QtWidgets.QTreeWidget, "tree_legend_parameters"),
-            self._widget.findChild(QtWidgets.QTreeWidget, "tree_caption_parameters"),
+            self._widget.findChild(QtWidgets.QTreeWidget, "tree_plot_parameters"),
         ]
         apply_button = self._widget.findChild(QtWidgets.QPushButton, "button_apply_figure_settings")
         enabled = plot_tab is not None
@@ -179,17 +266,31 @@ class FigureSettingsPanelController(UiPanelController):
             "plot": "panel_plot_page",
             "plot_title": "panel_title_page",
             "legend": "panel_legend_page",
-            "caption": "panel_caption_page",
-        }
-        button_names = {
-            "panel_figure_page": "button_figure_page",
-            "panel_title_page": "button_title_page",
-            "panel_plot_page": "button_plot_page",
-            "panel_legend_page": "button_legend_page",
-            "panel_caption_page": "button_caption_page",
+            "caption": "panel_title_page",
+            "subplot_caption": "panel_title_page",
+            "pin": "panel_plot_page",
         }
         page_name = page_names.get(selection_kind, "panel_figure_page")
         self._show_settings_page(page_name)
+        groups = {
+            "main_title": ("tree_title_parameters", "Figure title"),
+            "plot_title": ("tree_title_parameters", "Subplot titles"),
+            "caption": ("tree_title_parameters", "Figure caption"),
+            "subplot_caption": ("tree_title_parameters", "Subplot captions"),
+            "pin": ("tree_plot_parameters", "Pins"),
+        }
+        if selection_kind not in groups:
+            return
+        tree_name, group_name = groups[selection_kind]
+        tree = self._widget.findChild(QtWidgets.QTreeWidget, tree_name)
+        if tree is None:
+            return
+        for index in range(tree.topLevelItemCount()):
+            group = tree.topLevelItem(index)
+            if group.text(0) == group_name:
+                group.setExpanded(True)
+                tree.scrollToItem(group, QtWidgets.QAbstractItemView.ScrollHint.PositionAtTop)
+                break
 
     def _show_settings_page(self, page_name: str) -> None:
         stack = self._widget.findChild(QtWidgets.QStackedWidget, "stack_figure_settings_pages")
@@ -201,7 +302,6 @@ class FigureSettingsPanelController(UiPanelController):
             "panel_title_page": "button_title_page",
             "panel_plot_page": "button_plot_page",
             "panel_legend_page": "button_legend_page",
-            "panel_caption_page": "button_caption_page",
         }
         for button_name in button_names.values():
             button = self._widget.findChild(QtWidgets.QPushButton, button_name)
@@ -218,6 +318,12 @@ class FigureSettingsPanelController(UiPanelController):
         self._figure_setting_widgets.clear()
 
         figure_item = self._add_group_item(tree, "Main Figure")
+        self._add_combo_box(tree, figure_item, 'layout_mode', 'layout', [
+            ('comparison', 'Comparison'), ('compact', 'Compact (auto height)'),
+            ('custom', 'Custom (saved layout)')])
+        self._figure_setting_widgets['layout_mode'].setToolTip(
+            'Comparison uses a fixed page size. Compact calculates the page height. '
+            'Custom retains the earlier layout behavior.')
         self._add_double_spin(tree, figure_item, "width_mm", "final width", suffix=" px", minimum=1.0, maximum=24000.0)
         self._add_double_spin(tree, figure_item, "height_mm", "final height", suffix=" px", minimum=1.0, maximum=24000.0)
         for key in ("width_mm", "height_mm"):
@@ -230,12 +336,20 @@ class FigureSettingsPanelController(UiPanelController):
         )
         self._add_double_spin(tree, figure_item, "margin_mm", "margin", suffix=" px", minimum=0.0, maximum=1000.0, step=0.1)
 
+        units_item = figure_item
+        self._add_combo_box(tree, units_item, 'unit_dimensions', 'dimension units', [('px', 'px'), ('mm', 'mm'), ('in', 'in')])
+        self._add_combo_box(tree, units_item, 'unit_fonts', 'text units', [('px', 'px'), ('pt', 'pt')])
+
         subplot_item = self._add_group_item(tree, "Subplots")
         self._add_spin(tree, subplot_item, "rows", "rows", minimum=1, maximum=24)
         self._add_spin(tree, subplot_item, "columns", "columns", minimum=1, maximum=24)
         for key in ("rows", "columns"):
             self._figure_setting_widgets[key].setToolTip("Reserve all grid cells, including empty ones, inside the final figure")
         self._add_double_spin(tree, subplot_item, "subplot_margin_mm", "spacing", suffix=" px", minimum=0.0, maximum=1000.0, step=0.1)
+        self._add_check_box(tree, subplot_item, 'align_plots', 'align plots')
+        self._figure_setting_widgets['align_plots'].setToolTip(
+            'Reserve common space for outside legends and labels so plot boxes align. '
+            'Use stretch fit for equal plot dimensions.')
 
         plot_item = self._add_group_item(tree, "Axes")
         self._add_double_spin(tree, plot_item, "axis_box_line_width", "box width", minimum=0.0, maximum=1000.0, step=0.1)
@@ -247,24 +361,17 @@ class FigureSettingsPanelController(UiPanelController):
             [("off", "none"), ("lines", "guidelines"), ("map", "map")],
         )
         self._add_double_spin(tree, plot_item, "grid_line_width", "grid width", minimum=0.0, maximum=1000.0, step=0.1)
-        self._add_double_spin(tree, plot_item, "grid_cell_size_mm", "grid cell size", suffix=" px", minimum=0.01, maximum=1000.0)
+        self._add_double_spin(tree, plot_item, "grid_cell_size", "grid cell size", minimum=1.0, maximum=100.0, step=0.1)
+        self._figure_setting_widgets["grid_cell_size"].setToolTip(
+            "Number of cells along the full projection's longest side. Higher values make finer cells. "
+            "The same value keeps cell references consistent across zoom levels and figure sizes."
+        )
         self._add_spin(tree, plot_item, "tick_label_size", "label size", minimum=1, maximum=200)
         self._add_double_spin(tree, plot_item, "tick_label_margin_pt", "label margin", suffix=" px", minimum=0.0, maximum=200.0, step=0.1)
 
-        appearance_item = self._add_group_item(tree, "Appearance")
-        self._add_double_spin(
-            tree,
-            appearance_item,
-            "point_size_factor_percent",
-            "point scale",
-            suffix=" %",
-            minimum=-95.0,
-            maximum=500.0,
-            step=5.0,
-        )
-
         self._populate_title_settings_tree()
         self._populate_legend_settings_tree()
+        self._populate_marker_settings_tree()
         self._populate_caption_settings_tree()
 
         tree.expandAll()
@@ -277,31 +384,85 @@ class FigureSettingsPanelController(UiPanelController):
         tree.clear()
         tree.setColumnCount(2)
         tree.setHeaderLabels(["Parameter", "Value"])
-        legend_item = self._add_group_item(tree, "Legend")
+        shared = self._add_group_item(tree, "Legend")
+        legend_item = self._add_group_item(tree, "Categories")
         self._add_check_box(tree, legend_item, "legend_show", "show")
         self._add_combo_box(
             tree,
             legend_item,
             "legend_scope",
             "scope",
-            [("per_plot", "individual"), ("global", "global")],
+            [("auto", "Auto"), ("per_plot", "Per plot"), ("global", "Shared")],
         )
         self._add_combo_box(
             tree, legend_item, "legend_side", "side",
-            [("left", "left"), ("right", "right"), ("top", "above"), ("bottom", "below")],
+            [("auto", "Auto"), ("left", "left"), ("right", "right"), ("top", "above"), ("bottom", "below")],
         )
         self._add_combo_box(
             tree, legend_item, "legend_alignment", "alignment",
             [("start", "top"), ("center", "middle"), ("end", "bottom")],
         )
-        self._add_check_box(tree, legend_item, "legend_include_point_color", "point color")
-        self._add_check_box(tree, legend_item, "legend_include_border_color", "border color")
-        self._add_check_box(tree, legend_item, "legend_include_shape", "shape")
-        self._add_spin(tree, legend_item, "legend_font_size", "font size", minimum=1, maximum=200)
-        self._add_double_spin(tree, legend_item, "legend_marker_size", "marker size", minimum=0.1, maximum=200.0, step=0.5)
-        self._add_spin(tree, legend_item, "legend_columns", "columns", minimum=1, maximum=24)
-        self._add_check_box(tree, legend_item, "legend_frame", "frame")
+        self._add_check_box(tree, legend_item, 'legend_inside', 'inside plot')
+        self._figure_setting_widgets['legend_inside'].setToolTip(
+            'Place the legend inside its plot; shared legends sit inside the whole grid. Margin becomes an inset.')
+        self._add_check_box(tree, shared, "legend_include_point_color", "point color")
+        self._add_check_box(tree, shared, "legend_include_border_color", "border color")
+        self._add_spin(tree, shared, "legend_font_size", "font size", minimum=1, maximum=200)
+        self._add_check_box(tree, shared, "legend_frame", "frame")
+        self._add_combo_box(tree, shared, 'legend_order', 'stack order', [
+            ('categories_first', 'Categories first'), ('scales_first', 'Color scales first')])
         self._add_double_spin(tree, legend_item, "legend_margin_mm", "margin", suffix=" px", minimum=0.0, maximum=1000.0, step=0.1)
+        categorical = legend_item
+        self._add_double_spin(tree, categorical, "legend_marker_size", "marker size", minimum=0.1, maximum=200.0, step=0.5)
+        self._add_spin(tree, categorical, "legend_columns", "columns", minimum=0, maximum=24)
+        self._figure_setting_widgets['legend_columns'].setSpecialValueText('Auto')
+        self._figure_setting_widgets['legend_columns'].setToolTip(
+            'Auto chooses columns for the available space. A number keeps that column count, up to the number of entries.')
+        gradient = self._add_group_item(tree, "Color scales")
+        self._add_check_box(tree, gradient, "legend_scale_show", "show")
+        self._add_combo_box(tree, gradient, "legend_scale_scope", "scope", [("auto", "Auto"), ("per_plot", "Per plot"), ("global", "Shared")])
+        self._add_combo_box(tree, gradient, "legend_scale_side", "side", [("auto", "Auto"), ("left", "left"), ("right", "right"), ("top", "above"), ("bottom", "below")])
+        self._add_combo_box(tree, gradient, "legend_scale_alignment", "alignment", [("start", "top"), ("center", "middle"), ("end", "bottom")])
+        self._add_check_box(tree, gradient, 'legend_scale_inside', 'inside plot')
+        self._figure_setting_widgets['legend_scale_inside'].setToolTip(
+            'Place the color scale inside its plot; shared scales sit inside the whole grid. Margin becomes an inset.')
+        self._add_double_spin(tree, gradient, "legend_scale_margin_mm", "margin", suffix=" px", minimum=0, maximum=1000)
+        self._add_double_spin(tree, gradient, "legend_gradient_length_percent", "length", suffix=" %", minimum=0, maximum=100)
+        self._figure_setting_widgets['legend_gradient_length_percent'].setSpecialValueText('Auto')
+        self._figure_setting_widgets['legend_gradient_length_percent'].setToolTip(
+            'Auto fits the available legend area. 100% follows the plot edge; shared legends follow the grid edge.')
+        self._add_double_spin(tree, gradient, "legend_gradient_thickness", "thickness", suffix=" px", minimum=1, maximum=200)
+        self._add_check_box(tree, gradient, "legend_gradient_show_label", "show axis label")
+        self._add_spin(tree, gradient, "legend_gradient_tick_count", "tick count", minimum=0, maximum=20)
+        self._figure_setting_widgets["legend_gradient_tick_count"].setSpecialValueText("Auto")
+        self._figure_setting_widgets["legend_gradient_tick_count"].setToolTip(
+            "Auto uses 2–5 ticks according to the scale length and label size. A number keeps your tick count.")
+        self._add_check_box(tree, gradient, "legend_gradient_show_tick_labels", "show tick labels")
+        tree.expandAll()
+        tree.resizeColumnToContents(0)
+
+    def _populate_marker_settings_tree(self) -> None:
+        tree = self._widget.findChild(QtWidgets.QTreeWidget, "tree_plot_parameters")
+        tree.clear()
+        tree.setColumnCount(2)
+        tree.setHeaderLabels(["Parameter", "Value"])
+        points_item = self._add_group_item(tree, "Points")
+        self._add_double_spin(tree, points_item, 'point_opacity_percent', 'opacity',
+                              suffix=' %', minimum=1, maximum=100, step=1)
+        self._figure_setting_widgets['point_opacity_percent'].setDecimals(0)
+        self._figure_setting_widgets['point_opacity_percent'].setToolTip(
+            'Starts from snapshot opacity. Mixed means snapshots differ. Editing applies one opacity to all plots.')
+        self._add_double_spin(
+            tree,
+            points_item,
+            "point_size_factor_percent",
+            "point scale",
+            suffix=" %",
+            minimum=-95.0,
+            maximum=500.0,
+            step=5.0,
+        )
+
         pins_item = self._add_group_item(tree, "Pins")
         self._add_check_box(tree, pins_item, "pins_visible", "show")
         self._add_double_spin(
@@ -314,19 +475,15 @@ class FigureSettingsPanelController(UiPanelController):
             maximum=500.0,
             step=5.0,
         )
-        self._add_check_box(tree, pins_item, "pin_thumbnail_visible", "thumbnail")
+        self._add_combo_box(tree, pins_item, "pin_content", "content", [
+            ("thumbnail", "Thumbnail only"), ("text", "Text only"), ("both", "Both"),
+        ])
         self._add_double_spin(tree, pins_item, "pin_line_width", "line width", minimum=0.0, maximum=100.0, step=0.1)
         tree.expandAll()
-        tree.resizeColumnToContents(0)
 
     def _populate_caption_settings_tree(self) -> None:
-        tree = self._widget.findChild(QtWidgets.QTreeWidget, "tree_caption_parameters")
-        if tree is None:
-            return
-        tree.clear()
-        tree.setColumnCount(2)
-        tree.setHeaderLabels(["Parameter", "Value"])
-        main_caption_item = self._add_group_item(tree, "Main Caption")
+        tree = self._widget.findChild(QtWidgets.QTreeWidget, "tree_title_parameters")
+        main_caption_item = self._add_group_item(tree, "Figure caption")
         self._add_check_box(tree, main_caption_item, "main_caption_show", "show")
         self._add_combo_box(
             tree,
@@ -339,7 +496,7 @@ class FigureSettingsPanelController(UiPanelController):
         self._add_check_box(tree, main_caption_item, "main_caption_justify", "justify")
         self._add_double_spin(tree, main_caption_item, "main_caption_line_spacing", "line spacing", minimum=0.1, maximum=10.0, step=0.1)
 
-        subplot_caption_item = self._add_group_item(tree, "Subplot Captions")
+        subplot_caption_item = self._add_group_item(tree, "Subplot captions")
         self._add_check_box(tree, subplot_caption_item, "subplot_caption_show", "show")
         self._add_combo_box(
             tree,
@@ -370,7 +527,7 @@ class FigureSettingsPanelController(UiPanelController):
         tree.setColumnCount(2)
         tree.setHeaderLabels(["Parameter", "Value"])
 
-        main_title_item = self._add_group_item(tree, "Main Title")
+        main_title_item = self._add_group_item(tree, "Figure title")
         self._add_check_box(tree, main_title_item, "main_title_show", "show")
         self._add_combo_box(
             tree,
@@ -396,7 +553,7 @@ class FigureSettingsPanelController(UiPanelController):
         )
         self._add_spin(tree, main_title_item, "main_title_size", "size", minimum=1, maximum=200)
 
-        subtitle_item = self._add_group_item(tree, "Subplot Titles")
+        subtitle_item = self._add_group_item(tree, "Subplot titles")
         self._add_check_box(tree, subtitle_item, "subtitle_show", "show")
         self._add_combo_box(
             tree,
@@ -421,6 +578,14 @@ class FigureSettingsPanelController(UiPanelController):
             self._font_items(),
         )
         self._add_spin(tree, subtitle_item, "subtitle_size", "size", minimum=1, maximum=200)
+
+        labels_item = self._add_group_item(tree, "Panel Labels")
+        self._add_check_box(tree, labels_item, "panel_labels_show", "show")
+        self._figure_setting_widgets['panel_labels_show'].setToolTip(
+            'Label subplots in reading order. Generated captions use these letters; '
+            'turn off to use row,column references instead.')
+        self._add_spin(tree, labels_item, 'panel_label_size', 'text size', minimum=1, maximum=200)
+        self._add_combo_box(tree, labels_item, 'panel_label_font', 'font', self._font_items())
 
         tree.expandAll()
         tree.resizeColumnToContents(0)
@@ -448,7 +613,7 @@ class FigureSettingsPanelController(UiPanelController):
         step: float = 1.0,
     ) -> None:
         item = QtWidgets.QTreeWidgetItem(parent, [label, ""])
-        spin = MeasurementSpinBox(tree) if key in LOCAL_SIZES else QtWidgets.QDoubleSpinBox(tree)
+        spin = MeasurementSpinBox(tree) if key in LOCAL_SIZES or key == 'point_opacity_percent' else QtWidgets.QDoubleSpinBox(tree)
         spin.setObjectName(f"spin_figure_{key}")
         spin.setRange(minimum, maximum)
         spin.setDecimals(0 if key in PIXEL_SIZES else 2)
@@ -460,6 +625,7 @@ class FigureSettingsPanelController(UiPanelController):
         spin.setSuffix(suffix)
         if key in LOCAL_SIZES:
             spin.setToolTip("Set the exported size for this layout. Layout changes update this value.")
+        item.setData(0, QtCore.Qt.ItemDataRole.UserRole, key)
         tree.setItemWidget(item, 1, spin)
         self._figure_setting_widgets[key] = spin
 
@@ -483,6 +649,7 @@ class FigureSettingsPanelController(UiPanelController):
         spin.setRange(minimum, maximum)
         spin.setSingleStep(1)
         spin.setSuffix(suffix)
+        item.setData(0, QtCore.Qt.ItemDataRole.UserRole, key)
         tree.setItemWidget(item, 1, spin)
         self._figure_setting_widgets[key] = spin
 
@@ -495,7 +662,10 @@ class FigureSettingsPanelController(UiPanelController):
     ) -> None:
         item = QtWidgets.QTreeWidgetItem(parent, [label, ""])
         checkbox = QtWidgets.QCheckBox(tree)
+        from shared.qt.item_views import configure_parameter_checkbox
+        configure_parameter_checkbox(checkbox)
         checkbox.setObjectName(f"checkbox_figure_{key}")
+        item.setData(0, QtCore.Qt.ItemDataRole.UserRole, key)
         tree.setItemWidget(item, 1, checkbox)
         self._figure_setting_widgets[key] = checkbox
 
@@ -516,6 +686,7 @@ class FigureSettingsPanelController(UiPanelController):
             combo.currentIndexChanged.connect(lambda _index, control=combo: self._update_font_tooltip(control))
         for value, text in items:
             combo.addItem(text, value)
+        item.setData(0, QtCore.Qt.ItemDataRole.UserRole, key)
         tree.setItemWidget(item, 1, combo)
         self._figure_setting_widgets[key] = combo
 
@@ -526,10 +697,12 @@ class FigureSettingsPanelController(UiPanelController):
         else:
             settings = self._active_plot_tab.figure_settings()
         self._set_widget_value("width_mm", settings.width_mm)
+        self._set_widget_value("layout_mode", settings.layout_mode)
         self._set_widget_value("height_mm", settings.height_mm)
         self._set_widget_value("aspect_ratio", settings.aspect_ratio == "fit")
         self._set_widget_value("rows", settings.rows)
         self._set_widget_value("columns", settings.columns)
+        self._set_widget_value('align_plots', settings.align_plots)
         self._set_widget_value("margin_mm", settings.margin_mm)
         self._set_widget_value("axis_box_line_width", settings.axis_box_line_width)
         self._set_widget_value("grid_mode", settings.grid_mode)
@@ -541,6 +714,9 @@ class FigureSettingsPanelController(UiPanelController):
         self._set_widget_value("main_title_margin_mm", settings.main_title_margin_mm)
         self._set_widget_value("main_title_font", settings.main_title_font)
         self._set_widget_value("main_title_size", settings.main_title_size)
+        self._set_widget_value("panel_labels_show", settings.panel_labels_show)
+        self._set_widget_value("panel_label_size", settings.panel_label_size)
+        self._set_widget_value("panel_label_font", settings.panel_label_font)
         self._set_widget_value("subtitle_show", settings.subtitle_show)
         self._set_widget_value("subtitle_location", settings.subtitle_location)
         self._set_widget_value("subtitle_alignment", settings.subtitle_alignment)
@@ -549,20 +725,32 @@ class FigureSettingsPanelController(UiPanelController):
         self._set_widget_value("subtitle_size", settings.subtitle_size)
         self._set_widget_value("legend_show", settings.legend_show)
         self._set_widget_value("legend_scope", settings.legend_scope)
+        self._set_widget_value('legend_inside', settings.legend_inside)
         legend_side, legend_alignment = settings.legend_placement
-        self._set_widget_value("legend_side", legend_side)
+        self._set_widget_value("legend_side", settings.legend_side if settings.legend_side == "auto" else legend_side)
         self._set_widget_value("legend_alignment", legend_alignment)
         self._set_widget_value("legend_include_point_color", settings.legend_include_point_color)
         self._set_widget_value("legend_include_border_color", settings.legend_include_border_color)
-        self._set_widget_value("legend_include_shape", settings.legend_include_shape)
         self._set_widget_value("legend_font_size", settings.legend_font_size)
         self._set_widget_value("legend_marker_size", settings.legend_marker_size)
         self._set_widget_value("legend_columns", settings.legend_columns)
+        self._set_widget_value("legend_scale_show", settings.legend_scale_show)
+        self._set_widget_value("legend_scale_scope", settings.legend_scale_scope)
+        self._set_widget_value('legend_scale_inside', settings.legend_scale_inside)
+        self._set_widget_value("legend_scale_side", settings.legend_scale_side)
+        self._set_widget_value("legend_scale_alignment", settings.legend_scale_alignment)
+        self._set_widget_value("legend_scale_margin_mm", settings.legend_scale_margin_mm)
+        self._set_widget_value("legend_order", settings.legend_order)
         self._set_widget_value("legend_frame", settings.legend_frame)
+        self._set_widget_value("legend_gradient_length_percent", settings.legend_gradient_length_percent)
+        self._set_widget_value("legend_gradient_thickness", settings.legend_gradient_thickness)
+        self._set_widget_value("legend_gradient_show_label", settings.legend_gradient_show_label)
+        self._set_widget_value("legend_gradient_tick_count", settings.legend_gradient_tick_count)
+        self._set_widget_value("legend_gradient_show_tick_labels", settings.legend_gradient_show_tick_labels)
         self._set_widget_value("legend_margin_mm", settings.legend_margin_mm)
         self._set_widget_value("pins_visible", settings.pins_visible)
         self._set_widget_value("pin_size_factor_percent", settings.pin_size_factor_percent)
-        self._set_widget_value("pin_thumbnail_visible", settings.pin_thumbnail_visible)
+        self._set_widget_value("pin_content", settings.pin_content)
         self._set_widget_value("pin_line_width", settings.pin_line_width)
         self._set_widget_value("main_caption_show", settings.main_caption_show)
         self._set_widget_value("main_caption_font", settings.main_caption_font)
@@ -575,7 +763,7 @@ class FigureSettingsPanelController(UiPanelController):
         self._set_widget_value("subplot_caption_size", settings.subplot_caption_size)
         self._set_widget_value("subplot_caption_line_spacing", settings.subplot_caption_line_spacing)
         self._set_widget_value("caption_margin_mm", settings.caption_margin_mm)
-        self._set_widget_value("grid_cell_size_mm", settings.grid_cell_size_mm)
+        self._set_widget_value("grid_cell_size", settings.grid_cell_size)
         self._set_widget_value("tick_label_size", settings.tick_label_size)
         self._set_widget_value("tick_label_margin_pt", settings.tick_label_margin_pt)
         self._set_widget_value("point_size_factor_percent", settings.point_size_factor_percent)
@@ -599,10 +787,10 @@ class FigureSettingsPanelController(UiPanelController):
                     value = math.floor(value + 1e-9)
                 if key in FONT_SIZES:
                     import math
-                    widget.setMinimum(math.ceil(pixels_per_unit(settings, key)))
-                widget.setMaximum(max(widget.maximum(), value))
+                    widget.setMinimum(math.ceil(pixels_per_unit(settings, key)) / self._units.factor(key, self._output_dpi()))
+                widget.setMaximum(max(widget.maximum(), value / self._units.factor(key, self._output_dpi())))
             if isinstance(widget, QtWidgets.QDoubleSpinBox):
-                widget.setValue(float(value))
+                widget.setValue(float(value) / self._units.factor(key, self._output_dpi()))
             elif isinstance(widget, QtWidgets.QSpinBox):
                 widget.setValue(int(value))
             elif isinstance(widget, QtWidgets.QCheckBox):
@@ -626,17 +814,32 @@ class FigureSettingsPanelController(UiPanelController):
         getter = getattr(self._active_plot_tab, 'figure_measurements', None)
         measurements = getter() if getter is not None else {}
         settings = self._active_plot_tab.figure_settings() if self._active_plot_tab is not None else FigurePlotSettings()
+        if 'point_opacity_percent' not in self._changed_setting_keys:
+            getter = getattr(self._active_plot_tab, 'figure_composition', None)
+            composition = getter() if getter is not None else None
+            values = []
+            if settings.point_opacity_percent > 0:
+                values = [settings.point_opacity_percent]
+            elif composition is not None:
+                values = [float(cell.render_state.get('appearance', {}).get('point', {}).get('opacity', 1.)) * 100
+                          for cell in composition.plot_cells.values() if not cell.reserved_only]
+            widget = self._figure_setting_widgets['point_opacity_percent']
+            blocked = widget.blockSignals(True)
+            widget.set_measurement(values[0] if values else 100., mixed=len({round(v) for v in values}) > 1)
+            widget.blockSignals(blocked)
         # Adjacent insertion and completed legacy migration can change settings
         # outside this panel. Refresh only controls without a pending user edit.
         for key in {'rows', 'columns', 'width_mm', 'height_mm'} - self._changed_setting_keys:
             self._set_widget_value(key, getattr(settings, key))
         self._update_dynamic_setting_states()
+        self._update_auto_values()
         for key in scaled_sizes(settings) - self._changed_setting_keys:
             widget = self._figure_setting_widgets.get(key)
             values = [value[key] for value in measurements.values() if key in value]
             if key == 'caption_margin_mm' and settings.main_caption_show:
                 values.append(settings.caption_margin_mm * pixels_per_unit(settings, key))
             if isinstance(widget, MeasurementSpinBox) and values:
+                values = [value / self._units.factor(key, self._output_dpi()) for value in values]
                 rounded = {round(value, widget.decimals()) for value in values}
                 blocked = widget.blockSignals(True)
                 widget.setRange(min(widget.minimum(), min(values)), max(widget.maximum(), max(values)))
@@ -735,11 +938,13 @@ class FigureSettingsPanelController(UiPanelController):
         current = self._active_plot_tab.figure_settings() if self._active_plot_tab is not None else FigurePlotSettings()
         proposed = replace(
             current,
+            layout_mode=self._combo_value("layout_mode"),
             width_mm=self._double_value("width_mm"),
             height_mm=self._double_value("height_mm"),
             aspect_ratio="fit" if self._checked_value("aspect_ratio") else "snapshot",
             rows=self._int_value("rows"),
             columns=self._int_value("columns"),
+            align_plots=self._checked_value('align_plots'),
             margin_mm=self._double_value("margin_mm"),
             export_dpi=current.export_dpi,
             axis_box_line_width=self._double_value("axis_box_line_width"),
@@ -753,6 +958,9 @@ class FigureSettingsPanelController(UiPanelController):
             main_title_margin_mm=self._double_value("main_title_margin_mm"),
             main_title_font=self._combo_value("main_title_font"),
             main_title_size=self._int_value("main_title_size"),
+            panel_labels_show=self._checked_value("panel_labels_show"),
+            panel_label_size=self._int_value("panel_label_size"),
+            panel_label_font=self._combo_value("panel_label_font"),
             subtitle_show=self._checked_value("subtitle_show"),
             subtitle_location=self._combo_value("subtitle_location"),
             subtitle_alignment=self._combo_value("subtitle_alignment"),
@@ -761,19 +969,31 @@ class FigureSettingsPanelController(UiPanelController):
             subtitle_size=self._int_value("subtitle_size"),
             legend_show=self._checked_value("legend_show"),
             legend_scope=self._combo_value("legend_scope"),
+            legend_inside=self._checked_value('legend_inside'),
             legend_side=self._combo_value("legend_side"),
             legend_alignment=self._combo_value("legend_alignment"),
             legend_include_point_color=self._checked_value("legend_include_point_color"),
             legend_include_border_color=self._checked_value("legend_include_border_color"),
-            legend_include_shape=self._checked_value("legend_include_shape"),
             legend_font_size=self._int_value("legend_font_size"),
             legend_marker_size=self._double_value("legend_marker_size"),
             legend_columns=self._int_value("legend_columns"),
+            legend_scale_show=self._checked_value("legend_scale_show"),
+            legend_scale_scope=self._combo_value("legend_scale_scope"),
+            legend_scale_inside=self._checked_value('legend_scale_inside'),
+            legend_scale_side=self._combo_value("legend_scale_side"),
+            legend_scale_alignment=self._combo_value("legend_scale_alignment"),
+            legend_scale_margin_mm=self._double_value("legend_scale_margin_mm"),
+            legend_order=self._combo_value("legend_order"),
             legend_frame=self._checked_value("legend_frame"),
+            legend_gradient_length_percent=self._double_value("legend_gradient_length_percent"),
+            legend_gradient_thickness=self._double_value("legend_gradient_thickness"),
+            legend_gradient_show_label=self._checked_value("legend_gradient_show_label"),
+            legend_gradient_tick_count=self._int_value("legend_gradient_tick_count"),
+            legend_gradient_show_tick_labels=self._checked_value("legend_gradient_show_tick_labels"),
             legend_margin_mm=self._double_value("legend_margin_mm"),
             pins_visible=self._checked_value("pins_visible"),
             pin_size_factor_percent=self._double_value("pin_size_factor_percent"),
-            pin_thumbnail_visible=self._checked_value("pin_thumbnail_visible"),
+            pin_content=self._combo_value("pin_content"),
             pin_line_width=self._double_value("pin_line_width"),
             main_caption_show=self._checked_value("main_caption_show"),
             main_caption_font=self._combo_value("main_caption_font"),
@@ -786,10 +1006,11 @@ class FigureSettingsPanelController(UiPanelController):
             subplot_caption_size=self._int_value("subplot_caption_size"),
             subplot_caption_line_spacing=self._double_value("subplot_caption_line_spacing"),
             caption_margin_mm=self._double_value("caption_margin_mm"),
-            grid_cell_size_mm=self._double_value("grid_cell_size_mm"),
+            grid_cell_size=self._double_value("grid_cell_size"),
             tick_label_size=self._int_value("tick_label_size"),
             tick_label_margin_pt=self._double_value("tick_label_margin_pt"),
             point_size_factor_percent=self._double_value("point_size_factor_percent"),
+            point_opacity_percent=self._double_value('point_opacity_percent'),
         )
 
         local = scaled_sizes(proposed) if hasattr(self._active_plot_tab, 'prepare_measurement_edit') else set()
@@ -1011,6 +1232,8 @@ class FigureSettingsPanelController(UiPanelController):
 
     def _wire_parameter_change_tracking(self) -> None:
         for key, widget in self._figure_setting_widgets.items():
+            if key.startswith('unit_'):
+                continue
             changed = lambda *_args, name=key: self._mark_settings_unapplied(name)
             if isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)):
                 widget.valueChanged.connect(changed)
@@ -1023,13 +1246,14 @@ class FigureSettingsPanelController(UiPanelController):
 
     def _mark_settings_unapplied(self, key: str) -> None:
         self._changed_setting_keys.add(key)
+        self._update_auto_values()
         if self._active_plot_tab is not None:
             self._settings_unapplied = True
             self._refresh_action_buttons()
 
     def _refresh_action_buttons(self) -> None:
         has_plot = self._active_plot_tab is not None
-        for name in ('tree_figure_parameters', 'tree_title_parameters', 'tree_legend_parameters', 'tree_caption_parameters'):
+        for name in ('tree_figure_parameters', 'tree_title_parameters', 'tree_legend_parameters', 'tree_plot_parameters'):
             tree = self._widget.findChild(QtWidgets.QTreeWidget, name)
             if tree is not None:
                 tree.setEnabled(has_plot and self._operation is None)
@@ -1141,13 +1365,16 @@ class FigureSettingsPanelController(UiPanelController):
             title = title.replace(character, "_")
         return title or "figure_export"
 
+    def _output_dpi(self):
+        return max(self._active_plot_tab.figure_settings().export_dpi, 36) if self._active_plot_tab is not None else 144
+
     def _double_value(self, key: str) -> float:
         widget = self._figure_setting_widgets[key]
-        return float(widget.value()) if isinstance(widget, QtWidgets.QDoubleSpinBox) else 0.0
+        return float(widget.value()) * self._units.factor(key, self._output_dpi()) if isinstance(widget, QtWidgets.QDoubleSpinBox) else 0.0
 
     def _int_value(self, key: str) -> int:
         widget = self._figure_setting_widgets[key]
-        return float(widget.value()) if key in FONT_SIZES else (int(widget.value()) if isinstance(widget, QtWidgets.QSpinBox) else 0)
+        return self._double_value(key) if key in FONT_SIZES else (int(widget.value()) if isinstance(widget, QtWidgets.QSpinBox) else 0)
 
     def _checked_value(self, key: str) -> bool:
         widget = self._figure_setting_widgets[key]
@@ -1166,19 +1393,21 @@ class FigureSettingsPanelController(UiPanelController):
             widget = self._figure_setting_widgets.get(key)
             if isinstance(widget, QtWidgets.QCheckBox):
                 widget.toggled.connect(self._update_dynamic_setting_states)
-        for key in ("grid_mode", "legend_side"):
+        for key in ("layout_mode", "grid_mode", "legend_side", "legend_scale_side"):
             widget = self._figure_setting_widgets.get(key)
             if isinstance(widget, QtWidgets.QComboBox):
                 widget.currentIndexChanged.connect(self._update_dynamic_setting_states)
 
     def _update_dynamic_setting_states(self) -> None:
+        self._set_setting_enabled("height_mm", self._combo_value_or_default("layout_mode", "custom") != "compact")
         rows = self._int_value_or_default("rows", 1)
         columns = self._int_value_or_default("columns", 1)
         self._set_setting_enabled("subplot_margin_mm", rows > 1 or columns > 1)
+        self._set_setting_enabled('align_plots', rows > 1 or columns > 1)
         grid_mode = self._combo_value_or_default("grid_mode", "off")
         grid_enabled = grid_mode in {"lines", "map"}
         map_enabled = grid_mode == "map"
-        for key in ("grid_line_width", "grid_cell_size_mm"):
+        for key in ("grid_line_width", "grid_cell_size"):
             self._set_setting_enabled(key, grid_enabled)
         for key in ("tick_label_size", "tick_label_margin_pt"):
             self._set_setting_enabled(key, map_enabled)
@@ -1190,6 +1419,7 @@ class FigureSettingsPanelController(UiPanelController):
             self._set_setting_enabled(key, subtitle_enabled)
         alignment = self._figure_setting_widgets["legend_alignment"]
         side = self._combo_value("legend_side")
+        side = "bottom" if side == "auto" else side
         labels = ("left", "center", "right") if side in {"top", "bottom"} else ("top", "middle", "bottom")
         for index, label in enumerate(labels):
             alignment.setItemText(index, label)
@@ -1197,17 +1427,32 @@ class FigureSettingsPanelController(UiPanelController):
         for key in (
             "legend_scope",
             "legend_side",
+            "legend_inside",
             "legend_alignment",
             "legend_include_point_color",
             "legend_include_border_color",
-            "legend_include_shape",
             "legend_font_size",
             "legend_marker_size",
             "legend_columns",
             "legend_frame",
+            "legend_gradient_length_percent",
+            "legend_gradient_thickness",
+            "legend_gradient_show_label",
+            "legend_gradient_tick_count",
+            "legend_gradient_show_tick_labels",
             "legend_margin_mm",
         ):
             self._set_setting_enabled(key, legend_enabled)
+        scale_enabled = self._checked_value_or_default("legend_scale_show", False)
+        for key in self._figure_setting_widgets:
+            if key.startswith(('legend_scale_', 'legend_gradient_')) and key != 'legend_scale_show':
+                self._set_setting_enabled(key, scale_enabled)
+        for key in ('legend_font_size', 'legend_frame', 'legend_include_point_color', 'legend_include_border_color'):
+            self._set_setting_enabled(key, legend_enabled or scale_enabled)
+        alignment = self._figure_setting_widgets['legend_scale_alignment']
+        labels = ('left', 'center', 'right') if self._combo_value('legend_scale_side') in {'top', 'bottom'} else ('top', 'middle', 'bottom')
+        for index, label in enumerate(labels):
+            alignment.setItemText(index, label)
         main_caption_enabled = self._checked_value_or_default("main_caption_show", False)
         for key in ("main_caption_font", "main_caption_size", "main_caption_justify", "main_caption_line_spacing"):
             self._set_setting_enabled(key, main_caption_enabled)

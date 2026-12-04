@@ -7,9 +7,10 @@ from PySide6 import QtCore, QtWidgets
 from EmbeddingsArea.reduction.domain import ReductionRequest
 from EmbeddingsArea.reduction.parameters import METHOD_NAMES, METRICS, maximum_dimensions, storage_estimate, validate_request
 from shared.qt.background_tasks import BackgroundTasks
-from shared.qt.item_views import configure_parameter_checkbox, update_parameter_sections
+from shared.qt.item_views import configure_parameter_checkbox
+from shared.qt.parameter_layout import add_parameter_row, create_parameter_groups, update_parameter_tree
 from shared.qt.ui_loader import load_ui
-from shared.qt.widgets import fit_scrolled_dialog_to_contents, require_child
+from shared.qt.widgets import fit_parameter_dialog_to_contents, require_child
 
 
 def _size(value):
@@ -54,8 +55,7 @@ class ReductionDialogController:
             self.metric.addItem(value.capitalize(), value)
         self.neighbors = self.find(QtWidgets.QSpinBox, "spin_reduction_neighbors")
         self.min_dist = self.find(QtWidgets.QDoubleSpinBox, "spin_reduction_min_dist")
-        self.parameters = self.find(QtWidgets.QTableWidget, "table_basic")
-        self.advanced = self.find(QtWidgets.QTableWidget, "table_advanced")
+        self.parameters = self.find(QtWidgets.QTreeWidget, "tree_parameters")
         self.defaults = self.find(QtWidgets.QPushButton, "button_reduction_defaults")
         self.find(QtWidgets.QLabel, "label_source_title").setText(run.label)
         self.find(QtWidgets.QLabel, "label_source_title").setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -86,7 +86,7 @@ class ReductionDialogController:
             self._inspecting = True
             self._tasks.submit(0, partial(_inspect_source, str(dataset.artifact_path)))
         self._settings_changed()
-        fit_scrolled_dialog_to_contents(self.widget, self.find(QtWidgets.QScrollArea, "scroll_reduction_form"))
+        fit_parameter_dialog_to_contents(self.widget)
 
     def find(self, kind, name):
         return require_child(self.widget, kind, name)
@@ -110,21 +110,15 @@ class ReductionDialogController:
 
     def _install_parameter_editors(self):
         configure_parameter_checkbox(self.incremental)
-        for table, rows in (
-            (self.parameters, (("Dimensions", self.target), ("Distance", self.metric),
+        basic, advanced = create_parameter_groups(self.parameters)
+        self._parameter_rows = {}
+        for group, rows in (
+            (basic, (("Dimensions", self.target), ("Distance", self.metric),
                                ("Neighbors", self.neighbors), ("Minimum distance", self.min_dist))),
-            (self.advanced, (("Incremental PCA", self.incremental),)),
+            (advanced, (("Incremental PCA", self.incremental),)),
         ):
-            table.setColumnCount(2)
-            table.setRowCount(len(rows))
-            table.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-            table.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Stretch)
-            for row, (label, editor) in enumerate(rows):
-                item = QtWidgets.QTableWidgetItem(label + ":")
-                item.setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
-                item.setToolTip(editor.toolTip())
-                table.setItem(row, 0, item)
-                table.setCellWidget(row, 1, editor)
+            for label, editor in rows:
+                self._parameter_rows[editor] = add_parameter_row(group, label, editor, tooltip=editor.toolTip())
         self.find(QtWidgets.QWidget, "panel_reduction_editors").hide()
         controls = (self.method, self.name, self.target, self.metric, self.neighbors,
                     self.min_dist, self.incremental, self.defaults,
@@ -135,12 +129,11 @@ class ReductionDialogController:
     def _method_visibility(self):
         method = self.method.currentData()
         self.incremental.setVisible(method == "pca")
-        self.advanced.setRowHidden(0, method != "pca")
-        self.parameters.setRowHidden(1, method == "pca")
-        self.parameters.setRowHidden(2, method != "umap")
-        self.parameters.setRowHidden(3, method != "umap")
-        update_parameter_sections(self.find(QtWidgets.QScrollArea, "scroll_parameters"),
-                                  (self.parameters, self.advanced))
+        self._parameter_rows[self.incremental].setHidden(method != "pca")
+        self._parameter_rows[self.metric].setHidden(method == "pca")
+        self._parameter_rows[self.neighbors].setHidden(method != "umap")
+        self._parameter_rows[self.min_dist].setHidden(method != "umap")
+        update_parameter_tree(self.parameters)
 
     def _reset_defaults(self, *_):
         self._base_request = ReductionRequest()

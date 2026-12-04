@@ -23,18 +23,6 @@ description = """
 Create Preview Assets to browse your media in Discovery.
 """
 
-[metadata_items]
-title = "Metadata Table"
-description = """
-Import, search and edit your metadata here.
-"""
-
-[metadata_groups]
-title = "Custom Groups"
-description = """
-Find your custom groups and clustering results here.
-"""
-
 [embeddings_models]
 title = "Models & Model Zoo"
 description = """
@@ -45,6 +33,18 @@ Install models from the Model Zoo and run them locally.
 title = "Vector Data & Clustering"
 description = """
 Manage vector data and cluster similar items.
+"""
+
+[metadata_items]
+title = "Metadata Table"
+description = """
+Import, search and edit your metadata here.
+"""
+
+[metadata_groups]
+title = "Groups"
+description = """
+Find your groups and clustering results here.
 """
 
 [discovery_canvas]

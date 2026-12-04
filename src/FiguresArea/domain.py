@@ -18,6 +18,8 @@ class FigurePlotSettings:
     height_mm: float = 70.0
     aspect_ratio: Literal["snapshot", "fit"] = "snapshot"
     layout_version: int = 2
+    layout_mode: str = "custom"
+    align_plots: bool = False
     plot_width_mm: float = 0.0
     plot_height_mm: float = 0.0
     # Minimum measured bands retained when converting a saved per-plot layout.
@@ -40,10 +42,13 @@ class FigurePlotSettings:
     axis_box_line_width: float = 0.0
     grid_mode: Literal["off", "lines", "map"] = "off"
     grid_line_width: float = 0.8
-    grid_cell_size_mm: float = 10.0
+    # Number of reference-map cells along the full projection's longest side.
+    grid_cell_size: float = 10.0
     tick_label_size: float = 10.0
     tick_label_margin_pt: float = 0.0
     point_size_factor_percent: float = 0.0
+    # Zero retains each snapshot's point opacity; manual values are 1–100%.
+    point_opacity_percent: float = 0.0
     point_size: float = 9.0
     point_border_width: float = 0.0
     point_size_override: bool = False
@@ -52,13 +57,17 @@ class FigurePlotSettings:
     main_title_alignment: Literal["left", "center", "right"] = "center"
     main_title_font: str = "DejaVu Sans"
     main_title_size: float = 14.0
+    panel_labels_show: bool = False
+    panel_label_size: float = 10.0
+    panel_label_font: str = "DejaVu Sans"
     subtitle_show: bool = False
     subtitle_location: Literal["top", "left", "right", "bottom"] = "top"
     subtitle_alignment: Literal["left", "center", "right"] = "center"
     subtitle_font: str = "DejaVu Sans"
     subtitle_size: float = 10.0
     legend_show: bool = False
-    legend_scope: Literal["global", "per_plot"] = "per_plot"
+    legend_scope: Literal["auto", "global", "per_plot"] = "per_plot"
+    legend_inside: bool = False
     legend_location: Literal[
         "upper right",
         "upper left",
@@ -76,9 +85,22 @@ class FigurePlotSettings:
     legend_marker_size: float = 8.0
     legend_columns: int = 1
     legend_frame: bool = True
+    legend_order: str = "categories_first"
+    legend_scale_show: bool = False
+    legend_scale_scope: str = "per_plot"
+    legend_scale_inside: bool = False
+    legend_scale_side: str = "right"
+    legend_scale_alignment: str = "center"
+    legend_scale_margin_mm: float = 2.0
+    legend_gradient_length_percent: float = 100.0
+    legend_gradient_thickness: float = 6.0
+    legend_gradient_show_label: bool = True
+    # Zero chooses readable tick density from the rendered scale length.
+    legend_gradient_tick_count: int = 3
+    legend_gradient_show_tick_labels: bool = True
     pins_visible: bool = True
     pin_size_factor_percent: float = 0.0
-    pin_thumbnail_visible: bool = True
+    pin_content: Literal["thumbnail", "text", "both"] = "both"
     pin_line_width: float = 1.5
     main_caption_show: bool = False
     main_caption_font: str = "DejaVu Sans"
@@ -91,10 +113,11 @@ class FigurePlotSettings:
     subplot_caption_size: float = 9.0
     subplot_caption_line_spacing: float = 1.25
 
-    legend_side: Literal["", "left", "right", "top", "bottom"] = ""
+    legend_side: Literal["", "auto", "left", "right", "top", "bottom"] = ""
     legend_alignment: Literal["start", "center", "end"] = "start"
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "grid_cell_size", max(1.0, min(100.0, float(self.grid_cell_size))))
         # Retain the initial design dimensions as the style reference and
         # aspect fallback. Render-only sizing never rewrites these values.
         if self.plot_width_mm <= 0:
@@ -104,6 +127,8 @@ class FigurePlotSettings:
 
     @property
     def legend_placement(self) -> tuple[str, str]:
+        if self.legend_side == "auto":
+            return "bottom", self.legend_alignment
         if self.legend_side:
             return self.legend_side, self.legend_alignment
         vertical, horizontal = self.legend_location.split()
@@ -134,7 +159,10 @@ class FigureElement:
     line_spacing: float = 1.25
     order: int = 0
     auto_text: bool = True
+    caption_generated: bool = False
     rich_text: str | None = None
+    legend_type: str = "all"
+    source_cells: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass

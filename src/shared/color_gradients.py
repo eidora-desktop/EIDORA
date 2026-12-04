@@ -1,11 +1,12 @@
 """Serializable gradients and array color mapping shared by Discovery and Figures.
 
-Qt and Matplotlib stay out of module import/startup. Matplotlib is loaded only
-when a named gradient is sampled; custom/legacy previews need neither library.
+Qt and Matplotlib stay out of module import/startup. ColorBrewer lookups below and
+custom/legacy previews need neither library; other named previews load Matplotlib.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
+from bisect import bisect_left
 from functools import lru_cache
 import math
 import re
@@ -13,11 +14,21 @@ import re
 
 PRESET_GROUPS = {
     "sequential": ("viridis", "cividis", "plasma", "inferno", "magma", "Blues", "YlGnBu", "cubehelix", "gray"),
-    "diverging": ("RdBu", "BrBG", "PuOr", "coolwarm", "berlin", "managua", "vanimo"),
+    "diverging": ("Spectral", "RdYlBu", "RdBu", "BrBG", "PuOr", "coolwarm", "berlin", "managua", "vanimo"),
     "cyclic": ("twilight", "twilight_shifted"),
 }
 PRESET_CATEGORIES = {name: category for category, names in PRESET_GROUPS.items() for name in names}
-DEFAULT_START, DEFAULT_END = "#3b82f6", "#ef4444"
+DEFAULT_PRESET = "Spectral"
+_LEGACY_START, _LEGACY_END = "#3b82f6", "#ef4444"
+# ColorBrewer anchors, matching Matplotlib's 256-entry lookups exactly.
+_COLORBREWER_COLORS = {
+    "Spectral": ("#9e0142", "#d53e4f", "#f46d43", "#fdae61", "#fee08b", "#ffffbf",
+                 "#e6f598", "#abdda4", "#66c2a5", "#3288bd", "#5e4fa2"),
+    "RdYlBu": ("#a50026", "#d73027", "#f46d43", "#fdae61", "#fee090", "#ffffbf",
+                "#e0f3f8", "#abd9e9", "#74add1", "#4575b4", "#313695"),
+    "RdBu": ("#67001f", "#b2182b", "#d6604d", "#f4a582", "#fddbc7", "#f7f7f7",
+              "#d1e5f0", "#92c5de", "#4393c3", "#2166ac", "#053061"),
+}
 
 
 def _number(value, default):
@@ -33,11 +44,20 @@ def _color(value, default):
 
 
 def read_gradient(style: Mapping) -> dict:
-    """Read a new definition or migrate legacy endpoints without changing colors."""
-    start = _color(style.get("gradient_start"), DEFAULT_START)
-    end = _color(style.get("gradient_end"), DEFAULT_END)
+    """Default to Spectral; preserve explicit saved definitions and legacy endpoints."""
+    legacy = "gradient_start" in style or "gradient_end" in style
+    defaults = _COLORBREWER_COLORS[DEFAULT_PRESET]
+    start = _color(style.get("gradient_start"), _LEGACY_START if legacy else defaults[0])
+    end = _color(style.get("gradient_end"), _LEGACY_END if legacy else defaults[-1])
     raw = style.get("gradient")
     raw = raw if isinstance(raw, Mapping) else {}
+    if not raw and not legacy:
+        # Match selecting the preset in the picker: span the field's whole range,
+        # rather than imposing a zero-centered scale on positive-only fields.
+        raw = {"kind": "matplotlib", "name": DEFAULT_PRESET, "category": "sequential", "reverse": False}
+        positions = [i / 8 for i in range(9)]
+        raw["stops"] = [[p, "#" + "".join(f"{round(c * 255):02x}" for c in rgb)]
+                        for p, rgb in zip(positions, sample_gradient(raw, positions))]
     name = raw.get("name")
     preset = raw.get("kind") == "matplotlib" and isinstance(name, str) and name in PRESET_CATEGORIES
     category = raw.get("category", PRESET_CATEGORIES[name] if preset else "sequential")
@@ -85,9 +105,30 @@ def _rgb(color):
     return tuple(int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
 
 
+@lru_cache(maxsize=6)
+def _colorbrewer_lookup(name, reverse):
+    """Build the exact preset preview without initializing plotting at startup."""
+    anchors = [(i * .1, _rgb(color)) for i, color in enumerate(_COLORBREWER_COLORS[name])]
+    if reverse:
+        anchors = [(1 - position, color) for position, color in reversed(anchors)]
+    positions = [position * 255 for position, _ in anchors]
+    colors = [anchors[0][1]]
+    for index in range(1, 255):
+        position = 255 * (index * (1 / 255))
+        upper = bisect_left(positions, position)
+        fraction = (position - positions[upper - 1]) / (positions[upper] - positions[upper - 1])
+        colors.append(tuple(fraction * (b - a) + a
+                            for a, b in zip(anchors[upper - 1][1], anchors[upper][1])))
+    return tuple(colors + [anchors[-1][1]])
+
+
 def sample_gradient(gradient: Mapping, positions) -> list[tuple[float, float, float]]:
     """Sample normalized positions; retain Matplotlib's original lookup behavior."""
     if gradient["kind"] == "matplotlib":
+        if gradient["name"] in _COLORBREWER_COLORS:
+            lookup = _colorbrewer_lookup(gradient["name"], gradient["reverse"])
+            return [(0., 0., 0.) if math.isnan(value) else lookup[min(255, int(max(0., min(1., value)) * 256))]
+                    for value in map(float, positions)]
         return _colormap(gradient["name"], gradient["reverse"])([float(p) for p in positions])[:, :3].tolist()
     stops = gradient["stops"]
     colors = [_rgb(color) for _, color in stops]

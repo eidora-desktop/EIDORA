@@ -24,6 +24,11 @@ projection workflows; `metadata_access.py` supplies cached column-oriented data.
 Keep metadata IDs canonical and arrays aligned. A snapshot restores its complete
 saved state, including disabled controls; absent state must reset previous values.
 Camera bounds and snapshot crop framing are separate concepts.
+Snapshot context menus and panel options offer **Rename…** in Discovery and
+Figures. Names must be nonempty and unique. Renaming changes only the manifest
+display name, keeping its path, preview, coordinates and existing references intact.
+Snapshots also capture the active viewport's logical size and font DPI in the
+pinboard reference frame, allowing Figures to preserve approximate pin proportions.
 
 Tooltip, Pin and Preview rendering choices are scoped to the active projection's
 Item IDs. A generated set is available if it contains a usable preview for at
@@ -83,7 +88,7 @@ Duplicate names within a projection receive `_2`, `_3`, and so on, preserving
 existing areas and their groups.
 Saving a lasso area automatically creates its projection-owned Manual group;
 renaming or editing the area updates that group. Export groups from the Metadata
-workspace. Right-click a polygon to rename or remove it. Overlapping polygons can be chosen through Select Area in
+workspace. Right-click a polygon to Rename Group or Delete Group. Overlapping polygons can be chosen through Select Group in
 their context menu. Areas have no layer
 settings, per-area visibility switches, or manual palette/opacity controls.
 
@@ -92,9 +97,10 @@ with more categories than the ordinary metadata limit. Point and border mappings
 include every present group value and generate extra palette colors as needed.
 
 Categorical metadata colors support up to 60 distinct values. The point, border,
-and conditional color tables use grouped preview pickers: Established contains
-Krzywinski (15 original colors), Okabe–Ito (8), Tol Bright (7), and Tableau 10 (10);
-EIDORA contains Distinct, Vivid, Muted, Pastel, and Web-safe, each with 60 colors.
+and conditional color tables use preview pickers with Vivid first and selected
+by default for new color mappings. Built-in palettes share one list without
+section headings: Vivid, Muted, Pastel, and Web-safe each have 60 colors;
+Krzywinski has 15 original colors, Okabe–Ito 8, Tol Bright 7, and Tableau 10 10.
 Each choice previews its first five colors as square swatches and adds an ellipsis
 for longer palettes. A swatch icon opens the picker; the selected name appears in
 its tooltip and popup. The swatch column header is blank.
@@ -115,9 +121,26 @@ rename” and enables Overwrite; a unique name enables Save to create a new pres
 Unused palette colors are retained, and saving does not reassign table colors.
 Built-in palettes remain unchanged. Other naming dialogs still require unique names.
 
-Published palettes are never padded when selected. EIDORA palettes retain their
-original first 15 colors and extend them by maximizing nearest-color Oklab distance
-within each style's lightness/chroma constraints. Reproduce the stored arrays with
+Published palettes are never padded when selected. EIDORA palettes use CIEDE2000
+color differences with standard unit weights, measured in CIELAB under the sRGB
+D65 white point. Neighboring colors must differ by at least 90 degrees in CIELAB
+hue and meet the style's minimum adjacent color difference. Among these eligible
+candidates, each next color retains at least 90% of the best distance to its nearest
+earlier color; the generator then chooses the greatest contrast to the last color.
+It never silently relaxes the neighbor constraints. This balances separation from
+all previous colors with strong alternation between neighbors, rather than treating
+light and dark versions of the same hue as good neighbors.
+
+Vivid requires HSV saturation of at least 70%, HSV value of at least 85%, and
+CIELAB lightness of at least 48. HSV limits only constrain the visual style; they
+are not the perceptual distance measure. Muted limits chroma, Pastel keeps light
+colors, and Web-safe uses RGB multiples of 51. The offline generator compares 60
+starting candidates distributed across each style's gamut, choosing the highest
+geometric mean of minimum pairwise distances at 5, 10, 15, 20, 30, and 60 colors.
+The configured blue seed only anchors the trial coverage; it need not appear first.
+RGB order breaks exact ties. These style and ordering choices trade some global
+separation for brighter colors and stronger neighbor contrast; they do not guarantee
+globally optimal or colorblind-safe palettes. Reproduce the stored arrays with
 `python automation/extend_categorical_palettes.py`. Automatic assignment retains
 the original Krzywinski prefix, followed by precomputed perceptually separated
 colors; it does not perform palette generation during startup. If a selected
@@ -127,15 +150,26 @@ Custom in its tooltip rather than claiming those colors belong to the published 
 Saved appearances retain their palette choice for new-category assignments, and
 category mappings retain absent labels so filtering or changing projections cannot
 recycle their colors. Only explicit palette selection recolors existing categories.
+Saved colors from earlier palette revisions, including the retired Distinct palette,
+remain intact; a mapping that no longer matches an available preset appears as Custom.
 Sixty is a supported capacity, not a guarantee of perceptual or color-vision accessibility.
 
 Continuous point and border colors are edited directly in Appearance.
+New and reset gradients use the named Spectral preset from red through pale yellow
+and green to blue/purple across the
+field's full numeric range. Explicitly saved custom gradients and legacy endpoints
+retain their colors. The default preview uses the exact Spectral lookup without
+initializing Matplotlib during project startup.
+Spectral, RdYlBu, and RdBu are available under Diverging; Reverse provides their
+opposite directions without separate preset entries.
 The swatch picker separates Sequential, Diverging, Cyclic and Custom maps and
 shows color previews. Picker, Save and Reverse share the row below the editor,
 left of opacity. A Discrete/Gradient selector appears beside the metadata field
 only when both interpretations are available. The three values above the ramp
 show its start, midpoint and end using the current projection's finite values,
-before visibility filtering. Saved diverging centers and cyclic periods retain
+before visibility filtering. Integer metadata fields show rounded integer labels
+and tooltips; float fields retain decimal values. Label rounding does not change
+the underlying gradient scale. Saved diverging centers and cyclic periods retain
 their mapping; reversing colors leaves the numeric scale unchanged. Missing
 or pending ranges display dashes. The ramp and value labels span the editor width;
 right-triangle endpoint handles stay inside its edges, with symmetric interior
@@ -169,12 +203,19 @@ Adding or removing Items updates its points while retaining the positions of
 existing items. Loading it writes no projection or preset; legacy automatic
 coordinates are ignored and do not block metadata replacement. Saved
 snapshots, pins, marked areas, and explicit projections remain real dependencies.
+Snapshot coordinate manifests also record full-projection reference bounds with
+a 5% margin per axis shared with Fit to projection, computed during background saving before any camera crop,
+filter, or slice. Figures uses this invisible reference for its alphanumerical
+map; Discovery has no additional map controls. Window-aspect expansion belongs
+only to the camera and never changes the reference bounds.
 Discovery resolves asset-only analysis IDs through the project registry and can
 load saved coordinates without metadata rows. Missing metadata has empty values.
 
 Projections and snapshots expose **Methods & Citations…** from their menus and
-the project menu. Brief methods and references appear first, with complete
-parameters and reproducibility details in an expandable section. Transform and
+the project menu. A compact analysis overview and labeled model/algorithm/software
+references appear first, followed by separate Methods text and figure captions.
+Copy Methods retains attribution links; Copy Caption omits technical notes.
+Complete parameters and reproducibility details remain expandable. Transform and
 filter panels have no separate methods action; their settings remain in snapshot reports.
 New snapshot captures freeze a methods report alongside their inline filter,
 slicer, and transform settings. Reports include projection/model provenance and
@@ -182,10 +223,11 @@ clustering records referenced by group-set fields. Legacy snapshots show the
 available settings and explicit provenance gaps. `snapshot_provenance.py` owns
 assembly; `settings_provenance.py` reports applied transforms and filter settings
 without evaluating data or loading coordinates.
-New snapshot reports include a short caption summary of the coordinate method
-and applied display settings. It appears as selectable text beside the brief
-methods and references, with provenance warnings visible in the same report.
-Existing frozen reports keep their saved prose.
+New snapshot reports freeze an analysis caption and the meaning of referenced
+clustering fields, alongside the full snapshot caption. Captions name the model,
+projection, visual mappings and applied display settings. Inactive filters and
+transforms do not add prose. Provenance notes stay visible outside copyable text.
+Existing frozen reports keep their saved prose and remain readable.
 
 Hover tooltips show up to 300 characters per metadata value, with an ellipsis
 for longer values. Text wraps within a maximum 360 px section, including URLs

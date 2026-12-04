@@ -31,6 +31,38 @@ its captured view and clear component overrides, retaining figure layout,
 authored titles/captions, and measurement settings. Older plots acquire a reset
 baseline when their snapshot is dropped again.
 
+Snapshot sources offer **Rename…** in their context and panel options menus.
+Renames also refresh Discovery’s snapshot list and preserve snapshot paths and
+assets. Existing Figure plots retain their captured titles and data.
+
+Captions start with a generated paragraph combining frozen analysis facts with the
+plot's current color/size mappings, filters, slicer and coordinate adjustments.
+**generate caption** in the caption editor restores this automatic text after
+manual editing. Authored captions retain their text; generated captions refresh
+when source display settings or panel references change. If saved methods are
+unavailable, the caption stays empty and the editor shows the review note.
+`caption_service.py` assembles captions without loading point data. Captions omit
+ONNX attribution and technical notes, and use one paragraph with automatic line
+wrapping. Review notes appear separately in the editor; older frozen reports
+retain their source-snapshot wording with a reminder to review figure-specific edits.
+
+New figures start with panel labels off. **Text → Panel Labels → show** enables
+bold A, B, C labels just above each plot's top-left corner, in row-major order
+(continuing with AA after Z). Generated captions use these letters when enabled
+and row,column references otherwise. The group's advanced controls expose text
+size and font. Labels reserve space above the plot. Reserved empty slots are
+skipped; a single plot needs no letter. Repeated caption descriptions retain all
+their panel references. Saved label choices and authored captions are preserved.
+
+New snapshots capture the Discovery viewport size and font DPI. Figures uses
+these to scale pin thumbnails, text, padding and borders to the plot's size,
+while retaining saved world-space anchors and the Figure pin-size adjustment.
+Thumbnail dimensions convert from output pixels to Matplotlib points once,
+keeping raster and vector exports consistent. Oversized pin content is reduced
+to fit within the plot dimensions. Older snapshots use the plot content scale
+and the same size limits; resave and drop the snapshot again to capture its
+original viewport proportions.
+
 Captured reset coordinates and metadata use the existing figure-data repository;
 small datasets remain inline. New animation imports keep private immutable sources
 under `state/figure_snapshots/`, so playback, thumbnails, and exports share the
@@ -70,29 +102,117 @@ New figures use the pixel profiles in `template_settings.py`:
 | Starting value (px) | Journal | Presentation | Animation |
 | --- | ---: | ---: | ---: |
 | Page | 1050 × 800 | 1920 × 1080 | 800 × 600 |
-| Outer margin | 12 | 24 | 12 |
-| Plot spacing | 32 | 48 | 20 |
-| Main title | 42 | 64 | 28 |
-| Plot titles | 38 | 48 | 22 |
-| Legend/grid labels | 34 | 40 | 18 |
-| Captions | 34 | 32 | 16 |
-| Title/caption/legend gaps | 16 | 24 | 12 |
-| Tick label gap | 8 | 12 | 6 |
-| Legend markers | 16 | 20 | 10 |
-| Grid line width | 1 | 2 | 1 |
-| Grid cell size | 100 | 120 | 80 |
-| Pin connector width | 1 | 2 | 1 |
+| Outer margin | 24 | 32 | 16 |
+| Plot spacing | 20 | 20 | 16 |
+| Main title | 42 | 30 | 24 |
+| Plot titles | 32 | 32 | 32 |
+| Legend font | 18 | 18 | 18 |
+| Grid labels | 28 | 16 | 14 |
+| Captions | 28 | 14 | 12 |
+| Title/caption gaps | 12 | 12 | 8 |
+| Legend margin | 12 | 10 | 8 |
+| Tick label gap | 6 | 6 | 4 |
+| Legend markers | 18 | 18 | 18 |
+| Color-scale thickness | 12 | 12 | 10 |
+| Axis box width | 1 | 1 | 0 |
+| Grid line width | 1 | 1 | 1 |
+| Pin connector width | 1 | 1 | 1 |
 
-Each starts with one cell and map mode on, with numbered columns and lettered rows.
-Titles, captions, legends and the axis box start hidden, with no extra point
+Text controls initially show pixels, not points. Journal keeps 300 DPI and an
+89 mm-wide page. All profiles start with 18 px legend text and markers, and 32 px
+subtitles. Journal captions and grid labels start at 28 px (6.7 pt). Captions start
+left-aligned with 1.2 line spacing. Category legends start centered below the plot.
+New color scales use Auto ticks: 2, 3 or 5 according to rendered length and label
+size, fewer for short integer ranges, and one for a constant value. Manual tick
+counts remain explicit. Auto columns, compatible legend sharing and scale lengths
+continue to adapt the layout alongside bounded plot-text scaling. Auto columns
+reflow to the final subplot width; shared category keys can use the page width.
+Legends on different edges reserve space independently. Figure-level text respects
+the outer margin in Comparison and Compact layouts.
+
+Each starts with one cell. Journal and Presentation start in map mode, with
+numbered columns and lettered rows; Animation starts with grid mode **none**.
+**grid cell size** is a unitless decimal from 1 to 100 (default 10), with two
+decimal places and 0.1 steps: the number
+of cells along the full projection's longest side. Higher values make finer cells.
+It applies to both map and guidelines modes and is shared by all plots in a figure.
+Snapshots carry Discovery's full-projection fit bounds with its existing 5%
+margin on each axis, before window-aspect expansion. Both use the same bounds
+calculation. The top-left
+corner anchors column 1 and row A; columns count rightward and rows downward.
+Cell spacing uses projection coordinates, independently of camera, filters,
+slices, output dimensions, DPI, and subplot layout. With the same projection and
+grid cell size, a point keeps its cell reference across views. Row/column labels
+appear only when at least 25% of the cell span is visible and that row/column
+contains a plotted point inside the camera crop. Fully hidden filtered points
+do not count; dimmed points still do. Grid lines remain even without labels, and
+remaining addresses are never renumbered. Eligible cropped labels are placed
+at the visible cell center; zooming beyond the reference map
+does not invent negative addresses. Stretch fit can make cells rectangular.
+Discovery can expand its camera to fit the window's aspect ratio; this extra
+space remains outside the map rather than moving its origin. Earlier imported
+plots retain their captured reference. To replace the earlier 1% reference,
+save the snapshot again and re-drop it onto the figure.
+
+Older snapshots and saved plots recover the reference from their complete saved
+coordinates, never from the camera. Transforming or replacing the coordinates
+establishes a new reference; restoring **From snapshot** restores its reference too.
+Changing grid cell size deliberately changes addresses. Old physical cell-size
+settings and overrides are superseded by the default resolution of 10; new figure
+presets save the decimal value separately from pixel measurements.
+
+Titles, captions and legends start hidden; Journal and Presentation have a
+one-pixel axis box. There is no extra point
 scaling applied to imported snapshots. The initial plot design reserves the map
 label bands inside the margins at scale 1, preserving whole-pixel starting values.
-Pixel controls use integer values; layout changes scale the original design and
-round final measurements before fitting and drawing. New animations use 200 ms frames and looping playback;
+Pixel controls use integer values; final measurements are rounded before fitting
+and drawing. New animations use 200 ms frames and looping playback;
 saved timings and the legacy 150 ms fallback remain unchanged.
 `default_plot_settings` applies only to new figures. Repository loading uses
 `saved_plot_defaults`, whose historical fallback values must remain unchanged so
 older documents and partial presets do not inherit the new starting profile.
+
+Figure Settings uses **Layout / Text / Markers / Legend** tabs. Layout contains
+page, subplot and axes settings; Text combines titles, panel labels and captions;
+Markers contains Points and Pins, including pin connector line width and a content
+selector: Thumbnail only, Text only, or Both (the default). Older thumbnail-off
+settings load as Text only. Categories and Color scales remain
+together in Legend. Each settings group shows its basic parameters and a lowercase
+**advanced** right-aligned link in the header's Value column to reveal additional
+options; **show less** hides them again. Groups expand independently and retain their
+view while the panel is open. Groups without additional options need no link.
+Changing visibility or display units does not change settings or mark the figure
+dirty. Parameter rows use the shared native table baseline.
+
+New Journal figures start in **Compact (auto height)**; Presentation and Animation
+start in **Comparison**. Stretch fit is enabled for new figures. Managed layouts
+reduce plot text and content proportionally as cells shrink, down to 75% of the
+chosen design size; figure-level text and legends retain their chosen sizes. **Compact** fits plot proportions
+to the available width and calculates output height without rewriting the saved
+manual height. Impossible content remains visible as overflow. Existing figures default to
+**Custom (saved layout)** and retain the prior layout behavior until changed.
+
+**Figure → Subplots → align plots** reserves common space for outside legends and
+labels. Compact aligns plot edges within each column while keeping row heights
+independent; fixed-page layouts use common decoration bands throughout the grid.
+Stretch fit allows equal plot dimensions. New Comparison templates and saved
+Comparison layouts keep alignment enabled; Compact retains its prior default.
+
+Auto category sharing groups compatible mappings of the same field, allowing
+compatible subsets but separating conflicting mappings. Auto color-scale sharing
+requires matching field, saved gradient definition, numeric type and range.
+Color scales use full opacity and can share across plots with different point opacity.
+Missing numeric summaries prevent sharing until prepared data supplies them.
+Shared incompatible groups remain separate and identify their plots. Resolved
+column counts are shown in the column control; Auto stays saved as Auto.
+When a mixed grid has just one compatible group of a legend type, Auto places
+that group around the whole grid. Distinct groups stay separate; explicit per-plot
+scope remains per plot. Manual positions, columns and scale lengths remain explicit choices.
+Generated legend membership is stored as cell coordinates and survives save/reload.
+
+Legends on the same left/right side stack vertically in the chosen order. The
+first legend's alignment anchors the stack. Auto color-scale length uses remaining
+space; an explicit percentage continues to refer to the full plot/grid edge.
 
 Width and height specify the final exported pixel dimensions, including margins and figure
 elements. `page_layout.py` measures decorations before fitting each plot into
@@ -104,13 +224,19 @@ snapshot baselines retain that ratio through camera preset changes. Older figure
 without this setting also keep the snapshot ratio. Missing or
 invalid camera bounds fall back to the initial plot design ratio. Checked,
 it stretches each plot into its cell after reserving annotation space, without
-changing the camera bounds or cropping additional content. Points, borders, grid
-labels, pins, local titles, captions and legends scale with their plots, with
-editor measurements rounded to whole output pixels before drawing;
-figure-level text and shared legends retain their chosen pixel sizes. Both modes
+changing the camera bounds or cropping additional content. Custom layouts scale
+plot styles with their plots; managed layouts adapt plot styles to available cell space with a 75% minimum scale.
+Figure-level text and all legends retain their chosen pixel sizes. Both modes
 use the same layout for preview, animation frames and exports, and persist in saved
-figures and figure settings presets. A page too small for its
-fixed margins or shared decorations reports a layout error rather than growing.
+figures and figure settings presets. Outside Compact mode, the page keeps its chosen
+output dimensions when decorations do not fit. The editor shows overflowing content directly on the
+panel background, marks the page edge, and displays a notice above the preview. Export
+clips to the page. Plot-and-legend footprints remain separate when rows or
+columns extend beyond the page; an oversized legend must not cover the next plot.
+Pins (thumbnails, text, frames and connectors) remain clipped to their own plot,
+including when that plot extends past the page. Hidden pin portions neither
+enlarge the overflow preview nor accept pointer hits. Only figure decorations
+such as legends, titles, captions and axis labels can extend beyond plot bounds.
 
 State version 7 converts older per-plot dimensions to their measured final page
 size without loading point datasets. The conversion retains the original plot
@@ -127,11 +253,71 @@ as `reserved_only` gaps: they accept plot drops but draw no axes or generated
 annotations until populated.
 
 The settings panel displays actual output pixels for every dimension, margin,
-font and line width, with no resolution control or unit selector. Pixel values
+font and line width, with no export-DPI control or unit selector. Map resolution
+is a unitless count and never participates in pixel scaling. Pixel values
 use whole numbers and one-pixel steps. Values adapt when
 the page or reserved grid changes. Differing output sizes display as Mixed.
 Entering a value sets that pixel size for all plots in the current layout, and
 later layout edits scale it proportionally and round the resulting output sizes.
+Legend fonts, markers, gradient thickness and margins are the exception: they retain their chosen
+output pixel sizes when rows, columns or figure dimensions change, for both
+individual and global legends. Saved local legend overrides remain supported.
+Layout reserves their fixed size; insufficient room produces visible overflow.
+In stretch-fit mode, local legends reduce the plot rectangle without shrinking
+its text and marker scale. Plot styles follow the undecorated cell size; fixed
+legend wrapping must not repeatedly reduce them.
+Legend entries fill each column top-to-bottom, with balanced column lengths
+(for example, 12 entries in five columns use 3/3/2/2/2 rows). Manual counts use
+exactly the requested number of populated columns, up to the number of entries.
+New figures start with **Auto** columns (stored as 0); existing saved manual
+counts remain unchanged. Auto measures wrapped labels against the available
+width, preferring short legends above/below and narrow legends on the sides
+that also fit the available height. Selection is transient and recomputed after
+resizing; it never replaces the saved Auto/manual choice. Impossible manual
+layouts retain visible overflow, with guidance to try Auto or increase page size.
+A category legend wider/taller than its slot does not collapse the plot along
+that edge in an attempt to fit an impossible manual layout. Shared legends use the
+available page width, including marker, frame and column spacing when wrapping
+labels. Categorical border-color entries appear only for positive-width,
+multicolor borders. Global/uniform
+borders and mappings that assign the same color to every category add no legend key.
+Continuous fill and border colors use labeled gradient scales with numeric values,
+never the inactive categorical mapping retained in an appearance preset. Scales
+use the same saved gradient, opacity and metadata range as the plotted points,
+including reversed, diverging, cyclic and legacy endpoint gradients. Shared
+legends merge identical scales; distinct scales for the same field retain plot
+labels. Snapshot preparation retains small numeric range summaries so measurement
+edits do not need point datasets. Older saved figures recover these summaries
+during rendering. Preview, PNG and vector exports use the same measured legends.
+The Legend table has Categories and Color scales groups, each with its
+own show, scope, side, alignment and margin controls. Font, frame and color-channel
+selection remain shared. Categories retain columns and marker size; Color scales
+retain adaptive length, thickness and tick controls. Both types reserve their own
+layout space, including when placed on the same side. The obsolete shape checkbox
+is hidden; saved legacy shape mappings remain readable. Canvas interactions are unchanged.
+Each group also offers **inside plot**: side and alignment place the legend inside
+its plot, and margin becomes an inset. Shared legends use the whole plot-grid
+bounds. Inside legends overlay content without reserving outside space; oversized
+legends remain visible for adjustment. Inside and outside stacks are independent.
+Gradient bars are vertical on the left/right and horizontal above/below.
+Length is adaptive: 100% matches the actual plot edge, or the complete plot-grid
+edge for a global legend; shorter percentages follow the selected alignment.
+Thickness stays in output pixels (12 px by default). Axis-label and numeric
+tick-label visibility are independent; tick count includes both endpoints
+(2–20, default 3). Constant ranges show one value. Vertical scales increase
+from bottom to top; reversing a gradient reverses its colors, not its values.
+Tick labels follow the saved field type: integer fields use Discovery’s rounded
+integer labels, while float fields retain fractional values. Right-side axis
+titles read top-to-bottom; left-side titles read bottom-to-top.
+Scale titles use the readable field label captured with the snapshot, while the
+stable field ID still selects the data. Preparation resolves missing labels in
+older snapshots from the project metadata catalog. Explicit Figure scale-title
+edits take precedence; shared legends use the same resolved title.
+Overflow previews reuse Matplotlib's crop transform and keep interaction geometry
+in output-page coordinates. Point tiles and partial-page updates are bypassed
+when the display transform makes their cached rectangles invalid. Only oversized
+editor bitmaps are downsampled (at most 16 million pixels and 8192 per side);
+saved sizes and export resolution remain unchanged.
 Positive strokes remain at least one pixel; text respects Matplotlib's minimum
 font size, rounded up to a whole pixel. Older presets' pending size edits
 also apply to all plots; existing saved per-cell sizes remain intact until edited.
@@ -452,3 +638,12 @@ Burst peak RSS was 869 versus 863 MiB; maximum GUI heartbeat gaps stayed under
 combined, with a 508 ms median final-view wait and a 13 ms maximum heartbeat gap.
 That wait includes an already-running request, which is deliberately not interrupted.
 These runs skip transformation warmup and surrounding project panels/autosave.
+
+Display units are under Main Figure → show more.... Category legends have no heading.
+Click a color scale on the canvas to rename its axis label, initially the metadata
+field name. Labels persist with their source plots through scope changes and saves.
+Subplot captions reserve the bottom tick-label band in addition to their chosen gap.
+Checkboxes use the shared parameter-table styling and hit area.
+
+Individual subplot captions omit panel references. The global generated caption
+uses letters when panel labels are enabled and row,column references otherwise.

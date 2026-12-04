@@ -34,8 +34,16 @@ context and infer it for canonical EIDORA database locations. Existing absolute
 external-media paths remain supported. Source IDs and item identities never
 change when a portable project moves.
 
-`starter_download.py` downloads the pinned public GitHub asset into a temporary workspace
-folder, verifies its size/checksum, and deletes the ZIP after extraction or failure.
+`starter_download.py` discovers the highest published `starter-met-stable-vN`
+release on GitHub for every Create MET Example action. It ignores application
+releases, prototypes, drafts and prereleases, reads that release's manifest, and
+checks its archive name, size and checksum against the release assets. A failed
+lookup or incomplete newest release reports an error instead of falling back.
+The archive downloads into a temporary workspace folder; its size/checksum are
+verified and the ZIP is deleted after extraction or failure. The bundled manifest
+provides a storage estimate only for this UI workflow. Disk-space checks and
+installation receipts use the resolved release's actual manifest.
+Explicit local audit inputs retain their pinned manifests (`latest=False`).
 `starter_collection.py` owns checksum verification, safe extraction, validation,
 atomic publication, and the once-per-workspace receipt. The chooser creates the
 example only on request; explicit repeat creation allocates a separate project.

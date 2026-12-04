@@ -206,6 +206,10 @@ class EmbeddingExchangeService:
                 progress_callback(100, "Embedding file is ready to link.")
             return inspection
         except Exception:
+            # Windows cannot remove the staging database while it is open.
+            if identity_connection is not None:
+                identity_connection.close()
+                identity_connection = None
             shutil.rmtree(staging, ignore_errors=True)
             raise
         finally:

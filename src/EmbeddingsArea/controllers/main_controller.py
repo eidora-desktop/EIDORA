@@ -186,6 +186,8 @@ class EmbeddingsAreaController:
         try:
             if self._local_models_panel is not None:
                 self._local_models_panel.refresh()
+            if self._model_zoo_dialog is not None:
+                self._model_zoo_dialog.refresh_installation_state()
         finally:
             if activity is not None:
                 activity.finish()

@@ -84,6 +84,7 @@ class AppearancePanelController(UiPanelController):
         self._metadata_column_values: dict[str, list[str]] = {}
         self._metadata_column_counts: dict[str, list[tuple[str, int]]] = {}
         self._metadata_numeric_columns: dict[str, bool] = {}
+        self._metadata_integer_columns: set[str] = set()
         self._pending_metadata_columns: set[str] = set()
         self._metadata_unique_counts: dict[str, int] = {}
         self._metadata_color_column_order: list[str] = []
@@ -408,6 +409,7 @@ class AppearancePanelController(UiPanelController):
         self._metadata_column_values = {}
         self._metadata_column_counts = {}
         self._metadata_numeric_columns = {}
+        self._metadata_integer_columns = set()
         self._metadata_unique_counts = {}
         self._metadata_color_column_order = []
         self._metadata_group_columns = set()
@@ -446,6 +448,8 @@ class AppearancePanelController(UiPanelController):
                         getattr(access, "is_group_field", lambda _name: False)(name)
                     )
                     value_type = str(column.value_type or "").strip().lower()
+                    if value_type in {"int", "integer"}:
+                        self._metadata_integer_columns.add(name)
                     is_numeric = value_type in {
                         "int",
                         "integer",
@@ -1616,7 +1620,7 @@ class AppearancePanelController(UiPanelController):
         mode = self._color_mode('point')
         column = self._combo_value(combo) if combo is not None else self._GLOBAL_LABEL
         palette = self._table_palette("table_point_colors")
-        mapping = self._point_color_mappings.get(column, self._color_table_mapping("table_point_colors"))
+        mapping = self._active_color_mapping("point", column)
         return {
             "appearance_mode": "mapped",
             "mode": mode,
@@ -1653,7 +1657,7 @@ class AppearancePanelController(UiPanelController):
         combo = self._widget.findChild(QtWidgets.QComboBox, "combo_border_color_column")
         mode = self._color_mode('border')
         column = self._combo_value(combo) if combo is not None else self._GLOBAL_LABEL
-        mapping = self._border_color_mappings.get(column, self._color_table_mapping("table_border_colors"))
+        mapping = self._active_color_mapping("border", column)
         mapped_color_payload = {
             "width": float(width_spin.value()) if width_spin is not None else 0.0,
             "opacity": self._spin_value("spin_border_opacity", 100.0) / 100.0,
@@ -1728,6 +1732,12 @@ class AppearancePanelController(UiPanelController):
             "border": self.border_style(),
             "previews": self.preview_style(),
         }
+        for channel in ("point_colors", "border"):
+            column = payload[channel].get("column")
+            if column in self._metadata_field_labels:
+                payload[channel]["column_label"] = self._metadata_field_labels[column]
+            if self._metadata_numeric_columns.get(column):
+                payload[channel]["value_type"] = "int" if column in self._metadata_integer_columns else "float"
         payload["custom_color_lists"] = {
             target: (
                 [
@@ -1786,6 +1796,7 @@ class AppearancePanelController(UiPanelController):
 
     def _refresh_point_color_table_from_selection(self) -> None:
         if self._color_mode('point') != 'categorical':
+            self._setup_color_table('table_point_colors', [])
             return
         combo = self._widget.findChild(QtWidgets.QComboBox, "combo_point_color_column")
         if combo is None:
@@ -1822,6 +1833,7 @@ class AppearancePanelController(UiPanelController):
 
     def _refresh_border_color_table_from_selection(self) -> None:
         if self._color_mode('border') != 'categorical':
+            self._setup_color_table('table_border_colors', [])
             return
         combo = self._widget.findChild(QtWidgets.QComboBox, "combo_border_color_column")
         if combo is None:
@@ -1934,6 +1946,15 @@ class AppearancePanelController(UiPanelController):
                 else str(field)
             )
         return f"{label}: {value}"
+
+    def _active_color_mapping(self, target: str, column: str) -> dict[str, str]:
+        # Remember colors across filters, but serialize only the current field's
+        # loaded categories. This also repairs contaminated saved appearances.
+        table_name = f"table_{target}_colors"
+        table = self._widget.findChild(QtWidgets.QTableWidget, table_name)
+        if self._color_mode(target) == "categorical" and table is not None and table.isEnabled():
+            return self._color_table_mapping(table_name)
+        return getattr(self, f"_{target}_color_mappings").get(column, {})
 
     def _capture_current_point_color_mapping(self, column: str | None = None) -> None:
         key = str(column or self._current_combo_text("combo_point_color_column")).strip() or self._GLOBAL_LABEL
@@ -2385,7 +2406,9 @@ class AppearancePanelController(UiPanelController):
         self._set_combo_text("combo_point_size_column", str(point.get("size_column", "")))
         self._set_combo_text("combo_border_width_column", str(border.get("width_column", "")))
         self._set_combo_text("combo_point_color_column", str(point_colors.get("column", self._GLOBAL_LABEL)))
+        self._point_color_column_current = self._current_combo_text("combo_point_color_column")
         self._set_combo_text("combo_border_color_column", str(border.get("column", self._GLOBAL_LABEL)))
+        self._border_color_column_current = self._current_combo_text("combo_border_color_column")
         self._set_color_mode('point', str(point_colors.get("mode", "categorical")))
         self._set_color_mode('border', str(border.get("mode", "categorical")))
         self._set_property_mode("stack_point_size", str(point.get("size_mode") or "uniform"))
@@ -2727,7 +2750,8 @@ class AppearancePanelController(UiPanelController):
         for target, editor in self._gradient_editors.items():
             column, value_range = ranges.get(target, ('', None))
             editor.set_value_range(value_range if column == self._current_combo_text(
-                f'combo_{target}_color_column') else None)
+                f'combo_{target}_color_column') else None,
+                integer_values=column in self._metadata_integer_columns)
 
     def _distinct_palette(self, count: int, *, fallback: list[str] | None = None) -> list[str]:
         return distinct_palette(count, fallback=fallback)

@@ -12,6 +12,7 @@ PATH_FIELDS = frozenset({
     'path', 'absolute_path', 'artifact_path', 'source_artifact', 'source_path',
     'source_dir', 'discovery_key', 'discovery_ref', 'discovery_file',
     'last_discovery_key', 'coordinates_ref', 'thumbnail', 'transform_path',
+    'data_ref', 'base_snapshot_path', 'thumbnail_path', 'discovery_scope', 'projection_scope',
     'snapshot_path', 'appearance', 'camera', 'discovery', 'filter', 'snapshot',
 })
 
@@ -61,6 +62,9 @@ def validate_collection(root, expected=None, *, cancelled=lambda: False):
         return closing(connect_read_only(root / relative))
     with connect('metadata/metadata.db') as db:
         metadata_ids = {row[0] for row in db.execute('SELECT id FROM metadata')}
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='metadata_sources'").fetchone():
+            for reference, in db.execute('SELECT source_path FROM metadata_sources'):
+                local_file(root, reference)
     with connect('media/media_index.db') as db:
         for path, in db.execute('SELECT path FROM media_sources'):
             local_file(root, path)
@@ -117,7 +121,7 @@ def validate_collection(root, expected=None, *, cancelled=lambda: False):
             raise ValueError('Invalid group membership.')
         if any(row[0] not in dict(runs) for row in db.execute('SELECT run_id FROM clustering_runs')):
             raise ValueError('Clustering refers to a removed embedding.')
-    for path in [*(root / 'presets').rglob('*.json'), *(root / 'state').rglob('*.json')]:
+    for path in [*(root / 'presets').rglob('*.json'), *(root / 'state').rglob('*.json'), *(root / 'annotations').rglob('*.json')]:
         def visit(value, key=''):
             if isinstance(value, dict):
                 for k, v in value.items():

@@ -4,8 +4,9 @@ from PySide6 import QtCore, QtWidgets
 from EmbeddingsArea.clustering.parameters import PREPROCESSING
 from EmbeddingsArea.clustering.guidance import clustering_guidance
 from shared.qt.ui_loader import load_ui
-from shared.qt.widgets import fit_scrolled_dialog_to_contents, require_child
-from shared.qt.item_views import configure_parameter_checkbox, update_parameter_sections
+from shared.qt.widgets import fit_parameter_dialog_to_contents, require_child
+from shared.qt.item_views import configure_parameter_checkbox
+from shared.qt.parameter_layout import add_parameter_row, create_parameter_groups, update_parameter_tree
 
 
 class _DecimalSpinBox(QtWidgets.QDoubleSpinBox):
@@ -67,8 +68,7 @@ class ClusteringDialogController:
         return require_child(self.widget, kind, name)
 
     def _fit_dialog_to_screen(self) -> None:
-        scroll = require_child(self.widget, QtWidgets.QScrollArea, "scroll_clusters_form")
-        fit_scrolled_dialog_to_contents(self.widget, scroll)
+        fit_parameter_dialog_to_contents(self.widget)
 
     def update_cpu_usage(self):
         percentage, budget, available = self.service.cpu_allocation()
@@ -154,24 +154,8 @@ class ClusteringDialogController:
         previous_building = self._building
         self._building = True
         self.editors.clear()
-        for name in ("table_basic", "table_advanced"):
-            table = self.find(QtWidgets.QTableWidget, name)
-            table.setRowCount(0)
-            table.setColumnCount(2)
-            table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-            table.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-            table.setSizeAdjustPolicy(
-                QtWidgets.QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored
-            )
-            table.setSizePolicy(
-                QtWidgets.QSizePolicy.Policy.Expanding,
-                QtWidgets.QSizePolicy.Policy.Expanding,
-            )
-            table.setMinimumHeight(0)
-            table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
-            table.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
-            table.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Stretch)
-            table.setWordWrap(False)
+        tree = self.find(QtWidgets.QTreeWidget, "tree_parameters")
+        basic, advanced = create_parameter_groups(tree)
         self.method = self.service.require_method(self.record["method_id"])
         self.find(QtWidgets.QLabel, "label_description").setText(self.method.description)
         for scope, schema, values in (
@@ -181,19 +165,10 @@ class ClusteringDialogController:
             for parameter in schema:
                 value = values.get(parameter.id, parameter.default)
                 editor, read = self.editor(parameter, value, scope)
-                table = self.find(QtWidgets.QTableWidget, "table_advanced" if parameter.advanced else "table_basic")
-                row = table.rowCount()
-                table.insertRow(row)
-                label = QtWidgets.QTableWidgetItem(parameter.label + ":")
-                label.setToolTip(parameter.description)
-                label.setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
-                table.setItem(row, 0, label)
-                table.setCellWidget(row, 1, editor)
+                add_parameter_row(advanced if parameter.advanced else basic, parameter.label,
+                                  editor, key=(scope, parameter.id), tooltip=parameter.description)
                 self.editors[(scope, parameter.id)] = (editor, read, parameter)
-        update_parameter_sections(self.find(QtWidgets.QScrollArea, "scroll_parameters"), (
-            self.find(QtWidgets.QTableWidget, "table_basic"),
-            self.find(QtWidgets.QTableWidget, "table_advanced"),
-        ))
+        update_parameter_tree(tree)
         self._building = previous_building
         self.update_constraints()
         self.update_guidance()

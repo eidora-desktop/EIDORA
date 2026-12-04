@@ -207,6 +207,7 @@ class TableLinkPreview:
     rows: tuple[tuple[int, str, int | None, str], ...]
     target_values: tuple[str, ...] = ()
     match_counts: tuple[int, ...] = ()
+    media_revision: tuple[tuple[str, int | None], ...] = ()
 
 
 @dataclass(frozen=True)

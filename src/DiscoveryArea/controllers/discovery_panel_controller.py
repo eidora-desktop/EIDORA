@@ -1,7 +1,6 @@
 from __future__ import annotations
 from shared.qt import message_dialogs
 
-import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -21,11 +20,12 @@ from DiscoveryArea.controllers.methods_citations_dialog_controller import Method
 from DiscoveryArea.controllers.projection_assessment_controller import ProjectionAssessmentController
 from DiscoveryArea.controllers.projection_parameter_editor import bind_pca_mode, create_parameter_editor, parameter_value
 from DiscoveryArea.provenance import MethodsReport, PROVENANCE_SCHEMA_VERSION
-from shared.qt.item_views import clear_list_items, configure_panel_item_view, update_parameter_sections
+from shared.qt.item_views import clear_list_items, configure_panel_item_view
+from shared.qt.parameter_layout import add_parameter_row, configure_parameter_tree, create_parameter_groups, parameter_editors, update_parameter_tree
 from shared.qt.panel_controller import UiPanelController
 from shared.qt.ui_loader import load_ui
 from shared.qt.table_preview import set_preview_continuation
-from shared.qt.widgets import fit_scrolled_dialog_to_contents, require_child
+from shared.qt.widgets import fit_parameter_dialog_to_contents, require_child
 
 RUN_ID_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
 SAVED_TOOLTIP_ROLE = QtCore.Qt.ItemDataRole.UserRole + 2
@@ -273,18 +273,12 @@ class DiscoveryPanelController(UiPanelController):
     def _run_tooltip(self, run: _ProjectionRunRow) -> str:
         payload = run.payload
         lines = [
-            f"Name: {run.name}",
             f"Method: {payload.get('method_label') or payload.get('method') or 'unknown'}",
         ]
         if payload.get("source_label"):
             lines.append(f"Embeddings: {payload['source_label']}")
-        lines.append(f"Filter: {payload.get('filter_preset_label') or 'None'}")
-        lines.append("Parameters:")
-        parameters = payload.get("parameters")
-        if isinstance(parameters, dict) and parameters:
-            lines.extend(f"  {key}: {self._tooltip_value(value)}" for key, value in parameters.items())
-        else:
-            lines.append("  none")
+        if payload.get("filter_preset_label"):
+            lines.append(f"Filter: {payload['filter_preset_label']}")
         lines.append(f"Status: {run.message}")
         if run.error:
             lines.append(f"Error: {run.error}")
@@ -292,28 +286,18 @@ class DiscoveryPanelController(UiPanelController):
 
     @staticmethod
     def _projection_tooltip(option: DiscoveryOption | None, *, fallback_label: str) -> str:
-        if option is None:
-            return f"Name: {fallback_label}\nType: random\nFilter: None\nParameters: none"
-        lines = [f"Name: {option.label}", f"Type: {option.discovery_type}"]
+        if option is None or option.is_random:
+            return "Random layout"
+        method = {"umap": "UMAP", "tsne": "t-SNE", "pca": "PCA"}.get(
+            option.discovery_type, option.discovery_type
+        )
+        lines = [f"Method: {method}"]
         if option.embeddings_label:
             lines.append(f"Embeddings: {option.embeddings_label}")
         filter_label = option.source.get("filter_preset") or option.source.get("filter_preset_label")
-        lines.append(f"Filter: {filter_label or 'None'}")
-        lines.append("Parameters:")
-        if option.parameters:
-            lines.extend(
-                f"  {name}: {DiscoveryPanelController._tooltip_value(value)}"
-                for name, value in option.parameters.items()
-            )
-        else:
-            lines.append("  none")
+        if filter_label:
+            lines.append(f"Filter: {filter_label}")
         return "\n".join(lines)
-
-    @staticmethod
-    def _tooltip_value(value: object) -> str:
-        if isinstance(value, (dict, list, tuple)):
-            return json.dumps(value, sort_keys=True, default=str, ensure_ascii=False)
-        return str(value)
 
     def _find_projection_row(self, key: str) -> int:
         for row in range(self._list.count()):
@@ -399,15 +383,15 @@ class DiscoveryPanelController(UiPanelController):
         edit_name = dialog.findChild(QtWidgets.QLineEdit, "edit_run_name")
         cancel_button = dialog.findChild(QtWidgets.QPushButton, "button_cancel")
         run_button = dialog.findChild(QtWidgets.QPushButton, "button_run")
-        table_parameters = dialog.findChild(QtWidgets.QTableWidget, "table_discovery_parameters")
+        parameter_tree = dialog.findChild(QtWidgets.QTreeWidget, "tree_parameters")
         reset_button = dialog.findChild(QtWidgets.QPushButton, "button_reset_parameters")
         if reset_button is not None:
             reset_button.clicked.connect(
-                lambda: self._populate_parameter_table(combo_method, table_parameters, reset_scroll=False)
+                lambda: self._populate_parameter_tree(combo_method, parameter_tree, reset_scroll=False)
             )
         if combo_method is not None:
             combo_method.currentIndexChanged.connect(
-                lambda _index: self._handle_discovery_method_changed(combo_method, table_parameters, edit_name)
+                lambda _index: self._handle_discovery_method_changed(combo_method, parameter_tree, edit_name)
             )
         if combo_vectors is not None:
             combo_vectors.currentIndexChanged.connect(
@@ -430,11 +414,11 @@ class DiscoveryPanelController(UiPanelController):
                     combo_method=combo_method,
                     combo_filter=combo_filter,
                     edit_name=edit_name,
-                    table_parameters=table_parameters,
+                    parameter_tree=parameter_tree,
                 )
             )
         self._assessment = ProjectionAssessmentController(
-            dialog, lambda: self._projection_parameter_values(table_parameters),
+            dialog, lambda: self._projection_parameter_values(parameter_tree),
             name_error=lambda: self._projection_name_error(edit_name.text()),
         )
         self._reset_discovery_dialog(dialog)
@@ -447,8 +431,9 @@ class DiscoveryPanelController(UiPanelController):
         combo_vectors = dialog.findChild(QtWidgets.QComboBox, "combo_embeddings_source")
         combo_filter = dialog.findChild(QtWidgets.QComboBox, "combo_filter_preset")
         edit_name = dialog.findChild(QtWidgets.QLineEdit, "edit_run_name")
-        table_parameters = dialog.findChild(QtWidgets.QTableWidget, "table_discovery_parameters")
-        self._configure_parameter_table(table_parameters)
+        parameter_tree = dialog.findChild(QtWidgets.QTreeWidget, "tree_parameters")
+        if parameter_tree is not None:
+            configure_parameter_tree(parameter_tree)
 
         if combo_method is not None:
             with QtCore.QSignalBlocker(combo_method):
@@ -457,7 +442,7 @@ class DiscoveryPanelController(UiPanelController):
                     combo_method.addItem(method.name, method.method_id)
                     combo_method.setItemData(combo_method.count() - 1, method.description, QtCore.Qt.ItemDataRole.ToolTipRole)
                 combo_method.setCurrentIndex(0 if combo_method.count() else -1)
-            self._populate_parameter_table(combo_method, table_parameters)
+            self._populate_parameter_tree(combo_method, parameter_tree)
         if combo_vectors is not None:
             with QtCore.QSignalBlocker(combo_vectors):
                 combo_vectors.clear()
@@ -476,24 +461,13 @@ class DiscoveryPanelController(UiPanelController):
         if edit_name is not None:
             edit_name.setText(self._default_discovery_name(combo_method, combo_vectors, combo_filter))
 
-    @staticmethod
-    def _configure_parameter_table(table: QtWidgets.QTableWidget | None) -> None:
-        if table is None:
-            return
-        table.setColumnCount(2)
-        table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
-        table.setHorizontalHeaderLabels(["Parameter", "Value"])
-        table.horizontalHeader().setVisible(False)
-        table.horizontalHeader().setStretchLastSection(True)
-        table.verticalHeader().setVisible(False)
-
     def _submit_new_projection(
         self,
         *,
         combo_method: QtWidgets.QComboBox | None,
         combo_filter: QtWidgets.QComboBox | None = None,
         edit_name: QtWidgets.QLineEdit | None,
-        table_parameters: QtWidgets.QTableWidget | None,
+        parameter_tree: QtWidgets.QTreeWidget | None,
     ) -> None:
         if self._assessment is not None and not self._assessment.can_submit():
             return
@@ -502,7 +476,7 @@ class DiscoveryPanelController(UiPanelController):
         payload: dict[str, object] = {
             "method": method or "random",
             "name": name or "Projection",
-            "parameters": self._projection_parameter_values(table_parameters),
+            "parameters": self._projection_parameter_values(parameter_tree),
         }
         if self._discovery_name_exists(str(payload["name"])):
             if edit_name is not None:
@@ -1217,67 +1191,42 @@ class DiscoveryPanelController(UiPanelController):
     def _normalized_import_column_key(column: str) -> str:
         return "".join(character for character in str(column or "").casefold() if character.isalnum())
 
-    def _populate_parameter_table(
+    def _populate_parameter_tree(
         self,
         combo_method: QtWidgets.QComboBox | None,
-        table: QtWidgets.QTableWidget | None,
+        tree: QtWidgets.QTreeWidget | None,
         *,
         reset_scroll: bool = True,
     ) -> None:
-        if combo_method is None or table is None:
+        if combo_method is None or tree is None:
             return
         method_id = str(combo_method.currentData() or "")
         method = next((item for item in self._method_definitions if item.method_id == method_id), None)
         parameters = method.parameters if method is not None else {}
-        visible_parameters = [
-            (name, spec)
-            for name, spec in parameters.items()
-            if str(spec.get("ui") or "").strip().lower() != "hidden"
-        ]
-        advanced_table = (
-            self._dialog.findChild(QtWidgets.QTableWidget, "table_advanced_parameters")
-            if self._dialog is not None else None
-        )
-        for target, is_advanced in ((table, False), (advanced_table, True)):
-            if target is None:
+        position = tree.verticalScrollBar().value()
+        basic, advanced = create_parameter_groups(tree)
+        for name, spec in parameters.items():
+            if str(spec.get("ui") or "").strip().lower() == "hidden":
                 continue
-            self._configure_parameter_table(target)
-            entries = [(name, spec) for name, spec in visible_parameters
-                       if bool(spec.get("advanced", False)) == is_advanced]
-            # Replaced cell widgets are deleted later by Qt. Hide them now so
-            # changing methods cannot paint old editors over the new defaults.
-            for row in range(target.rowCount()):
-                editor = target.cellWidget(row, 1)
-                if editor is not None:
-                    editor.hide()
-            target.clearContents()
-            target.setRowCount(len(entries))
-            for row, (name, spec) in enumerate(entries):
-                key_item = self._readonly_item(str(spec.get("label") or name) + ":")
-                key_item.setData(QtCore.Qt.ItemDataRole.UserRole, name)
-                tooltip = str(spec.get("info") or "")
-                key_item.setToolTip(tooltip)
-                target.setItem(row, 0, key_item)
-                target.setCellWidget(row, 1, self._parameter_editor(spec, tooltip))
-            target.resizeColumnToContents(0)
+            tooltip = str(spec.get("info") or "")
+            add_parameter_row(advanced if spec.get('advanced', False) else basic,
+                              str(spec.get('label') or name), self._parameter_editor(spec, tooltip),
+                              key=name, tooltip=tooltip)
         if method_id == "pca":
-            bind_pca_mode((table, advanced_table))
+            bind_pca_mode(parameter_editors(tree))
+        update_parameter_tree(tree)
+        tree.verticalScrollBar().setValue(0 if reset_scroll else position)
         if self._dialog is not None:
-            scroll = require_child(self._dialog, QtWidgets.QScrollArea, "scroll_parameters")
-            update_parameter_sections(scroll, tuple(t for t in (table, advanced_table) if t is not None))
-            if reset_scroll:
-                scroll.verticalScrollBar().setValue(0)
             reset_button = self._dialog.findChild(QtWidgets.QPushButton, "button_reset_parameters")
             if reset_button is not None:
-                reset_button.setEnabled(bool(visible_parameters))
+                reset_button.setEnabled(bool(parameter_editors(tree)))
         if self._assessment is not None:
             self._assessment.bind_parameter_editors()
 
     def _fit_projection_to_screen(self) -> None:
         if self._dialog is None:
             return
-        scroll = require_child(self._dialog, QtWidgets.QScrollArea, "scroll_projection_form")
-        fit_scrolled_dialog_to_contents(self._dialog, scroll)
+        fit_parameter_dialog_to_contents(self._dialog)
 
     @staticmethod
     def _parameter_editor(spec: dict[str, object], tooltip: str) -> QtWidgets.QWidget:
@@ -1286,11 +1235,11 @@ class DiscoveryPanelController(UiPanelController):
     def _handle_discovery_method_changed(
         self,
         combo_method: QtWidgets.QComboBox | None,
-        table: QtWidgets.QTableWidget | None,
+        table: QtWidgets.QTreeWidget | None,
         edit_name: QtWidgets.QLineEdit | None,
     ) -> None:
         previous_name = edit_name.text().strip() if edit_name is not None else ""
-        self._populate_parameter_table(combo_method, table)
+        self._populate_parameter_tree(combo_method, table)
         if edit_name is None:
             return
         if not previous_name or self._is_generated_discovery_name(previous_name):
@@ -1337,29 +1286,10 @@ class DiscoveryPanelController(UiPanelController):
             edit_name.setText(self._default_discovery_name(combo_method, combo_vectors, combo_filter))
 
     @staticmethod
-    def _parameter_values_from_table(table: QtWidgets.QTableWidget | None) -> dict[str, object]:
-        if table is None:
+    def _projection_parameter_values(tree: QtWidgets.QTreeWidget | None) -> dict[str, object]:
+        if tree is None:
             return {}
-        values: dict[str, object] = {}
-        for row in range(table.rowCount()):
-            key_item = table.item(row, 0)
-            if key_item is None:
-                continue
-            key = str(key_item.data(QtCore.Qt.ItemDataRole.UserRole) or key_item.text()).strip()
-            editor = table.cellWidget(row, 1)
-            if not key:
-                continue
-            if editor is not None:
-                values[key] = parameter_value(editor)
-        return values
-
-    def _projection_parameter_values(self, table: QtWidgets.QTableWidget | None) -> dict[str, object]:
-        values = self._parameter_values_from_table(table)
-        if self._dialog is not None:
-            values.update(self._parameter_values_from_table(
-                self._dialog.findChild(QtWidgets.QTableWidget, "table_advanced_parameters")
-            ))
-        return values
+        return {key: parameter_value(editor) for key, editor in parameter_editors(tree).items()}
 
     def _default_discovery_name(
         self,

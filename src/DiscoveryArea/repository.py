@@ -658,6 +658,9 @@ class DiscoveryPinFileRepository:
 
     def __init__(self, root: Path) -> None:
         self._root = Path(root)
+        from project.portable_paths import ProjectPaths
+        project_root = self._root.parent.parent if self._root.parent.name == "annotations" else None
+        self._paths = ProjectPaths(project_root)
         self._pins_root = self._root / self.PINS_DIRECTORY
         self._positions_root = self._root / self.POSITIONS_DIRECTORY
 
@@ -672,10 +675,12 @@ class DiscoveryPinFileRepository:
             annotation_id = str(payload.get("annotation_id") or "").strip()
             scope_mode = self._scope_mode(payload.get("scope_mode"))
             projection_scope = str(payload.get("projection_scope") or "").strip()
-            if scope_mode == "projection" and projection_scope != scope:
+            if scope_mode == "projection" and self._paths.key(projection_scope) != scope:
                 continue
             merged = dict(payload)
             merged["discovery_scope"] = scope
+            if projection_scope:
+                merged["projection_scope"] = self._paths.key(projection_scope)
             position = positions.get(annotation_id)
             if position is None:
                 merged["point"] = [float("nan"), float("nan")]
@@ -768,7 +773,7 @@ class DiscoveryPinFileRepository:
                 continue
             scope_mode = self._scope_mode(definition.get("scope_mode"))
             projection_scope = str(definition.get("projection_scope") or "").strip()
-            if scope_mode == "projection" and projection_scope != scope:
+            if scope_mode == "projection" and self._paths.key(projection_scope) != scope:
                 continue
             self._remove_pin_files(path.stem)
 
@@ -778,7 +783,7 @@ class DiscoveryPinFileRepository:
             return
         if (
             self._scope_mode(payload.get("scope_mode")) == "projection"
-            and str(payload.get("projection_scope") or "").strip()
+            and self._paths.key(str(payload.get("projection_scope") or "").strip())
             != str(discovery_scope or "").strip()
         ):
             return
@@ -796,7 +801,7 @@ class DiscoveryPinFileRepository:
             return
         if (
             self._scope_mode(definition.get("scope_mode")) == "projection"
-            and str(definition.get("projection_scope") or "").strip()
+            and self._paths.key(str(definition.get("projection_scope") or "").strip())
             != str(discovery_scope or "").strip()
         ):
             return
@@ -830,8 +835,7 @@ class DiscoveryPinFileRepository:
         return False
 
     def has_scope(self, discovery_scope: str) -> bool:
-        scope_dir = self._position_scope_dir(discovery_scope)
-        return scope_dir.exists() and any(scope_dir.glob("*.json"))
+        return bool(self._load_scope_positions(discovery_scope))
 
     def most_recent_discovery_scope(self) -> str | None:
         latest: tuple[str, str] | None = None
@@ -842,7 +846,7 @@ class DiscoveryPinFileRepository:
                 continue
             if not isinstance(payload, dict):
                 continue
-            scope = str(payload.get("discovery_scope") or "").strip()
+            scope = self._paths.key(str(payload.get("discovery_scope") or "").strip())
             if not scope:
                 continue
             updated = str(payload.get("updated_at") or payload.get("created_at") or "")
@@ -866,7 +870,12 @@ class DiscoveryPinFileRepository:
 
     def _load_scope_positions(self, discovery_scope: str) -> dict[str, dict[str, object]]:
         output: dict[str, dict[str, object]] = {}
-        for path in self._json_files(self._position_scope_dir(discovery_scope)):
+        legacy = self._positions_root / self._scope_slug(discovery_scope)
+        current = self._position_scope_dir(discovery_scope)
+        files = self._json_files(legacy)
+        if current != legacy:
+            files.extend(self._json_files(current))
+        for path in files:
             payload = self._read_pin_json(path)
             annotation_id = str(payload.get("annotation_id") or "").strip()
             if annotation_id:
@@ -894,7 +903,7 @@ class DiscoveryPinFileRepository:
         return self._pins_root / f"{self._safe_file_stem(annotation_id)}.json"
 
     def _position_scope_dir(self, discovery_scope: str) -> Path:
-        return self._positions_root / self._scope_slug(discovery_scope)
+        return self._positions_root / self._scope_slug(self._paths.key(discovery_scope, encode=True))
 
     def _position_path(self, discovery_scope: str, annotation_id: str) -> Path:
         return self._position_scope_dir(discovery_scope) / f"{self._safe_file_stem(annotation_id)}.json"
@@ -913,13 +922,13 @@ class DiscoveryPinFileRepository:
             "lines": list(payload.get("lines") or []),
         }
         if definition["scope_mode"] == "projection":
-            definition["projection_scope"] = str(
+            definition["projection_scope"] = self._paths.key(str(
                 payload.get("projection_scope") or discovery_scope
-            ).strip()
+            ).strip(), encode=True)
         position = {
             "schema_version": self.POSITION_SCHEMA_VERSION,
             "annotation_id": annotation_id,
-            "discovery_scope": discovery_scope,
+            "discovery_scope": self._paths.key(discovery_scope, encode=True),
             "point": list(payload.get("point") or [float("nan"), float("nan")]),
             "screen_offset": list(payload.get("screen_offset") or [48.0, -36.0]),
             "updated_at": str(payload.get("updated_at") or ""),

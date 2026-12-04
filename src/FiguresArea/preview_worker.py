@@ -48,7 +48,7 @@ def run(connection) -> None:
                     FigureMatplotlibRenderer().export(composition, Path(request["export"]))
                     reply = {"export": request["export"]}
                 else:
-                    result = renderer.build(composition)
+                    result = renderer.build(composition, preview=True)
                     canvas = result.figure.canvas
                     draw_stats = renderer.draw_preview(result)
                     pixels = canvas.buffer_rgba()

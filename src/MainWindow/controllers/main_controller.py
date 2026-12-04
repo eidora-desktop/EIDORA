@@ -312,8 +312,8 @@ class MainWindowController:
 
         area_specs = (
             ("Media", "button_media_area"),
-            ("Metadata", "button_metadata_area"),
             ("Embeddings", "button_embeddings_area"),
+            ("Metadata", "button_metadata_area"),
             ("Discovery", "button_discovery_area"),
             ("Figures", "button_figures_area"),
         )
@@ -346,8 +346,8 @@ class MainWindowController:
 
         area_specs = (
             ("Media", "button_media_area"),
-            ("Metadata", "button_metadata_area"),
             ("Embeddings", "button_embeddings_area"),
+            ("Metadata", "button_metadata_area"),
             ("Discovery", "button_discovery_area"),
             ("Figures", "button_figures_area"),
         )
@@ -420,13 +420,13 @@ class MainWindowController:
 
             return MediaAreaController
         if index == 1:
-            from MetadataArea.controllers import MetadataAreaController
-
-            return MetadataAreaController
-        if index == 2:
             from EmbeddingsArea.controllers import EmbeddingsAreaController
 
             return EmbeddingsAreaController
+        if index == 2:
+            from MetadataArea.controllers import MetadataAreaController
+
+            return MetadataAreaController
         if index == 3:
             from DiscoveryArea.controllers import DiscoveryAreaController
 
@@ -455,8 +455,8 @@ class MainWindowController:
     def _wire_area_dependencies(
         self,
         media_area,
-        metadata_area,
         embeddings_area,
+        metadata_area,
         discovery_area,
         figures_area,
     ) -> None:
@@ -480,10 +480,10 @@ class MainWindowController:
         media_area.set_media_changed_callback(refresh_after_project_media)
         media_area.set_metadata_changed_callback(refresh_after_project_metadata)
         def refresh_after_media_operation(result):
-            self._queue_media_refresh(2, "inputs", embeddings_area.refresh_embedding_inputs)
+            self._queue_media_refresh(1, "inputs", embeddings_area.refresh_embedding_inputs)
             if result.metadata_changed:
                 self._refresh_discovery_availability()
-                self._queue_media_refresh(1, "metadata", metadata_area.refresh)
+                self._queue_media_refresh(2, "metadata", metadata_area.refresh)
             if result.metadata_changed or result.links_changed:
                 self._queue_media_refresh(3, "metadata", discovery_area.refresh_metadata)
 
@@ -533,7 +533,7 @@ class MainWindowController:
         embeddings_area.set_groups_changed_callback(refresh_clustering_groups)
 
         def show_clustering_groups(group_set_id) -> None:
-            self._show_area(1)
+            self._show_area(2)
             metadata_area.show_group_set(group_set_id)
 
         embeddings_area.set_show_groups_callback(show_clustering_groups)
@@ -554,6 +554,7 @@ class MainWindowController:
             figures_area.refresh_snapshots()
 
         discovery_area.set_snapshots_changed_callback(refresh_after_snapshots)
+        figures_area.set_snapshots_changed_callback(discovery_area.refresh_snapshots)
 
         def create_slicer_animation(snapshot_path, preset_path, payload, values) -> None:
             figures_area.create_slicer_animation(snapshot_path, preset_path, payload, values)
@@ -564,7 +565,7 @@ class MainWindowController:
 
 
     def _open_metadata_row(self, metadata_area: MetadataAreaController, metadata_id: int) -> None:
-        self._show_area(1)
+        self._show_area(2)
         if not metadata_area.select_metadata_row(metadata_id):
             self._show_status(f"Metadata item {int(metadata_id)} is no longer available")
 
@@ -597,7 +598,7 @@ class MainWindowController:
             button.setChecked(True)
         activate = getattr(self._areas[index], "activate", None)
         if callable(activate):
-            QtCore.QTimer.singleShot(0, activate)
+            QtCore.QTimer.singleShot(0, self._areas[index].widget, activate)
         return True
 
     def _match_figures_sidebar_width(self) -> None:
@@ -609,8 +610,6 @@ class MainWindowController:
         )
         if discovery is None or figures is None:
             return
-        if self._window_layout.has_saved_splitter(figures):
-            return
         sidebar = figures.widget(1)
         minimum_width = max(
             discovery.minimumSizeHint().width(),
@@ -618,6 +617,10 @@ class MainWindowController:
         )
         width = max(discovery.width(), minimum_width)
         sidebar.setMinimumWidth(minimum_width)
+        # Restored layouts also need enough room for the same two-panel sidebar.
+        # Keep wider saved sizes, but do not restore the old narrow minimum.
+        if self._window_layout.has_saved_splitter(figures):
+            return
         available = sum(figures.sizes())
         figures.setStretchFactor(0, 1)
         figures.setStretchFactor(1, 0)
@@ -625,8 +628,8 @@ class MainWindowController:
 
     def _set_media_busy(self, busy):
         self._media_jobs_busy = busy
-        if len(self._areas) > 1:
-            self._areas[1].set_media_publication_active(busy)
+        if len(self._areas) > 2:
+            self._areas[2].set_media_publication_active(busy)
         if not busy:
             self._refresh_discovery_availability()
             self._flush_media_refresh(self._stack.currentIndex())

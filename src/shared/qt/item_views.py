@@ -5,6 +5,7 @@ from PySide6 import QtCore, QtWidgets
 
 from shared.qt.widgets import delete_removed_widgets
 from shared.qt.tooltip_style import InterfaceTooltipStyle
+from shared.qt.parameter_layout import bind_parameter_editor, configure_parameter_tree
 
 
 PANEL_ITEM_ROW_HEIGHT = 36
@@ -27,49 +28,6 @@ def fit_parameter_table_rows(table: QtWidgets.QTableWidget, *, fit_height: bool 
         height += table.rowHeight(row)
     if fit_height:
         table.setFixedHeight(height)
-
-
-class _ParameterScrollEvents(QtCore.QObject):
-    """Scroll the shared viewport over tables/editors without changing values."""
-    def __init__(self, scroll: QtWidgets.QScrollArea):
-        super().__init__(scroll)
-        self._scroll = scroll
-
-    def eventFilter(self, watched, event):
-        if event.type() == QtCore.QEvent.Type.Wheel:
-            QtWidgets.QApplication.sendEvent(self._scroll.viewport(), event)
-            return True
-        if event.type() == QtCore.QEvent.Type.FocusIn and isinstance(
-                watched, (QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox,
-                          QtWidgets.QAbstractButton, QtWidgets.QLineEdit)):
-            self._scroll.ensureWidgetVisible(watched, 0, 8)
-        return False
-
-
-def update_parameter_sections(scroll: QtWidgets.QScrollArea, tables: tuple[QtWidgets.QTableWidget, ...]) -> None:
-    """Stack full-height parameter tables inside one shared scrolling viewport."""
-    events = getattr(scroll, "_parameter_scroll_events", None)
-    if events is None:
-        events = _ParameterScrollEvents(scroll)
-        scroll._parameter_scroll_events = events
-    populated = False
-    for table in tables:
-        table.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
-        table.setTabKeyNavigation(False)
-        for widget in (table, *table.findChildren(QtWidgets.QWidget)):
-            widget.installEventFilter(events)
-        visible = any(not table.isRowHidden(row) for row in range(table.rowCount()))
-        table.parentWidget().setVisible(visible)
-        table.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        fit_parameter_table_rows(table)
-        populated = populated or visible
-    scroll.setVisible(populated)
-    # Without parameters, keep the remaining form fields at their natural height.
-    form = scroll.parentWidget()
-    policy = form.sizePolicy()
-    policy.setVerticalPolicy(QtWidgets.QSizePolicy.Policy.Expanding if populated
-                             else QtWidgets.QSizePolicy.Policy.Maximum)
-    form.setSizePolicy(policy)
 
 
 def configure_checkable_item_view(view: QtWidgets.QAbstractItemView) -> None:
@@ -147,3 +105,20 @@ def clear_list_items(view: QtWidgets.QListWidget) -> None:
 def minimum_panel_row_size(size: QtCore.QSize) -> QtCore.QSize:
     """Return a row hint that never falls below the shared panel height."""
     return QtCore.QSize(size.width(), max(size.height(), PANEL_ITEM_ROW_HEIGHT))
+
+
+def fit_parameter_tree_rows(tree: QtWidgets.QTreeWidget) -> None:
+    """Use the same native row baseline as parameter tables for tree editors."""
+    configure_parameter_tree(tree)
+    table = QtWidgets.QTableWidget()
+    baseline = table.verticalHeader().defaultSectionSize()
+    table.deleteLater()
+    iterator = QtWidgets.QTreeWidgetItemIterator(tree)
+    while iterator.value():
+        item = iterator.value()
+        editor = tree.itemWidget(item, 1)
+        if editor is not None:
+            bind_parameter_editor(tree, editor)
+        height = max(baseline, editor.sizeHint().height() if editor is not None else 0)
+        item.setSizeHint(0, QtCore.QSize(tree.fontMetrics().horizontalAdvance(item.text(0)) + 20, height))
+        iterator += 1

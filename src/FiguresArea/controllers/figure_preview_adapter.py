@@ -95,7 +95,8 @@ class FigurePreviewAdapter:
         self._label.clear()
         self.release_source()
 
-    def update(self, source_size_px: tuple[int, int], scale: float, *, min_scale: float) -> None:
+    def update(self, source_size_px: tuple[int, int], scale: float, *, min_scale: float,
+               page_rect_px: tuple[int, int, int, int] | None = None) -> None:
         if self._image.isNull():
             return
         width, height = self.preview_size_px(source_size_px, scale, min_scale=min_scale)
@@ -109,6 +110,12 @@ class FigurePreviewAdapter:
                 QtCore.Qt.AspectRatioMode.IgnoreAspectRatio,
                 QtCore.Qt.TransformationMode.SmoothTransformation,
             )
+        if page_rect_px is not None:
+            painter = QtGui.QPainter(pixmap)
+            painter.setPen(QtGui.QPen(QtGui.QColor('#b66b00'), 1.5, QtCore.Qt.PenStyle.DashLine))
+            x, y, page_width, page_height = page_rect_px
+            painter.drawRect(QtCore.QRectF(x * scale, y * scale, page_width * scale, page_height * scale))
+            painter.end()
         self._label.setPixmap(pixmap)
         self._display_size = (width, height)
         self._label.setFixedSize(width, height)

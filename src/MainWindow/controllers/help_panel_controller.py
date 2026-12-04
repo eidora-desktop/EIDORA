@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from html import escape
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -8,8 +9,10 @@ from MainWindow.controllers.update_panel_controller import UpdatePanelController
 from MainWindow.controllers.diagnostics_dialog_controller import show_diagnostics
 from application_info.service import REPOSITORY_URL, WEBSITE_URL
 from eidora_version import __version__
+from shared.methods_report import eidora_citation_payload
 from shared.paths import application_data_root
 from shared.qt.branding import branding_pixmap, branding_svg_pixmap
+from shared.qt.citation_client import CitationClient
 from shared.qt.ui_loader import load_ui
 
 
@@ -99,7 +102,14 @@ class HelpPanelController:
         self._refresh_about_theme(dialog)
         self._palette_filter = _AboutPaletteFilter(dialog, self._refresh_about_theme)
         self._update_panel = UpdatePanelController(dialog)
+        citation_client = CitationClient.for_session()
+
+        def refresh_paper() -> None:
+            self._refresh_about_theme(dialog)
+
+        citation_client.updated.connect(refresh_paper)
         try:
+            QtCore.QTimer.singleShot(0, dialog, citation_client.check)
             if check_updates:
                 if sys.platform == "win32":
                     # Present About before handing focus to the external Store.
@@ -108,6 +118,7 @@ class HelpPanelController:
                     self._update_panel.check()
             dialog.exec()
         finally:
+            citation_client.updated.disconnect(refresh_paper)
             self._update_panel.dispose()
             self._update_panel = None
             dialog.removeEventFilter(self._palette_filter)
@@ -133,6 +144,12 @@ class HelpPanelController:
             )
         )
         link_color = "#7cb7ff" if dark else "#005bbb"
+        citation = eidora_citation_payload(current=True)
+        paper_url = str(citation.get("url") or "")
+        paper_label = "Paper (pending)" if "0000.00000" in paper_url else "Paper"
+        paper_link = ""
+        if paper_url:
+            paper_link = f' · <a style="color: {link_color}" href="{escape(paper_url, quote=True)}">{paper_label}</a>'
         dialog.findChild(QtWidgets.QLabel, "label_credits").setText(
             "Copyright © 2026 Tillmann Ohm · "
             f'<a style="color: {link_color}" href="{REPOSITORY_URL}/blob/main/LICENSE">MIT License</a>'
@@ -140,6 +157,7 @@ class HelpPanelController:
         dialog.findChild(QtWidgets.QLabel, "label_links").setText(
             f'<a style="color: {link_color}" href="{WEBSITE_URL}">Website</a> · '
             f'<a style="color: {link_color}" href="{REPOSITORY_URL}">Source code</a>'
+            + paper_link
         )
 
     def shutdown(self) -> None:

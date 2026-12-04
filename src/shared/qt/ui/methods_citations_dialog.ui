@@ -26,6 +26,8 @@
    </layout></widget></item>
    <item>
     <layout class="QHBoxLayout" name="layout_methods_citations_actions">
+     <item><widget class="QPushButton" name="button_copy_methods"><property name="text"><string>Copy Methods</string></property><property name="toolTip"><string>Copy the Methods text with attribution links</string></property></widget></item>
+     <item><widget class="QPushButton" name="button_copy_caption"><property name="text"><string>Copy Caption</string></property><property name="toolTip"><string>Copy the figure caption without technical notes</string></property></widget></item>
      <item><widget class="QPushButton" name="button_copy_bibtex"><property name="text"><string>Copy BibTeX</string></property></widget></item>
      <item><spacer name="spacer_methods_citations"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
      <item><widget class="QPushButton" name="button_save_report"><property name="styleSheet"><string>QPushButton::menu-indicator { image: none; width: 0px; }</string></property><property name="text"><string>Export…</string></property></widget></item>
