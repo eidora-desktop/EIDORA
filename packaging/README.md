@@ -255,10 +255,10 @@ push it and start a new manual run with the affected target (for example,
 ## Versioning
 
 EIDORA uses `MAJOR.MINOR.PATCH`, following [Semantic Versioning](https://semver.org/)
-with the prototype policy below. The established prototype baseline is `0.1.0`.
-Releases continue without a fixed final version. EIDORA remains a prototype;
-public availability does not change this status. Release descriptions must state: **"Prototype software.
-Use at your own risk. Stability and backward compatibility are not guaranteed."**
+with the pre-1.0 compatibility policy below. EIDORA 0.3.0 is the first official
+stable release; earlier versions were development prototypes. Compatibility with
+projects saved by those prototypes is not guaranteed. Release notes must describe
+known limitations and compatibility changes.
 `src/eidora_version.py` remains the sole application-version source; package
 metadata and release automation derive their versions from it. Only the Microsoft
 Store package identity offsets the major component by one and appends `.0`
@@ -268,34 +268,26 @@ version properties retain the actual EIDORA release version.
 | Release change | Example | EIDORA policy |
 | --- | --- | --- |
 | Patch | `0.1.0` → `0.1.1` | Compatible bug fixes, UI corrections, performance fixes, or packaging fixes without a new feature or compatibility break. |
-| Minor during prototyping | `0.1.0` → `0.2.0` | New features or significant workflow additions. Breaking changes also require a minor increment during `0.x`, with compatibility and migration notes. |
+| Minor before 1.0 | `0.1.0` → `0.2.0` | New features or significant workflow additions. Breaking changes also require a minor increment during `0.x`, with compatibility and migration notes. |
 
 Increment components rather than adding decimal numbers: a minor increment
 resets patch to zero.
 `0.0.1` would be an earlier version, not the next release after `0.1.0`.
 There is no obligation to reach `1.0.0`, and every intermediate minor version
 does not need a release. Minor components can continue beyond nine, for example
-`0.9.0` → `0.10.0`, without declaring a stable release.
+`0.9.0` → `0.10.0`, without requiring a 1.0 release.
 
-Prototype `0.2.0` was published for macOS and Linux on 2026-10-27 as
-[`v0.2.0`](https://github.com/eidora-desktop/EIDORA/releases/tag/v0.2.0).
-Linux patch `0.2.1` was published on 2026-10-27 as
-[`v0.2.1`](https://github.com/eidora-desktop/EIDORA/releases/tag/v0.2.1).
-Patch `0.2.2` was published for macOS and Linux on 2026-10-29 as
-[`v0.2.2`](https://github.com/eidora-desktop/EIDORA/releases/tag/v0.2.2).
-Patch `0.2.3` was published for macOS and Linux on 2026-10-30 as
-[`v0.2.3`](https://github.com/eidora-desktop/EIDORA/releases/tag/v0.2.3).
-Patch `0.2.4` was published on 2026-11-01 as
-[`v0.2.4`](https://github.com/eidora-desktop/EIDORA/releases/tag/v0.2.4).
-Patch `0.2.5` was published for macOS Apple Silicon and Intel, and Linux x64,
-on 2026-11-02 as [`v0.2.5`](https://github.com/eidora-desktop/EIDORA/releases/tag/v0.2.5).
-The maintainer confirmed Windows Store availability of `0.2.5` (package
-`1.2.5.0`) on 2026-11-02. The published tag and installers retain build
-commit `aa922d691637b1e95e869a8d5247ff9da08846d8`; this publication record does not
-change their contents. Future changes require a new version.
+EIDORA [0.3.0](https://github.com/eidora-desktop/EIDORA/releases/tag/v0.3.0)
+was published on 2026-12-04 for macOS Apple Silicon, Intel Mac and Linux x64;
+the maintainer also confirmed Microsoft Store availability for Windows
+(package `1.3.0.0`). The installers retain build commit
+`11a4fa512aa19b6b65adb765b0b7071866fa5d95`. Published tags and installer bytes
+are immutable; binary changes require a new version.
 
-Prototype status does not remove release checks: verify core workflows and
-packaged builds, and document known limitations and compatibility changes.
+Earlier application releases are withdrawn pre-launch drafts. Their tags and
+assets are retained for maintainers; do not recommend them as public downloads.
+Verify core workflows and packaged builds, and document validation gaps for each
+release.
 Project schema, model contract, and starter collection versions remain
 independent of the application version.
 
