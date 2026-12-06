@@ -32,7 +32,7 @@ et-xmlfile==2.0.0
     # via openpyxl
 faiss-cpu==1.15.1
     # via pacmap
-filelock==4.2.4
+filelock==4.3.0
     # via
     #   eidora-desktop (pyproject.toml)
     #   huggingface-hub
