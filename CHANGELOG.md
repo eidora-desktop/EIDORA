@@ -4,6 +4,8 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Update EIDORA’s preferred citation to the arXiv preprint and its DOI.
+
 ## 0.3.0 — 2026-12-04
 
 First public release. Earlier versions were development prototypes; compatibility
