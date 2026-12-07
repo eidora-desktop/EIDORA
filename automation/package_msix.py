@@ -125,7 +125,15 @@ def generate_assets(destination: Path, source: Path | None = None) -> None:
             sizes[f"{name}.scale-{scale}.png"] = (size * scale + 99) // 100
     for size in (16, 24, 32, 48, 256):
         sizes[f"Square44x44Logo.targetsize-{size}_altform-unplated.png"] = size
+    if __package__:
+        from .prepare_small_app_icons import render_small_svg
+    else:
+        from prepare_small_app_icons import render_small_svg
+
     for name, size in sizes.items():
+        if size <= 64:
+            (destination / name).write_bytes(render_small_svg(small, size))
+            continue
         renderer = QtSvg.QSvgRenderer(str(small if size <= 64 else normal))
         if not renderer.isValid():
             raise ValueError("Invalid approved SVG icon")

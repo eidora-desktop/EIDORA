@@ -6,44 +6,54 @@ supports a separate MSIX artifact for manual Microsoft Store submission; see
 [the Store release guide](windows/README.md) for identity setup, independent
 Actions dropdown options, installed-package testing, and submission.
 
-`icons/` contains the approved, size-specific platform exports from the EIDORA
-design workspace. `automation/generate_app_icons.py` stages those exact files;
-it must not resample a single master because small sizes use the dedicated
-simplified mark. Windows ICO and Store assets use it through 64 physical px;
-Linux uses it through 64 logical px at both 1x and 2x density. macOS ICNS uses
-it through 32 logical px at both densities. The macOS Tahoe layered catalog
-is separate from these size-specific exports.
-The Windows simplified vector is `icons/windows/eidora_icon-small.svg`; Linux
-and Store artwork use `icons/linux/hicolor/scalable/apps/eidora_icon-small.svg`.
-Both center the simplified mark vertically within the teal surface, retaining
-its existing horizontal optical alignment.
-After changing packaging icons, run `python automation/sync_runtime_icons.py`
-to refresh `src/shared/branding`. Runtime PNG filenames preserve logical size
-and `@2x` density so development launches select the same small/large artwork.
-Windows retains its multi-size ICO. Frozen macOS apps retain the native catalog.
-See [build automation](../automation/README.md) for the build sequence.
+`icons/` contains the reviewed platform exports. Release builds stage these
+files with `automation/generate_app_icons.py`, without regenerating artwork.
+Windows ICO and Store assets use the simplified mark through 64 physical px;
+Linux uses it through 64 logical px at both densities. Windows and Linux share
+the same mark scale, with an additional 10% reduction at 30–32 physical pixels
+for roughly one extra pixel of margin on each side. All simplified marks retain
+the optical horizontal anchor (496 on the 1024 canvas) and vertical center (512).
 
-macOS additionally ships `icons/macos/Assets.car`, compiled from the editable
-`EIDORA.icon` Icon Composer document. The teal background is the icon's full
-surface. Separate SVG layers preserve the original mark and the original
-three-stop teal gradient, bloom, and caustic highlights, with no inset rounded
-tile. The background covers the full canvas and disables additional glass,
-specular, and shadow effects; keep it behind the mark (last in the document's
-front-to-back group list). Do not approximate its colors with a new gradient.
-`CFBundleIconName=EIDORA` selects this layered icon on Tahoe.
-The approved `.icns` remains bundled for legacy consumers; Apple also includes
-flattened compatibility renditions in the catalog. Frozen Mac startup must not
-override the bundle icon with `QApplication.setWindowIcon`, which replaces it
-with a flattened image.
+macOS uses simplified artwork through 64 physical px and full artwork from
+128 px, including Tahoe. Keep Apple's complete native small slots (`ic04`,
+`ic05`, `ic11`, `ic12`): omitting them makes mark selection depend on larger
+fallback images and conflicts with the 128px full-mark requirement.
 
-To update the modern artwork, edit `EIDORA.icon`, then run
-`python automation/prepare_macos_icon.py` on a Mac with full Xcode 26 or newer
-(complete Xcode's first-launch setup first). Review the default and dark
-appearances in Icon Composer and the built application's Finder/Dock icon.
-Commit the document, `Assets.car`, and its `catalog.json` checksum receipt
-together. Packaging rejects stale artwork/catalog pairs. Release runners use
-this reviewed catalog unchanged; they do not need to compile Icon Composer
-documents, and Windows/Linux artwork remains independent.
+To regenerate Windows/Linux small artwork, run
+`python automation/prepare_small_app_icons.py`. Store generation uses the same
+small-size spacing rule. To regenerate Mac artwork, run
+`python automation/prepare_macos_icon.py` on macOS outside the filesystem
+sandbox. The Mac script renders its flat, opaque SVG sources directly into
+Apple's size-specific asset catalog and a complete ICNS fallback. Its per-size
+mark scale is 1.28 at 16px, 1.10 at 32px, and 1.21 at 64px. Do not pre-render
+Icon Composer material effects before giving bitmap artwork to IconServices;
+that compounds the system's edge lighting. The full SVG preserves the original
+teal gradient and instrument mark on an opaque background without a baked rim.
+
+After changing packaging icons, run `python automation/sync_runtime_icons.py`.
+Runtime resources preserve logical sizes and density. `eidora_icon-16.png` is
+retained alongside ICNS because Pillow cannot decode Apple's `ic04` slot;
+`ic11` provides the equivalent 32px export for Qt. Frozen Mac apps preserve
+the native bundle icon. Mac bundles include `Assets.car`, set `CFBundleIconName`
+to `EIDORA`, and retain `CFBundleIconFile`. The catalog contains ten explicit
+size/density renditions, allowing the simplified/full mark switch without the
+gray plates applied to legacy small ICNS entries. `catalog.json` pins both SVGs,
+the catalog, ICNS, and the 16px companion export. The former `EIDORA.icon`
+layered document remains a design reference; it is not compiled or shipped.
+
+Review actual IconServices output at 1x and 2x, not just decoded ICNS images.
+Check small/full selection and the complete perimeter at 16, 32, 48, 64, 128,
+256 and 512 physical pixels. A single edge-pixel check misses small gray rims.
+Native macOS 27.2.1 checks confirm the catalog removes the 16px rim and the
+32px/1x gray plate in Aqua and Dark Aqua, at both densities. The approved native
+48px and larger previews are unchanged. The 128px edge lighting is generated by macOS, not a
+cropped source background or uncleared preview bitmap. Keep previews local;
+other OS versions, shell contexts and icon appearance styles require their
+own visual checks.
+
+References: [Apple app-icon guidance](https://developer.apple.com/design/human-interface-guidelines/app-icons),
+[Apple's legacy-icon masking behavior](https://developer.apple.com/videos/play/wwdc2025/220/),
+and [ICNS size sets and fallback](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html).
 
 - `release-targets.json` defines platform settings and bundle size limits.
 - `runtime-requirements.txt` and `release-tools.txt` pin dependencies and build tools.
