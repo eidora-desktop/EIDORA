@@ -4,6 +4,10 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+## 0.3.1 — prepared
+
+- Use the preferred paper citation from CITATION.cff consistently and remove obsolete pending-paper handling, retaining the once-per-session background refresh.
+
 - Reject unsafe media-source and preview storage IDs and linked directories before extraction or cleanup, preserving unrelated files and preview records.
 
 - Keep simplified app-icon marks vertically centered with optical horizontal alignment, match Windows/Linux small-size padding, enlarge small Mac marks, and restore the full Mac mark from 128 physical pixels. Use a size-specific Mac asset catalog to remove gray frames at 16px and 32px, retaining a complete ICNS fallback.
