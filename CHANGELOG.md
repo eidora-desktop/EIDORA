@@ -4,6 +4,18 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Read Discovery coordinate XLSX files whose worksheet relationships use absolute package paths, including workbooks created by openpyxl.
+
+- Preserve UTF-8 labels and item matching when importing embedding identifiers from HDF5 or byte-string NumPy companion files.
+
+- Update EIDORA’s preferred citation to the arXiv preprint and its DOI.
+
+- Preserve Discovery’s initial fit across superseding asynchronous style requests, settle the render-host layout, and let restored snapshot cameras override pending fits.
+
+- Preserve vivid point colors in GIF exports by sampling original pixels for shared palettes.
+
+- Fix GIF animation export when consecutive frames are identical.
+
 ## 0.3.0 — 2026-12-04
 
 First public release. Earlier versions were development prototypes; compatibility

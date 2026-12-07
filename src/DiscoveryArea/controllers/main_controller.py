@@ -1874,6 +1874,12 @@ class DiscoveryAreaController:
                 coordinate_shape=tuple(dataset.coordinates.shape),
                 metadata_shape=tuple(dataset.metadata_ids.shape),
             )
+            # A style refresh can supersede initial projection preparation before
+            # any points reach the canvas. Carry its camera intent forward too.
+            for pending_dataset, pending_preserve, pending_fit in self._canvas_style_render_options.values():
+                if pending_dataset is dataset:
+                    preserve_view = preserve_view and pending_preserve
+                    fit_view = fit_view or pending_fit
             self._canvas_style_revision += 1
             revision = self._canvas_style_revision
             for event in self._canvas_style_cancel_events.values():
@@ -1905,6 +1911,11 @@ class DiscoveryAreaController:
             self._canvas_style_cancel_events[revision] = cancelled
             self._canvas_style_runner.submit(revision, task.run)
             return
+
+    def _cancel_pending_canvas_fit(self) -> None:
+        """An explicitly restored camera takes precedence over queued style fits."""
+        for revision, (dataset, _preserve, _fit) in self._canvas_style_render_options.items():
+            self._canvas_style_render_options[revision] = (dataset, True, False)
 
     def _canvas_style_request(self, dataset: DiscoveryDataset, *, revision: int) -> CanvasStyleRequest:
         filters_panel = self._panel(FiltersPanelController)
@@ -4371,6 +4382,7 @@ class DiscoveryAreaController:
         camera = payload.get("camera")
         if not isinstance(camera, dict):
             return False
+        self._cancel_pending_canvas_fit()
         self._applying_camera_preset = True
         try:
             state_setter = getattr(self._canvas_widget, "set_camera_preset_state", None)
@@ -4522,6 +4534,7 @@ class DiscoveryAreaController:
             self._render_active_dataset(preserve_view=True, fit_view=False)
             self._load_pins_for_active_discovery()
         if self._canvas_widget is not None:
+            self._cancel_pending_canvas_fit()
             self._canvas_widget.set_camera_state(snapshot.camera_state, preserve_aspect=True)
         if self._canvas_widget is not None:
             self._canvas_widget.restore_background_state(snapshot.canvas_state)

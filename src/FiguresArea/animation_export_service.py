@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 import math
 import os
+import random
 from pathlib import Path
 import shutil
 import sys
@@ -161,7 +162,9 @@ class AnimationExportService:
         if not encoded.is_file() or encoded.stat().st_size <= 0:
             raise RuntimeError("The GIF encoder did not produce an output file.")
         with Image.open(encoded) as image:
-            image.seek(max(0, len(workspace.playback_frames) - 1))
+            # GIF encoders can combine consecutive identical frames and extend
+            # their duration, so the encoded frame count may be smaller.
+            image.seek(image.n_frames - 1)
             image.load()
             if image.size != expected_dimensions:
                 raise RuntimeError("The exported GIF has unexpected dimensions.")
@@ -239,7 +242,16 @@ def _shared_palette(frame_paths: list[Path], *, colors: int) -> Image.Image:
         for index, path in enumerate(frame_paths):
             with Image.open(path) as source:
                 sample = _rgb_image(source)
-            sample.thumbnail((tile_size, tile_size), Image.Resampling.LANCZOS)
+            # Sample actual pixels: smoothing tiny thumbnails washes out sparse
+            # colored points before the GIF palette is even constructed.
+            pixel_count = sample.width * sample.height
+            indices = random.Random(0).sample(
+                range(pixel_count), min(tile_size * tile_size, pixel_count)
+            )
+            pixels = [sample.getpixel((i % sample.width, i // sample.width)) for i in indices]
+            sample.close()
+            sample = Image.new("RGB", (tile_size, tile_size), "white")
+            sample.putdata(pixels)
             x = (index % columns) * tile_size + (tile_size - sample.width) // 2
             y = (index // columns) * tile_size + (tile_size - sample.height) // 2
             samples.paste(sample, (x, y))
