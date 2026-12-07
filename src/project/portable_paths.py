@@ -2,6 +2,28 @@
 from pathlib import Path, PureWindowsPath
 
 
+def owned_child_path(project_root: Path, parent: Path, identifier: str) -> Path:
+    """Resolve an owned directory without accepting path syntax or linked ancestors."""
+    if (not identifier or identifier in {".", ".."}
+            or any(value in identifier for value in ("/", "\\", ":", "\0"))
+            or identifier.endswith((".", " "))):
+        raise ValueError("Invalid storage identifier.")
+    root = Path(project_root).absolute()
+    target = Path(parent).absolute() / identifier
+    try:
+        parts = target.relative_to(root).parts
+    except ValueError:
+        raise ValueError("Storage path must remain inside the project.") from None
+    current = root
+    for part in parts:
+        if part in {".", ".."}:
+            raise ValueError("Storage path must remain inside the project.")
+        current = current / part
+        if current.is_symlink() or getattr(current, "is_junction", lambda: False)():
+            raise ValueError("Storage path must not follow linked directories.")
+    return target
+
+
 class ProjectPaths:
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root is not None else None

@@ -4,6 +4,8 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+- Reject unsafe media-source and preview storage IDs and linked directories before extraction or cleanup, preserving unrelated files and preview records.
+
 - Keep simplified app-icon marks vertically centered with optical horizontal alignment, match Windows/Linux small-size padding, enlarge small Mac marks, and restore the full Mac mark from 128 physical pixels. Use a size-specific Mac asset catalog to remove gray frames at 16px and 32px, retaining a complete ICNS fallback.
 
 - Read Discovery coordinate XLSX files whose worksheet relationships use absolute package paths, including workbooks created by openpyxl.
