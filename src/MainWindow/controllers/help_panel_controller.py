@@ -146,10 +146,9 @@ class HelpPanelController:
         link_color = "#7cb7ff" if dark else "#005bbb"
         citation = eidora_citation_payload(current=True)
         paper_url = str(citation.get("url") or "")
-        paper_label = "Paper (pending)" if "0000.00000" in paper_url else "Paper"
         paper_link = ""
         if paper_url:
-            paper_link = f' · <a style="color: {link_color}" href="{escape(paper_url, quote=True)}">{paper_label}</a>'
+            paper_link = f' · <a style="color: {link_color}" href="{escape(paper_url, quote=True)}">Paper</a>'
         dialog.findChild(QtWidgets.QLabel, "label_credits").setText(
             "Copyright © 2026 Tillmann Ohm · "
             f'<a style="color: {link_color}" href="{REPOSITORY_URL}/blob/main/LICENSE">MIT License</a>'

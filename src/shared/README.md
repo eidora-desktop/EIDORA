@@ -43,11 +43,10 @@ Failures retain the existing citation and are retried next session.
 
 The Paper link, Copy BibTeX and report exports use that local copy, including for
 older reports. Saved analysis provenance and other references stay unchanged.
-The current `0000.00000` arXiv identifier is explicitly a non-existent placeholder.
-When the preprint is announced, replace `url` and `doi` in `preferred-citation`,
-set `type: article`, `year` and `journal: arXiv`, remove the placeholder notes,
-and update the top-level message. Publish the corrected CFF on `main`; apps with this feature
-will pick it up on their next session's first About/Methods opening, without a
+Both bundled and cached CFF files use `preferred-citation` for the paper;
+the bundled file must contain a valid preferred citation. For a future journal
+publication, update `preferred-citation` and the top-level message on `main`.
+Apps pick it up on their next session's first About/Methods opening, without a
 package rebuild.
 
 Long settings lists show their count and first 12 entries. Individual technical

@@ -338,26 +338,10 @@ def eidora_citation_payload(*, current: bool = False) -> dict[str, object]:
         except OSError:
             pass
     root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
-    path = root / "CITATION.cff"
-    try:
-        import yaml
-
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except Exception:
-        raw = {}
-    payload = dict(raw) if isinstance(raw, dict) else {}
-    preferred = _mapping(payload.get("preferred-citation"))
-    if preferred:
-        return {**preferred, "id": "eidora", "role": "software", "required": True}
-    return {
-        "id": "eidora",
-        "role": "software",
-        "title": str(payload.get("title") or "EIDORA Desktop"),
-        "authors": list(payload.get("authors") or [{"family-names": "Ohm", "given-names": "Tillmann"}]),
-        "year": str(payload.get("date-released") or "")[:4],
-        "url": str(payload.get("url") or "https://eidora.org"),
-        "required": True,
-    }
+    preferred = parse_eidora_citation((root / "CITATION.cff").read_bytes())
+    if not preferred:
+        raise ValueError("Bundled CITATION.cff must contain a valid preferred paper citation.")
+    return {**preferred, "id": "eidora", "role": "software", "required": True}
 
 
 def _citation_records(value: object) -> list[CitationRecord]:
