@@ -1909,6 +1909,9 @@ class DiscoveryCanvasWidget(QtWidgets.QWidget):
             self._layout.removeWidget(self._backend_placeholder)
             self._backend_placeholder.deleteLater()
             self._backend_placeholder = None
+        # Give the lazily created Quick host its final size before uploading
+        # the first viewport; adding it to a layout only schedules geometry work.
+        self._layout.activate()
         self._load_qml()
         self._pin_overlay.raise_()
         self._zoom_drag_overlay.raise_()
@@ -3676,12 +3679,17 @@ class DiscoveryCanvasWidget(QtWidgets.QWidget):
 
     def _refresh_after_show(self) -> None:
         self._ensure_quick_backend_loaded(force=True)
-        if self._pending_initial_fit_view and self._points.size > 0:
+        self._layout.activate()
+        if (
+            self._pending_initial_fit_view
+            and self._points.size > 0
+            and self._active_scene_revision == self._scene_revision
+        ):
             self._pending_initial_fit_view = False
             self.fit_view()
             self._request_backend_redraw_with_followup()
             return
-        self._pending_initial_fit_view = False
+        # Keep a pending fit until a nonempty scene is ready.
         # Preserve already uploaded GPU buffers. A stacked-page Show event is
         # an exposure transition, not a data revision, and forcing a second
         # async static upload here can replace a valid first frame with a blank
@@ -3950,9 +3958,9 @@ class DiscoveryCanvasWidget(QtWidgets.QWidget):
         self._density_revision += 1
         if position_changed:
             self._static_payload_revision += 1
-        if not preserve_view or self._pending_scene_fit_view:
+        if not preserve_view or self._pending_scene_fit_view or self._pending_initial_fit_view:
             self._viewport = self._fit_viewport()
-            self._pending_initial_fit_view = not self.isVisible()
+            self._pending_initial_fit_view = not self.isVisible() or not self._points.size
         self._pending_scene_fit_view = False
         self._refresh()
         self.scene_build_finished.emit(int(revision))
@@ -4134,8 +4142,15 @@ class DiscoveryCanvasWidget(QtWidgets.QWidget):
             if preserve_aspect
             else viewport
         )
+        self._cancel_pending_camera_fit()
         self._refresh_with_camera_notification()
         return True
+
+    def _cancel_pending_camera_fit(self) -> None:
+        self._pending_initial_fit_view = False
+        self._pending_scene_fit_view = False
+        if self._scene_revision in self._scene_preserve_view:
+            self._scene_preserve_view[self._scene_revision] = True
 
     def active_viewport_frame(self) -> QtCore.QRectF:
         x, y, width, height = centered_frame_rect(
@@ -4194,6 +4209,7 @@ class DiscoveryCanvasWidget(QtWidgets.QWidget):
             if preserve_aspect
             else viewport
         )
+        self._cancel_pending_camera_fit()
         self._apply_viewport_frame_to_qml()
         self._refresh_with_camera_notification()
         return True
@@ -4318,6 +4334,7 @@ class DiscoveryCanvasWidget(QtWidgets.QWidget):
         self._active_scene_revision = self._scene_revision
         self._active_position_source_token = None
         self._density_levels = ()
+        self._pending_initial_fit_view = False
         self._pending_scene_fit_view = False
         self.clear_find_item_blink()
         self.clear_selected_metadata_id()

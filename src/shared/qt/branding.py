@@ -12,7 +12,7 @@ _WORDMARK_INK = re.compile(br"#303830", re.IGNORECASE)
 
 
 def install_application_icon(app: QtGui.QGuiApplication) -> None:
-    """Let installed Mac apps retain the layered icon selected by IconServices."""
+    """Let installed Mac apps retain the size-specific bundle icon."""
     if sys.platform == "darwin" and getattr(sys, "frozen", False):
         return
     app.setWindowIcon(application_icon())

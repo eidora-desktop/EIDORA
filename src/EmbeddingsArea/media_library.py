@@ -21,6 +21,7 @@ from EmbeddingsArea.media_sources import (
 from EmbeddingsArea.repository import MediaRepository, MediaLinkRepository
 from MetadataArea.repository import MetadataRepository
 from project.domain import Project
+from project.portable_paths import owned_child_path
 
 
 def _utc_now():
@@ -214,7 +215,7 @@ class MediaLibraryService:
                 iter_inspected_media_assets(
                     source,
                     inspection,
-                    archive_extract_root=self._project.paths.media_sources / source.id,
+                    archive_extract_root=owned_child_path(self._project.root, self._project.paths.media_sources, source.id),
                     scanned_at=started_at,
                     should_cancel=should_cancel,
                 ),
@@ -379,7 +380,7 @@ class MediaLibraryService:
         return source
 
     def _scan_archive_source(self, source: MediaSource, scanned_at: str):
-        extract_root = self._project.paths.media_sources / source.id
+        extract_root = owned_child_path(self._project.root, self._project.paths.media_sources, source.id)
         if extract_root.exists():
             shutil.rmtree(extract_root, ignore_errors=True)
         extract_root.mkdir(parents=True, exist_ok=True)

@@ -1,9 +1,10 @@
 {
-  "compiler": "Xcode 27.0\nBuild version 27A266a",
+  "compiler": "Xcode 27.2\nBuild version 27B52",
   "sha256": {
-    "Assets.car": "48b74d2075b9c156c9ddaed6dca5ac15d17622babf1a87c9cca6d1c05a1ac5a1",
-    "EIDORA.icon/Assets/eidora-background.svg": "cbcdc6ca6b8cd0836cb31b64c58a73d01b922cbe9db3825bda3485df26249d21",
-    "EIDORA.icon/Assets/eidora-mark.svg": "182220500149a2f8581af3b4f3f406a99e20262761bfae04adc2c0b89c6560d0",
-    "EIDORA.icon/icon.json": "2b3a4a6992d303fd5810835b87502fbb575a08d9e3b64b9883cf81ef51c1b9db"
+    "Assets.car": "a5a8a707acef6b92c658d9022cc0caff47b1058f068d5719738e9a2b438d9d5a",
+    "eidora_icon.icns": "eff1dccdcb47ccac739180f3b0d4f51d4c81510547159c59f1fa4778adfe0b33",
+    "eidora_icon-16.png": "13a83a8b4118835485905b3a8cf8458a5e16833996a24719bcc36bf3c91d48ad",
+    "eidora_icon-small.svg": "9f64971c07d879c7ecf0882c99fb3b714ebdb8cb8b81f4d183b385208a85db76",
+    "eidora_icon.svg": "222e19aa2c12d2486f1e93f51f348208cb6db400ea3f6ef413a8ca0f9f67b92d"
   }
 }

@@ -9,7 +9,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 
-from project.portable_paths import ProjectPaths
+from project.portable_paths import ProjectPaths, owned_child_path
 
 DEFAULT_THUMBNAIL_SIZES: tuple[int, ...] = (32, 64, 128, 256)
 DEFAULT_ATLAS_THUMBNAIL_SIZES: tuple[int, ...] = (32, 64, 128)
@@ -129,7 +129,7 @@ class ThumbnailTilePage:
 class ThumbnailVariantRepository:
     def __init__(self, project_root: Path) -> None:
         self._paths = ProjectPaths(project_root)
-        self._root = Path(project_root) / "thumbnails"
+        self._root = owned_child_path(project_root, project_root, "thumbnails")
         self._db_path = self._root / "variants.db"
         self._root.mkdir(parents=True, exist_ok=True)
         self._ensure_schema()
@@ -226,7 +226,7 @@ class ThumbnailVariantRepository:
     @contextmanager
     def stage_variant(self, variant_id: str) -> Iterator[Path]:
         """Own unpublished files; cleanup runs only after the image workers stop."""
-        staging = self._root / ".staging" / variant_id
+        staging = owned_child_path(self._root.parent, self._root / ".staging", variant_id)
         staging.mkdir(parents=True, exist_ok=False)
         try:
             yield staging
@@ -236,7 +236,8 @@ class ThumbnailVariantRepository:
 
     def publish_variant(self, variant: ThumbnailVariant, items: list[ThumbnailVariantItem], staging: Path, *, clips: list[PreviewClip] = (), texts: list[PreviewText] = ()) -> None:
         """Expose complete files and their index together, without replacing an existing ID."""
-        destination = self.variants_root / variant.variant_id
+        destination = owned_child_path(self._root.parent, self._root / "variants", variant.variant_id)
+        destination.parent.mkdir(parents=True, exist_ok=True)
         moved = False
         try:
             with closing(sqlite3.connect(self._db_path)) as connection, connection:
@@ -284,8 +285,8 @@ class ThumbnailVariantRepository:
         normalized_id = str(variant_id).strip()
         if not normalized_id:
             return
-        if Path(normalized_id).name != normalized_id:
-            raise ValueError("Thumbnail variant IDs must not contain path separators.")
+        targets = [owned_child_path(self._root.parent, self._root / folder, normalized_id)
+                   for folder in ("variants", "atlases", "tiles")]
         with closing(sqlite3.connect(self._db_path)) as connection, connection:
             connection.execute("DELETE FROM thumbnail_tile_pages WHERE variant_id = ?", (normalized_id,))
             connection.execute("DELETE FROM thumbnail_tile_pyramids WHERE variant_id = ?", (normalized_id,))
@@ -296,8 +297,7 @@ class ThumbnailVariantRepository:
             connection.execute("DELETE FROM preview_texts WHERE variant_id = ?", (normalized_id,))
             connection.execute("DELETE FROM thumbnail_variants WHERE variant_id = ?", (normalized_id,))
             connection.commit()
-        for root in (self._root / "variants", self._root / "atlases", self._root / "tiles"):
-            target = root / normalized_id
+        for target in targets:
             if target.is_dir():
                 shutil.rmtree(target)
 
@@ -305,9 +305,9 @@ class ThumbnailVariantRepository:
         """Remove files left by an unpublished thumbnail job."""
 
         normalized_id = str(variant_id).strip()
-        if not normalized_id or Path(normalized_id).name != normalized_id:
+        if not normalized_id:
             return
-        staging = self._root / ".staging" / normalized_id
+        staging = owned_child_path(self._root.parent, self._root / ".staging", normalized_id)
         if staging.is_dir():
             shutil.rmtree(staging)
 

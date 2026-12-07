@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import posixpath
 from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree
@@ -253,7 +254,9 @@ def _xlsx_sheet_path(archive: ZipFile) -> str:
     rel_namespace = {"r": "http://schemas.openxmlformats.org/package/2006/relationships"}
     for rel in rels.findall("r:Relationship", rel_namespace):
         if rel.attrib.get("Id") == relationship_id:
-            return "xl/" + str(rel.attrib.get("Target", "")).lstrip("/")
+            target = str(rel.attrib.get("Target", ""))
+            # Relationships may be workbook-relative or package-absolute.
+            return posixpath.normpath(posixpath.join("xl", target)).lstrip("/")
     return ""
 
 

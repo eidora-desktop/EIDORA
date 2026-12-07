@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def sync(source: Path, destination: Path) -> None:
-    """Preserve each exported logical size and display density without resizing."""
+    """Preserve artwork and display density, including equivalent native size slots."""
     macos = destination / "macos"
     linux = destination / "linux"
     macos.mkdir(parents=True, exist_ok=True)
@@ -21,6 +21,12 @@ def sync(source: Path, destination: Path) -> None:
         for width, height, density in icon.info["sizes"]:
             suffix = "@2x" if density == 2 else ""
             icon.icns.getimage((width, height, density)).save(macos / f"{width}{suffix}.png")
+        # Pillow cannot decode Apple's ic04/ic05 slots. Their equivalent exports
+        # supply Qt's 16px and 32px resources without modifying the native ICNS.
+        shutil.copy2(source / "macos/eidora_icon-16.png", macos / "16.png")
+        icon.icns.getimage((16, 16, 2)).save(macos / "32.png")
+        icon.icns.getimage((32, 32, 2)).save(macos / "64.png")
+        icon.icns.getimage((128, 128, 1)).save(macos / "64@2x.png")
     for path in (source / "linux/hicolor").glob("*/apps/eidora_icon.png"):
         size, _, density = path.parents[1].name.partition("@")
         width = size.split("x")[0]

@@ -1,4 +1,4 @@
-"""Compile the reviewed Icon Composer document (requires full Xcode 26+).
+"""Compile size-specific Mac app artwork into ICNS and an Apple asset catalog.
 
 Release builds stage the committed catalog; they do not regenerate artwork.
 """
@@ -17,7 +17,10 @@ ICON_DIR = Path(__file__).resolve().parents[1] / "packaging/icons/macos"
 
 
 def icon_checksums(icon_dir: Path) -> dict[str, str]:
-    paths = [icon_dir / "Assets.car", *sorted((icon_dir / "EIDORA.icon").rglob("*"))]
+    paths = [icon_dir / name for name in (
+        "Assets.car", "eidora_icon.icns", "eidora_icon-16.png",
+        "eidora_icon-small.svg", "eidora_icon.svg",
+    )]
     return {
         path.relative_to(icon_dir).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in paths if path.is_file()
@@ -31,11 +34,30 @@ def validate_macos_icon(icon_dir: Path) -> None:
 
 
 def prepare(icon_dir: Path = ICON_DIR) -> None:
+    if __package__:
+        from .prepare_macos_icns import prepare as prepare_icns, render
+    else:
+        from prepare_macos_icns import prepare as prepare_icns, render
+
+    prepare_icns(icon_dir)
     with tempfile.TemporaryDirectory(prefix="eidora-icon-") as directory:
         output = Path(directory)
+        appicon = output / "EIDORA.xcassets/EIDORA.appiconset"
+        appicon.mkdir(parents=True)
+        images = []
+        for logical in (16, 32, 128, 256, 512):
+            for density in (1, 2):
+                suffix = "@2x" if density == 2 else ""
+                filename = f"icon_{logical}x{logical}{suffix}.png"
+                render(logical * density, appicon / filename, icon_dir)
+                images.append({"idiom": "mac", "size": f"{logical}x{logical}",
+                               "scale": f"{density}x", "filename": filename})
+        (appicon / "Contents.json").write_text(json.dumps({
+            "images": images, "info": {"version": 1, "author": "xcode"},
+        }))
         subprocess.run(
             [
-                "xcrun", "actool", str(icon_dir / "EIDORA.icon"),
+                "xcrun", "actool", str(appicon.parent),
                 "--compile", str(output), "--platform", "macosx",
                 "--target-device", "mac", "--minimum-deployment-target", "12.0",
                 "--app-icon", "EIDORA", "--include-all-app-icons",
@@ -46,9 +68,14 @@ def prepare(icon_dir: Path = ICON_DIR) -> None:
         )
         catalog = output / "Assets.car"
         entries = json.loads(subprocess.check_output(["xcrun", "assetutil", "--info", str(catalog)]))
-        if not any(entry.get("AssetType") == "IconImageStack" and entry.get("Name") == "EIDORA" for entry in entries):
-            raise RuntimeError("Apple's compiler did not produce the EIDORA layered icon.")
-        # Keep the approved size-specific .icns, not actool's generated fallback.
+        sizes = {(entry.get("PixelWidth"), entry.get("Scale")) for entry in entries
+                 if entry.get("AssetType") == "Icon Image" and entry.get("Name") == "EIDORA"}
+        expected = {(logical * density, density)
+                    for logical in (16, 32, 128, 256, 512) for density in (1, 2)}
+        if sizes != expected:
+            raise RuntimeError("Apple's compiler did not preserve the size-specific EIDORA icons.")
+        # Modern macOS uses the catalog to avoid gray plates on legacy small
+        # ICNS entries. Keep the complete ICNS family for fallback and Qt exports.
         shutil.copy2(catalog, icon_dir / "Assets.car")
     xcode = subprocess.check_output(["xcodebuild", "-version"], text=True).strip()
     receipt = {"compiler": xcode, "sha256": icon_checksums(icon_dir)}

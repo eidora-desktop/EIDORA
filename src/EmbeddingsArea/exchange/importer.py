@@ -262,7 +262,7 @@ def iter_source_chunks(
     *, chunk_size: int = 4096,
     should_cancel: Callable[[], bool] | None = None,
     record_sink=None,
-) -> Iterator[tuple[np.ndarray, list[str] | None]]:
+) -> Iterator[tuple[np.ndarray, list[object] | None]]:
     if probe.members:
         if interpretation.identifier_path or interpretation.sidecar_path:
             raise ValueError("Import files with companion mappings separately.")
@@ -296,14 +296,16 @@ def iter_source_chunks(
         if should_cancel is not None and should_cancel():
             raise EmbeddingImportCancelled("Embedding import was aborted.")
 
-    def selected_ids(raw, count: int) -> list[str] | None:
+    def selected_ids(raw, count: int) -> list[object] | None:
         selected = external if external is not None else sidecar_values
         if selected is None:
             return None if raw is None else list(raw)
         output = []
         for _index in range(count):
             try:
-                output.append(str(next(selected)))
+                # Preserve bytes for the service's shared UTF-8 normalization,
+                # just as embedded HDF5/NumPy identifiers are preserved.
+                output.append(next(selected))
             except StopIteration:
                 raise ValueError("Identifier count is smaller than the vector count.") from None
         return output
