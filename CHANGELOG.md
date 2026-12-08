@@ -4,6 +4,10 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 ## Unreleased
 
+## 0.3.2 — prepared
+
+- Make the Advanced Filters apply button an Apply/Pause toggle with matching play and pause icons. Preserve the active choice across filter modes and saved state.
+
 ## 0.3.1 — 2026-12-07
 
 - Use the preferred paper citation from CITATION.cff consistently and remove obsolete pending-paper handling, retaining the once-per-session background refresh.
