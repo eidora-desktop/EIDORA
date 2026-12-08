@@ -414,7 +414,7 @@ class FiltersPanelController(UiPanelController):
         self._advanced_query_editor.cursorPositionChanged.connect(
             self._update_advanced_query_value_controls
         )
-        self._advanced_apply_button.clicked.connect(self._apply_advanced_query)
+        self._advanced_apply_button.toggled.connect(self._apply_advanced_query)
         self._advanced_clear_button.clicked.connect(self._clear_advanced_query)
         self._refresh_advanced_query_fields()
         self._refresh_advanced_query_values()
@@ -443,7 +443,6 @@ class FiltersPanelController(UiPanelController):
 
     def _deactivate_filter_mode(self, mode: str) -> None:
         if mode == "advanced":
-            self._advanced_query_active = False
             return
         self._paused_simple_apply_buttons.clear()
         for widget in self._iter_rule_widgets():
@@ -457,7 +456,6 @@ class FiltersPanelController(UiPanelController):
 
     def _reactivate_filter_mode(self, mode: str) -> None:
         if mode == "advanced":
-            self._advanced_query_active = bool(self._applied_advanced_query)
             self._update_advanced_query_validation()
             return
         for apply_button in self._paused_simple_apply_buttons:
@@ -611,25 +609,36 @@ class FiltersPanelController(UiPanelController):
         self._update_advanced_query_value_controls()
 
     def _update_advanced_query_validation(self) -> None:
+        with QtCore.QSignalBlocker(self._advanced_apply_button):
+            self._advanced_apply_button.setChecked(self._advanced_query_active)
+        self._advanced_apply_button.setText("pause" if self._advanced_query_active else "apply")
+        self._advanced_apply_button.setProperty(
+            "iconName", "animation_pause" if self._advanced_query_active else "animation_play"
+        )
+        apply_icon_color(self._widget)
+        can_pause = self._filter_controls_available and self._advanced_query_active
         expression = self._advanced_query_editor.toPlainText().strip()
         if not expression:
             self._set_advanced_query_status("Build a query, then apply it.")
-            self._advanced_apply_button.setEnabled(False)
+            self._advanced_apply_button.setEnabled(can_pause)
             return
         try:
             validate_advanced_query(expression)
         except AdvancedQueryError as exc:
-            suffix = " The previously applied query remains active." if self._applied_advanced_query else ""
+            suffix = " The previously applied query remains active." if self._advanced_query_active else ""
             self._set_advanced_query_status(
                 f"Error at character {exc.position + 1}: {exc.message}{suffix}"
             )
-            self._advanced_apply_button.setEnabled(False)
+            self._advanced_apply_button.setEnabled(can_pause)
             return
         if expression == self._applied_advanced_query and self._advanced_query_active:
             self._set_advanced_query_status("Query is valid and applied.")
-            self._advanced_apply_button.setEnabled(False)
+            self._advanced_apply_button.setEnabled(can_pause)
             return
-        self._set_advanced_query_status('Query is valid. Apply it to update the filter.')
+        self._set_advanced_query_status(
+            "The previously applied query remains active. Pause it, then apply your changes."
+            if self._advanced_query_active else 'Query is valid. Apply it to update the filter.'
+        )
         self._advanced_apply_button.setEnabled(self._filter_controls_available)
 
     def _set_advanced_query_status(self, message: str) -> None:
@@ -638,8 +647,17 @@ class FiltersPanelController(UiPanelController):
         if self._advanced_query_status is not None:
             self._advanced_query_status.setText(message)
 
-    def _apply_advanced_query(self) -> None:
+    def _apply_advanced_query(self, checked: bool) -> None:
+        if not checked:
+            self._advanced_query_active = False
+            self._update_advanced_query_validation()
+            self._emit_filters_changed()
+            self._show_status('')
+            return
         expression = self._advanced_query_editor.toPlainText().strip()
+        if not expression:
+            self._update_advanced_query_validation()
+            return
         try:
             validate_advanced_query(expression)
         except AdvancedQueryError:
@@ -1264,7 +1282,7 @@ class FiltersPanelController(UiPanelController):
         except AdvancedQueryError:
             advanced_query = ""
         self._applied_advanced_query = advanced_query
-        self._advanced_query_active = bool(
+        self._advanced_query_active = bool(advanced_query) and bool(
             payload.get("advanced_query_active", bool(advanced_query))
         )
         with QtCore.QSignalBlocker(self._advanced_query_editor):
