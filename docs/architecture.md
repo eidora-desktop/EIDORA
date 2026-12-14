@@ -361,11 +361,12 @@ array names remain compatibility names for permanent item IDs.
 
 Local-model configuration offers registered file-based Media Sources only. Run Model
 prepares available assets and validates item assignments in the background, then
-starts automatically without a separate review. Multimodal inputs use established
-associations; the dialog offers no scope or metadata-key pairing choices. Saved
-legacy run snapshots remain supported. Only successful vector publication creates
-items and commits run/media bindings. Missing or ambiguous inputs never manufacture
-metadata rows. Saved input provenance is independent of later media relocation.
+starts automatically for the inputs shown in the dialog. For multiple file
+sources, the dialog matches complete groups by existing Item links, then by
+case-sensitive filename stem. The run verifies the displayed groups before
+preparing a per-modality input snapshot. Only successful vector publication creates Items and commits the
+run/media bindings. Saved legacy input snapshots remain supported. Saved input
+provenance is independent of later media relocation.
 
 Settings preset management uses `application_settings/presets_service.py` and its
 repository for read-only project inspection and checked removal of reusable

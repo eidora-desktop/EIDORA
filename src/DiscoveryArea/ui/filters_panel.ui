@@ -302,7 +302,7 @@
       <item>
        <widget class="QStackedWidget" name="stack_filter_modes">
         <property name="currentIndex">
-         <number>1</number>
+         <number>0</number>
         </property>
         <widget class="QWidget" name="page_filter_simple">
          <layout class="QVBoxLayout" name="layout_filter_simple">

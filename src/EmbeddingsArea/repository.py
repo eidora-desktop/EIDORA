@@ -156,7 +156,8 @@ class EmbeddingRunRepository:
             self._replace_run_inputs(connection, run.id, inputs)
             connection.commit()
 
-    def publish_generated_run(self, run, inputs, metadata_database, *, expected_metadata_revision=None):
+    def publish_generated_run(self, run, inputs, metadata_database, *, expected_metadata_revision=None,
+                              source_revisions=None):
         from MetadataArea.repository import MetadataRepository
         from MetadataArea.table_repository import MetadataTableRepository
         from EmbeddingsArea.item_binding import bind_generated_items
@@ -170,6 +171,8 @@ class EmbeddingRunRepository:
             if media_path.exists():
                 connection.execute("ATTACH DATABASE ? AS media_store", (str(media_path),))
             connection.execute("BEGIN IMMEDIATE")
+            if source_revisions is not None and media_path.exists():
+                MediaRepository.check_pairing_revisions(connection, source_revisions, schema="media_store")
             if expected_metadata_revision is not None:
                 revision = connection.execute("SELECT value FROM imported_metadata.metadata_state WHERE key='revision'").fetchone()
                 if (int(revision[0]) if revision else 0) != expected_metadata_revision:
@@ -805,9 +808,20 @@ class MediaRepository:
             connection.execute("DELETE FROM media_links WHERE source_id = ?", (source_id,))
             connection.execute("DELETE FROM media_link_settings WHERE source_id = ?", (source_id,))
             connection.execute("DELETE FROM media_match_rules WHERE source_id = ?", (source_id,))
+            if _table_exists(connection, "media_pairings"):
+                connection.execute("""DELETE FROM media_pairings
+                    WHERE ? IN (SELECT value FROM json_each(media_pairings.sources))""", (source_id,))
             connection.execute("DELETE FROM media_assets WHERE source_id = ?", (source_id,))
             connection.execute("DELETE FROM media_sources WHERE id = ?", (source_id,))
             connection.commit()
+
+    @staticmethod
+    def check_pairing_revisions(connection, revisions, *, schema="main"):
+        for source_id, revision in revisions.items():
+            row = connection.execute(f"SELECT source_revision FROM {schema}.media_sources WHERE id=?",
+                                     (source_id,)).fetchone()
+            if row is None or row[0] != revision:
+                raise ValueError("Selected Media Sources changed. Check the pairing again.")
 
     def mark_source_assets_missing(self, source_id: str, updated_at: str) -> None:
         with closing(self._connect()) as connection, connection:

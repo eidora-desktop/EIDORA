@@ -1,6 +1,7 @@
 """Descriptor-driven configuration dialog for an embedding run."""
 from __future__ import annotations
 
+from functools import partial
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from EmbeddingsArea.domain import (
@@ -9,6 +10,7 @@ from EmbeddingsArea.domain import (
     EmbeddingRunState,
 )
 from DiscoveryArea.thumbnails.repository import ThumbnailVariantRepository
+from shared.qt.background_tasks import BackgroundTasks
 from shared.qt.ui_loader import load_ui
 from shared.qt.widgets import fit_parameter_dialog_to_contents, require_child
 from shared.qt.item_views import configure_parameter_checkbox
@@ -40,6 +42,10 @@ class ModelExecutionDialogController:
         self._parameters = require_child(self.dialog, QtWidgets.QTreeWidget, "tree_parameters")
         self._batch_mode = require_child(self.dialog, QtWidgets.QComboBox, "combo_batch_mode")
         self._preparation_summary = require_child(self.dialog, QtWidgets.QLabel, "label_preparation_summary")
+        self._pairing_tasks = BackgroundTasks(self.dialog)
+        self._pairing_sources = ()
+        self._pairing_revision = 0
+        self._pairing = None
         self._thumbnails = require_child(self.dialog, QtWidgets.QCheckBox, "check_create_thumbnails")
         note = require_child(self.dialog, QtWidgets.QLabel, "label_thumbnails_note")
         note.setVisible(bool(note.text()))
@@ -54,6 +60,8 @@ class ModelExecutionDialogController:
         self._finished = False
         self._name_warning = ""
         self._bind(self.dialog.finished, self._finish_dialog)
+        self._bind(self._pairing_tasks.finished, self._pairing_ready)
+        self._bind(self._pairing_tasks.failed, self._pairing_failed)
         self._load(configuration)
         from EmbeddingsArea.controllers.cuda_setup_controller import CudaSetupController
 
@@ -89,6 +97,7 @@ class ModelExecutionDialogController:
 
     def dispose(self):
         self._cuda_setup.close()
+        self._pairing_tasks.shutdown()
         # Release callbacks while the unparented dialog and its controller are
         # intact, rather than leaving Qt teardown to cyclic garbage collection.
         for signal, slot in reversed(self._connections):
@@ -267,24 +276,52 @@ class ModelExecutionDialogController:
     def _update_source_summary(self) -> None:
         lines = []
         tooltips = []
-        modalities = set()
         for combo in self._input_combos.values():
             summary = self._source_summaries.get(combo.currentData())
             if summary is not None:
                 count = max(0, summary.asset_count - summary.missing_count - summary.error_count)
                 lines.append(f"{count:,} {'input' if count == 1 else 'inputs'}")
                 tooltips.append(f"{summary.source.label}: {lines[-1]}\n{summary.source.path}")
-                modalities.add(summary.source.content_type)
                 combo.setToolTip(tooltips[-1])
             else:
                 combo.setToolTip("Process available inputs from a registered file-based Media Source")
         label = require_child(self.dialog, QtWidgets.QLabel, "label_source_summary")
         label.setText("\n".join(lines))
         label.setToolTip("\n".join(tooltips))
-        label.setVisible(bool(lines))
-        self._preparation_summary.setVisible(
-            bool(self._model and self._model.runtime_contract.get("components")) and len(modalities) > 1
-        )
+        label.setVisible(len(lines) == 1)
+
+    def _check_pairing(self):
+        source_ids = tuple(sorted(combo.currentData() for combo in self._input_combos.values() if combo.currentData()))
+        if self._model is None or not self._model.runtime_contract.get("components") or len(source_ids) < 2:
+            source_ids = ()
+        if source_ids == self._pairing_sources:
+            return
+        self._pairing_sources = source_ids
+        self._pairing_revision += 1
+        self._pairing = None
+        self._preparation_summary.setVisible(bool(source_ids))
+        if source_ids:
+            self._preparation_summary.setText("Checking for paired files…")
+            self._preparation_summary.setToolTip("")
+            preview = partial(self._session.service.pairings.preview, source_ids)
+            self._pairing_tasks.submit(self._pairing_revision, lambda _: preview())
+
+    def _pairing_ready(self, revision, result):
+        if revision != self._pairing_revision or result is None or self._finished:
+            return
+        self._pairing = result
+        summary = result.summary
+        if not result.groups:
+            summary += "\nUse matching filename stems, for example bird.wav and bird.txt."
+        self._preparation_summary.setText(summary)
+        self._preparation_summary.setToolTip("Existing Item links take priority. Remaining files match by filename stem.")
+        self._update_availability()
+
+    def _pairing_failed(self, revision, message):
+        if revision != self._pairing_revision or self._finished:
+            return
+        self._preparation_summary.setText(message)
+        self._update_availability()
 
     def _set_tab_order(self) -> None:
         controls = [*self._input_combos.values(), require_child(self.dialog, QtWidgets.QLineEdit, "edit_output_name")]
@@ -336,6 +373,7 @@ class ModelExecutionDialogController:
     def _update_availability(self, *_args) -> None:
         if self._input_combos:
             self._update_source_summary()
+        self._check_pairing()
         previous = self._name_warning
         self._name_warning = self._output_name_error()
         if self._name_warning or (previous and self._error.text() == previous):
@@ -358,6 +396,8 @@ class ModelExecutionDialogController:
             combo.currentData() for combo in self._input_combos.values()
         ):
             reason = "Select a compatible registered Media Source"
+        elif self._pairing_sources and (self._pairing is None or not self._pairing.groups):
+            reason = "Select sources with matching filename stems or existing Item links."
         self._run.setEnabled(not reason and not self._finished)
         self._run.setToolTip(reason)
 
@@ -400,7 +440,7 @@ class ModelExecutionDialogController:
         )
 
     def _accept(self) -> None:
-        if self._finished:
+        if self._finished or not self._run.isEnabled():
             return
         name = self._name.text().strip()
         model_id = self._model_id
@@ -439,6 +479,8 @@ class ModelExecutionDialogController:
         parameters = {key: read() for key, read in self._parameter_readers.items()}
         parameters[("run", "input_scope")] = "assets"
         parameters[("run", "create_thumbnails")] = "true" if self._thumbnails.isChecked() else "false"
+        if self._pairing is not None:
+            parameters[("run", "media_pairing_signature")] = self._pairing.signature
         try:
             self._session.service.rename_embedding_run(self.run_id, name)
             self._session.service.update_embedding_run_configuration(
@@ -455,6 +497,7 @@ class ModelExecutionDialogController:
 
     def _finish_dialog(self, result):
         self._finished = True
+        self._pairing_tasks.shutdown()
         if result == QtWidgets.QDialog.DialogCode.Accepted:
             self._created = False
 

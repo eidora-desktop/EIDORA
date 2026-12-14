@@ -191,10 +191,7 @@
       <item>
        <widget class="QLabel" name="label_preparation_summary">
         <property name="text">
-         <string>Only items with all selected inputs are included.</string>
-        </property>
-        <property name="toolTip">
-         <string>Inputs are matched by item ID. Each selected encoder contributes equally to one normalized embedding per item.</string>
+         <string>Checking for paired files…</string>
         </property>
         <property name="wordWrap">
          <bool>true</bool>

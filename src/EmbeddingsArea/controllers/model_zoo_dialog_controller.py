@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from EmbeddingsArea.controllers.model_card_preview import show_model_card
 from EmbeddingsArea.controllers.model_install_coordinator import ModelInstallCoordinator
 from EmbeddingsArea.domain import ModelCatalogEntry, ModelInstallState
 from EmbeddingsArea.model_catalog import DiscoverableModelGroup, ModelCatalog, model_installation_keys
@@ -264,7 +265,7 @@ class ModelZooDialogController:
         catalog = self._catalog()
         cached = self._card_cache.get(key)
         if cached is not None and not force:
-            self.card.setMarkdown(cached)
+            show_model_card(self.card, cached)
             self.status_label.setText("")
         if cached is None:
             self.card.setMarkdown(f"# {entry.label}\n\n{entry.description}\n\n_Loading model card…_")
@@ -312,7 +313,7 @@ class ModelZooDialogController:
         if isinstance(result, Exception):
             cached = self._card_cache.get(key)
             if cached is not None:
-                self.card.setMarkdown(cached)
+                show_model_card(self.card, cached)
                 self.status_label.setText(f"Could not refresh the model card: {result}")
                 return
             description = entry.description if entry is not None else ""
@@ -323,7 +324,7 @@ class ModelZooDialogController:
             return
         text = str(result)
         self._card_cache[key] = text
-        self.card.setMarkdown(text)
+        show_model_card(self.card, text)
         self.status_label.setText("")
 
     def _installed_locally(self, model_id: str, catalog: object | None = None) -> bool:
