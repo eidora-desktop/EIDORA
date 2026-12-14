@@ -15,6 +15,7 @@ from EmbeddingsArea.service import (
     MediaLinkService,
 )
 from MetadataArea.repository import MetadataRepository
+from MediaArea.pairing_service import MediaPairingService
 
 
 _APP_STARTED_AT = datetime.now(timezone.utc)
@@ -45,7 +46,8 @@ class EmbeddingsAreaSession:
         catalog = EmbeddingCatalogService(model_catalog)
         media_library = MediaLibraryService(project, media_repository, metadata_repository, link_repository)
         media_links = MediaLinkService(media_repository, metadata_repository, link_repository)
-        runs = EmbeddingRunService(project, media_library, media_links, run_repository, catalog)
+        runs = EmbeddingRunService(project, media_library, media_links, run_repository, catalog,
+                                   pairings=MediaPairingService(project, media_repository, media_links))
         runs.discard_restored_transient_runs(_APP_STARTED_AT)
         datasets = EmbeddingDatasetService(media_library, runs)
         clusters = ClusterService(

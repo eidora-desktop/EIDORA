@@ -35,6 +35,7 @@ from EmbeddingsArea.domain import (
     SavedEmbeddingDataset,
 )
 from EmbeddingsArea.model_catalog import DiscoverableModelGroup, ModelCatalog
+from MediaArea.pairing_service import MediaPairingService
 from EmbeddingsArea.repository import (
     EmbeddingArtifactRepository,
     EmbeddingRunRepository,
@@ -126,12 +127,15 @@ class EmbeddingRunService:
         runs_repository: EmbeddingRunRepository,
         catalog: EmbeddingCatalogService,
         artifact_repository: EmbeddingArtifactRepository | None = None,
+        *,
+        pairings: MediaPairingService,
     ) -> None:
         self._project = project
         self._media_library = media_library
         self._media_links = media_links
         self._runs_repository = runs_repository
         self._catalog = catalog
+        self._pairings = pairings
         self._artifact_repository = artifact_repository or EmbeddingArtifactRepository()
 
     def list_datasets(self) -> list[EmbeddingDataset]:
@@ -402,11 +406,28 @@ class EmbeddingRunService:
         parameters = {(value.scope, value.parameter_id): value.value for value in configuration.parameter_values}
         scope = parameters.get(("run", "input_scope"), "assets")
         pairing_field = parameters.get(("run", "pairing_field"), "") if len(sources) > 1 else ""
+        model = self._catalog.get_model(refreshed.selected_model_id)
+        file_pairing = (model.runtime_contract.get("components") and len(sources) > 1
+                        and not pairing_field and scope == "assets"
+                        and all(source.source_kind != MediaSourceKind.METADATA_COLUMN for source in sources.values()))
         checkpoint("Preparing embedding inputs: resolving media and Items…")
-        active = set(ItemRepository(self._project.paths.metadata_database).active_ids())
+        pairing = None
+        if file_pairing:
+            pairing = self._pairings.preview(tuple(sources))
+            expected = parameters.get(("run", "media_pairing_signature"))
+            if expected and expected != pairing.signature:
+                raise ValueError("The selected sources or their pairing changed. Reopen Run Model to refresh the match count.")
+            if not pairing.groups:
+                raise ValueError("No complete groups. Select sources with matching filename stems or existing Item links.")
+        active = set() if pairing else set(ItemRepository(self._project.paths.metadata_database).active_ids())
         pairs = self._media_links.assets_with_optional_links(refreshed.selected_source_ids)
-        available_assets = {asset.id for asset, _ in pairs}
-        if scope == "assets":
+        assets_by_id = {asset.id: asset for asset, _ in pairs}
+        available_assets = set(assets_by_id)
+        if pairing:
+            selected = []
+            if any(asset_id not in assets_by_id for group in pairing.groups for asset_id in group):
+                raise ValueError("The selected Media Sources changed. Reopen Run Model to refresh the match count.")
+        elif scope == "assets":
             grouped = {}
             for index, (asset, link) in enumerate(pairs):
                 if index % 256 == 0:
@@ -436,30 +457,43 @@ class EmbeddingRunService:
         checkpoint("Preparing embedding inputs: matching identities…")
         source_revisions = {source_id: self._media_library.require_source(source_id).source_revision
                             for source_id in sources}
-        inputs = [EmbeddingRunInput(
-            run_id=refreshed.id, ordinal=ordinal, media_item_id=asset.id, source_id=asset.source_id,
-            source_key=asset.source_key, absolute_path=asset.absolute_path, content_type=asset.content_type,
-            metadata_row_id=int(asset.source_key) if sources[asset.source_id].source_kind == MediaSourceKind.METADATA_COLUMN else identity,
-            size_bytes=asset.size_bytes, mtime_ns=asset.mtime_ns, link_revision=source_revisions[asset.source_id],
-            text_record_key=asset.text_record_key,
-        ) for ordinal, (asset, identity) in enumerate(selected)]
-        model = self._catalog.get_model(refreshed.selected_model_id)
-        if model.runtime_contract.get("components") and pairing_field:
-            record_sources = {identity for identity, source in sources.items()
+
+        def snapshot_asset(asset, identity, ordinal):
+            return EmbeddingRunInput(
+                run_id=refreshed.id, ordinal=ordinal, media_item_id=asset.id, source_id=asset.source_id,
+                source_key=asset.source_key, absolute_path=asset.absolute_path, content_type=asset.content_type,
+                metadata_row_id=identity, size_bytes=asset.size_bytes, mtime_ns=asset.mtime_ns,
+                link_revision=source_revisions[asset.source_id], text_record_key=asset.text_record_key,
+            )
+
+        if pairing:
+            if source_revisions != pairing.revisions:
+                raise ValueError("The selected Media Sources changed. Reopen Run Model to refresh the match count.")
+            order = [pairing.source_ids.index(source_id) for source_id in sources]
+            inputs = []
+            for ordinal, (group, identity) in enumerate(zip(pairing.groups, pairing.item_ids)):
+                if ordinal % 256 == 0:
+                    checkpoint()
+                components = tuple(snapshot_asset(assets_by_id[group[index]], identity, ordinal) for index in order)
+                inputs.append(replace(components[0], components=components))
+        else:
+            record_sources = {source_id for source_id, source in sources.items()
                               if source.source_kind == MediaSourceKind.METADATA_COLUMN}
-            if not record_sources:
-                raise ValueError("Select a metadata text source for record matching.")
-            inputs = match_input_records(inputs, self._media_library.metadata_text_values(pairing_field), record_sources)
-        # Pairing can expand one image into several source observations. Give each
-        # prepared observation its own ordinal before resolving reusable identities.
-        inputs = [replace(item, ordinal=index) for index, item in enumerate(inputs)]
-        bindings = existing_item_bindings(self._project.paths.metadata_database, inputs)
-        inputs = [replace(item, metadata_row_id=bindings[item.ordinal] or item.metadata_row_id)
-                  for item in inputs if scope != "items" or bindings[item.ordinal] is not None]
-        if not inputs or set(sources) - {item.source_id for item in inputs}:
-            raise ValueError("No usable inputs for every selected source. Check matching and input scope.")
-        if model.runtime_contract.get("components"):
-            inputs = pair_model_inputs(inputs, {identity: source.content_type.value for identity, source in sources.items()})
+            inputs = [snapshot_asset(asset, int(asset.source_key) if asset.source_id in record_sources else identity, ordinal)
+                      for ordinal, (asset, identity) in enumerate(selected)]
+            if model.runtime_contract.get("components") and pairing_field:
+                if not record_sources:
+                    raise ValueError("Select a metadata text source for record matching.")
+                inputs = match_input_records(inputs, self._media_library.metadata_text_values(pairing_field), record_sources)
+            # One file can expand into distinct legacy source observations.
+            inputs = [replace(item, ordinal=index) for index, item in enumerate(inputs)]
+            bindings = existing_item_bindings(self._project.paths.metadata_database, inputs)
+            inputs = [replace(item, metadata_row_id=bindings[item.ordinal] or item.metadata_row_id)
+                      for item in inputs if scope != "items" or bindings[item.ordinal] is not None]
+            if not inputs or set(sources) - {item.source_id for item in inputs}:
+                raise ValueError("No usable inputs for every selected source. Check matching and input scope.")
+            if model.runtime_contract.get("components"):
+                inputs = pair_model_inputs(inputs, {identity: source.content_type.value for identity, source in sources.items()})
         inputs = [replace(item, ordinal=index) for index, item in enumerate(inputs)]
         reuse = existing_item_bindings(self._project.paths.metadata_database, inputs)
         observations = [("record", item.metadata_row_id) if item.metadata_row_id is not None
@@ -484,6 +518,8 @@ class EmbeddingRunService:
         )
         checkpoint("Preparing embedding inputs: saving prepared data…")
         snapshot = self._snapshot_payload(queued, configuration, inputs)
+        if pairing and snapshot["source_revisions"] != pairing.revisions:
+            raise ValueError("The selected Media Sources changed. Reopen Run Model to refresh the match count.")
         signature = self._snapshot_signature(snapshot)
         self._clear_run_runtime_artifacts(run.id, run.artifact_path)
         from shared.persistence.atomic_write import write_text_atomic
@@ -736,9 +772,12 @@ class EmbeddingRunService:
                 completed_ordinals = set(int(value) for value in artifact['object_ids'])
             if self._snapshot_signature(self._snapshot_payload(run, configuration, snapshot_inputs)) != run.prepared_signature:
                 raise ValueError("Inputs or metadata changed during execution. Prepare the run again.")
+            run_parameters = {value.parameter_id: value.value for value in configuration.parameter_values
+                              if value.scope == "run"}
             self._runs_repository.publish_generated_run(
                 completed, [item for item in snapshot_inputs if item.ordinal in completed_ordinals],
-                self._project.paths.metadata_database, expected_metadata_revision=current_snapshot["metadata_revision"])
+                self._project.paths.metadata_database, expected_metadata_revision=current_snapshot["metadata_revision"],
+                source_revisions=current_snapshot["source_revisions"] if "media_pairing_signature" in run_parameters else None)
         except Exception as exc:
             Path(result.artifact_path).unlink(missing_ok=True)
             self._runs_repository.upsert_run(replace(running, state=EmbeddingRunState.FAILED,
@@ -1179,7 +1218,9 @@ class EmbeddingsService:
         self.media_library = MediaLibraryService(project, self._media_repository, self._metadata_repository, self._link_repository)
         self.media_links = MediaLinkService(self._media_repository, self._metadata_repository, self._link_repository)
         self.catalog = EmbeddingCatalogService(self._model_catalog)
-        self.runs = EmbeddingRunService(project, self.media_library, self.media_links, self._runs_repository, self.catalog)
+        self.pairings = MediaPairingService(project, self._media_repository, self.media_links)
+        self.runs = EmbeddingRunService(project, self.media_library, self.media_links, self._runs_repository,
+                                        self.catalog, pairings=self.pairings)
         self.datasets = EmbeddingDatasetService(self.media_library, self.runs)
         self.clusters = ClusterService(
             project,

@@ -46,8 +46,7 @@ Schema-v3 multimodal packages keep aligned encoders in one installed model:
 `modality: multimodal`, `runtime.components` (one runtime/preparation mapping per
 modality), and `runtime.fusion: normalized_mean`. Every encoder shares the root
 embedding declaration and returns normalized vectors. Users can select one or
-more modalities. `input_preparation.py` pairs them by permanent item ID, includes
-only items with all selected inputs, and rejects ambiguous multiple inputs.
+more modalities. File sources first match through existing Item links, then by filename stem. Only complete, unambiguous groups are included.
 The runtime returns one normalized equal-weight mean per item. Component snapshots
 are stored beside prepared inputs, retaining the existing ordinal-to-item mapping.
 This is application-level late fusion, not a joint cross-attention model.
@@ -91,9 +90,12 @@ focused form presents the model heading, Media Source, output name, and executio
 device in that order. Selected-source counts and paths appear below the inputs.
 Batch size and model preparation settings are under collapsed
 **Advanced settings & parameters**. A single modality needs no existing item links.
-Multiple selected modalities require established associations to the same items;
-only complete combinations are processed. Ambiguous item assignments are rejected.
-Preparation creates no items. Only successful vectors
+For multiple selected modalities, matching runs in the background when sources
+change. The dialog shows how many complete groups will run and the skipped file
+count for each source. Use the same case-sensitive filename stem for each
+observation, such as `bird.wav`, `bird.txt`, and `bird.jpg`. When a stem repeats,
+matching relative folders disambiguate it. Only the selected sources participate.
+Preparation creates no Items. Only successful vectors
 publish item bindings and media associations in the same transaction as the run.
 Repeated observations reuse unambiguous identities; failed publication rolls back.
 Source, metadata, and file revisions guard against stale prepared input.
