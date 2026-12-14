@@ -6,7 +6,9 @@ Release-relevant changes are tracked here. Version selection follows the [versio
 
 - Improve spacing and headings in the native Model Zoo preview and highlight Note, Tip, Important, Warning and Caution callouts in model cards.
 
-- Run multimodal models directly on paired Media Sources. EIDORA matches existing Item links and filename stems and shows complete groups and skipped files before execution.
+## 0.3.3 — Prepared 2026-12-14
+
+- Fix multimodal model runs so selected media sources pair by existing Item links or filename stem, with complete groups counted and unmatched files skipped.
 
 ## 0.3.2 — 2026-12-08
 
