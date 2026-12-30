@@ -133,7 +133,7 @@ pillow==13.0.0
     #   matplotlib
 protobuf==7.36.1
     # via onnxruntime
-pyarrow==25.0.1
+pyarrow==26.0.1
     # via eidora-desktop (pyproject.toml)
 pynndescent==0.7.0
     # via
